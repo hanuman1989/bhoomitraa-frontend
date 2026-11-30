@@ -145,9 +145,9 @@ export const smartActionGroups: {
     actions: [
       "crop_details",
       "crop_planning",
-      "crop_completion",
-      "field_layout_spacing",
       "sowing_planting_method",
+      "field_layout_spacing",
+      "crop_completion",
     ],
   },
   {

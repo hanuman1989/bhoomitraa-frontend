@@ -6,6 +6,7 @@ import {
   addActivityNote,
   deleteActivityNote,
   generateCropTimeline,
+  getCropTimeline,
   markTimelineAlertSeen,
   rescheduleActivity,
   updateActivityStatus,
@@ -22,6 +23,7 @@ import type {
 } from "@/types/account/cropTimeline";
 import { useAccountFarms } from "../../_components/AccountFarmContext";
 import CropConfirmDialog from "../../crops/_components/CropConfirmDialog";
+import CropWizardDialog from "../../crops/_components/CropWizardDialog";
 import { cropButton } from "../../crops/_components/CropUi";
 import {
   TimelineActionsContext,
@@ -41,7 +43,7 @@ import TimelineGeneratingLoader from "./TimelineGeneratingLoader";
 import AddNoteDialog from "./AddNoteDialog";
 import RescheduleDialog from "./RescheduleDialog";
 import UnderProgressDialog from "./UnderProgressDialog";
-import SmartActionDialog from "./SmartActionDialog";
+import SmartActionDialog from "./smart-actions/SmartActionDialog";
 import TimelineScrollButtons from "./TimelineScrollButtons";
 import useScrollbarCursor from "./useScrollbarCursor";
 import { scrollBehavior, scrollParent } from "./timelineScroll";
@@ -58,6 +60,8 @@ type DialogState =
       kind: "smart";
       activity: TimelineActivity;
       action: TimelineSmartAction;
+      /** The action that opened this one; it opens again after this one saves. */
+      returnTo?: { activity: TimelineActivity; action: TimelineSmartAction };
     };
 
 const placeholderLabels = {
@@ -192,6 +196,7 @@ export default function CropTimeline({
   const [generating, setGenerating] = useState(false);
   const [alertVisible, setAlertVisible] = useState(timeline.alert.show);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [editingCrop, setEditingCrop] = useState(false);
   // `smooth` scrolls are farmer-initiated; the on-load scroll jumps.
   const [scrollTarget, setScrollTarget] = useState<{
     id: number;
@@ -304,6 +309,20 @@ export default function CropTimeline({
     const result = await mutate(activityId, request, fallback);
     if (result.success) setDialog(null);
     return result;
+  }
+
+  /**
+   * After Edit Crop saves, reload the timeline so its summary and dates match
+   * the updated crop. A failed reload keeps the current timeline on screen.
+   */
+  async function reloadTimeline() {
+    try {
+      const result = await getCropTimeline(id);
+      if (result.success && result.data) setData(result.data);
+      else toast.error(result.message || t("loadFailed"));
+    } catch {
+      toast.error(t("loadFailed"));
+    }
   }
 
   async function generate() {
@@ -601,8 +620,45 @@ export default function CropTimeline({
         <SmartActionDialog
           action={dialog.action}
           activity={dialog.activity}
-          crop={data.crop}
+          timeline={data}
           onClose={() => setDialog(null)}
+          onEditCrop={() => {
+            setDialog(null);
+            setEditingCrop(true);
+          }}
+          onSaved={(result) => {
+            apply(result);
+            // Opened by another action (Field Layout needs a sowing method): go back to it.
+            if (dialog.returnTo)
+              setDialog({ kind: "smart", ...dialog.returnTo });
+          }}
+          onOpenAction={(activityId, key) => {
+            const target = data.sections
+              .flatMap((section) => section.activities)
+              .find((item) => item.id === activityId);
+            const action = target?.smart_actions.find(
+              (item) => item.key === key,
+            );
+            if (target && action)
+              setDialog({
+                kind: "smart",
+                activity: target,
+                action,
+                returnTo: { activity: dialog.activity, action: dialog.action },
+              });
+          }}
+        />
+      )}
+      {/* The existing Edit Crop wizard, stacked over the timeline (dialog or page). */}
+      {editingCrop && (
+        <CropWizardDialog
+          id={id}
+          onClose={() => setEditingCrop(false)}
+          onChanged={workspace.crops.refresh}
+          onSaved={() => {
+            setEditingCrop(false);
+            void reloadTimeline();
+          }}
         />
       )}
       {generating && <TimelineGeneratingLoader />}

@@ -15,11 +15,16 @@ export const templateActivityTypes = [
   "task",
 ] as const;
 export const applicabilityScopes = ["all", "specific"] as const;
+/**
+ * Smart actions in display order. Keep it the same as `sort_order` in the
+ * backend's config/crop_timeline.php, which orders every list the API returns;
+ * admin pickers list each group's actions in this order too.
+ */
 export const templateSmartActions = [
   "crop_details",
   "crop_planning",
-  "field_layout_spacing",
   "sowing_planting_method",
+  "field_layout_spacing",
   "soil_assessment",
   "soil_test",
   "seed_calculator",

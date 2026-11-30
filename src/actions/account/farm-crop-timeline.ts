@@ -7,20 +7,69 @@ import { accountCropTimelineAPI } from "@/lib/apis/account/farm-crop-timeline";
 import type { ActionResult, ApiResponse } from "@/types/api";
 import type {
   ActivityMutationData,
+  CropDetailsSmartAction,
   CropTimelineData,
   NoteInput,
   RescheduleInput,
+  SoilAssessmentDraft,
+  SoilAssessmentFinalizeData,
+  SoilAssessmentProgressInput,
+  SoilAssessmentRecord,
+  SoilAssessmentSaved,
+  SoilAssessmentSmartAction,
+  SoilAssessmentStepInput,
+  SoilAssessmentTarget,
+  SoilField,
+  SoilHistoryPage,
+  SoilQuestionHistoryRow,
+  SoilTestCreateInput,
+  SoilTestHistoryFilter,
+  SoilTestReportDetail,
+  SoilTestReportSummary,
+  SoilTestResultsInput,
+  SoilTestSaveData,
+  SoilTestSmartAction,
+  SowingMethodSaveData,
+  SowingMethodSmartAction,
+  FieldLayoutEstimate,
+  FieldLayoutInput,
+  FieldLayoutSaveData,
+  FieldLayoutSaveInput,
+  FieldLayoutSmartAction,
 } from "@/types/account/cropTimeline";
+
+type FallbackKey =
+  | "loadFailed"
+  | "saveFailed"
+  | "generateFailed"
+  | "smartActions.cropDetails.loadFailed"
+  | "smartActions.soilAssessment.loadFailed"
+  | "smartActions.soilAssessment.saveFailed"
+  | "smartActions.sowingMethod.loadFailed"
+  | "smartActions.sowingMethod.saveFailed"
+  | "smartActions.fieldLayout.loadFailed"
+  | "smartActions.fieldLayout.previewFailed"
+  | "smartActions.fieldLayout.saveFailed"
+  | "smartActions.soilTest.loadFailed"
+  | "smartActions.soilTest.saveFailed";
+
+const soilLoad = "smartActions.soilAssessment.loadFailed";
+const soilSave = "smartActions.soilAssessment.saveFailed";
 
 /** Rejects anything that is not a positive whole-number record id before it reaches a URL. */
 function validId(id: number) {
   return Number.isSafeInteger(id) && id > 0;
 }
 
+async function rejected<T>(fallbackKey: FallbackKey): Promise<ActionResult<T>> {
+  const t = await getTranslations("farmerCropTimeline");
+  return { success: false, message: t(fallbackKey) };
+}
+
 async function run<T>(
   id: number,
   request: () => Promise<ApiResponse<T>>,
-  fallbackKey: "loadFailed" | "saveFailed" | "generateFailed",
+  fallbackKey: FallbackKey,
 ): Promise<ActionResult<T>> {
   const t = await getTranslations("farmerCropTimeline");
   if (!validId(id)) return { success: false, message: t(fallbackKey) };
@@ -110,6 +159,315 @@ export async function addActivityNote(
   );
 }
 
+export async function getCropDetailsSmartAction(
+  activityId: number,
+): Promise<ActionResult<CropDetailsSmartAction>> {
+  return run(
+    activityId,
+    () => accountCropTimelineAPI.cropDetails(activityId),
+    "smartActions.cropDetails.loadFailed",
+  );
+}
+
+export async function getSowingMethodSmartAction(
+  activityId: number,
+): Promise<ActionResult<SowingMethodSmartAction>> {
+  return run(
+    activityId,
+    () => accountCropTimelineAPI.sowingMethod(activityId),
+    "smartActions.sowingMethod.loadFailed",
+  );
+}
+
+/**
+ * Saves the crop's sowing method with the revision the dialog loaded. A 409
+ * comes back with `errors.reload`; a method that cannot be chosen is a 422 on
+ * `sowing_method`.
+ */
+export async function saveSowingMethod(
+  activityId: number,
+  sowingMethod: string,
+  revision: string,
+): Promise<ActionResult<SowingMethodSaveData>> {
+  if (typeof sowingMethod !== "string" || typeof revision !== "string")
+    return rejected("smartActions.sowingMethod.saveFailed");
+  return run(
+    activityId,
+    () =>
+      accountCropTimelineAPI.saveSowingMethod(activityId, {
+        sowing_method: sowingMethod,
+        revision,
+      }),
+    "smartActions.sowingMethod.saveFailed",
+  );
+}
+
+/*
+ * Field Layout & Spacing. Values are sent in metres and counts; the backend
+ * checks them with the layout registry (422 keyed `configuration.<key>`).
+ */
+
+/** Only the fields the backend accepts, so nothing else reaches the API. */
+function fieldLayoutInput(input: FieldLayoutInput): FieldLayoutInput {
+  return {
+    crop_field_layout_id: input.crop_field_layout_id,
+    configuration: input.configuration,
+  };
+}
+
+export async function getFieldLayoutSmartAction(
+  activityId: number,
+): Promise<ActionResult<FieldLayoutSmartAction>> {
+  return run(
+    activityId,
+    () => accountCropTimelineAPI.fieldLayout(activityId),
+    "smartActions.fieldLayout.loadFailed",
+  );
+}
+
+/** The estimate for unsaved values; nothing is saved. */
+export async function previewFieldLayout(
+  activityId: number,
+  input: FieldLayoutInput,
+): Promise<ActionResult<FieldLayoutEstimate>> {
+  if (!validId(input?.crop_field_layout_id))
+    return rejected("smartActions.fieldLayout.previewFailed");
+  return run(
+    activityId,
+    () =>
+      accountCropTimelineAPI.previewFieldLayout(
+        activityId,
+        fieldLayoutInput(input),
+      ),
+    "smartActions.fieldLayout.previewFailed",
+  );
+}
+
+/** Saves the crop's plan with the revision the dialog loaded (0 for the first plan). */
+export async function saveFieldLayout(
+  activityId: number,
+  input: FieldLayoutSaveInput,
+): Promise<ActionResult<FieldLayoutSaveData>> {
+  if (
+    !validId(input?.crop_field_layout_id) ||
+    !Number.isInteger(input.revision)
+  )
+    return rejected("smartActions.fieldLayout.saveFailed");
+  return run(
+    activityId,
+    () =>
+      accountCropTimelineAPI.saveFieldLayout(activityId, {
+        ...fieldLayoutInput(input),
+        notes: input.notes,
+        revision: input.revision,
+      }),
+    "smartActions.fieldLayout.saveFailed",
+  );
+}
+
+/*
+ * Soil Assessment, for a Crop Timeline activity or a whole farm (Farm Manager).
+ * Every draft write sends the draft's revision; a 409 comes back with
+ * `errors.reload` naming why the dialog must reload.
+ */
+
+/** Runs a Soil Assessment request once the target is an activity or a farm with a valid id. */
+async function soilRun<T>(
+  target: SoilAssessmentTarget,
+  request: () => Promise<ApiResponse<T>>,
+  fallbackKey: FallbackKey,
+): Promise<ActionResult<T>> {
+  if (target?.type !== "activity" && target?.type !== "farm")
+    return rejected(fallbackKey);
+  return run(target.id, request, fallbackKey);
+}
+
+export async function getSoilAssessmentSmartAction(
+  target: SoilAssessmentTarget,
+): Promise<ActionResult<SoilAssessmentSmartAction>> {
+  return soilRun(
+    target,
+    () => accountCropTimelineAPI.soilAssessment(target),
+    soilLoad,
+  );
+}
+
+export async function startSoilAssessmentDraft(
+  target: SoilAssessmentTarget,
+): Promise<ActionResult<SoilAssessmentDraft>> {
+  return soilRun(
+    target,
+    () => accountCropTimelineAPI.startSoilAssessmentDraft(target),
+    soilSave,
+  );
+}
+
+export async function saveSoilAssessmentStep(
+  target: SoilAssessmentTarget,
+  draftId: number,
+  step: number,
+  input: SoilAssessmentStepInput,
+): Promise<ActionResult<SoilAssessmentDraft>> {
+  if (!validId(draftId) || !Number.isInteger(step) || step < 1 || step > 6)
+    return rejected(soilSave);
+  // Only the fields the backend accepts for this kind of save.
+  const data: SoilAssessmentStepInput = {
+    revision: input.revision,
+    status: input.status,
+  };
+  if (input.status === "answered") {
+    data.answer = input.answer;
+    data.reused_previous = input.reused_previous ?? false;
+  }
+  if (input.condition_confirmed !== undefined)
+    data.condition_confirmed = input.condition_confirmed;
+  if (input.next_step !== undefined) data.next_step = input.next_step;
+  return soilRun(
+    target,
+    () =>
+      accountCropTimelineAPI.saveSoilAssessmentStep(
+        target,
+        draftId,
+        step,
+        data,
+      ),
+    soilSave,
+  );
+}
+
+export async function saveSoilAssessmentProgress(
+  target: SoilAssessmentTarget,
+  draftId: number,
+  input: SoilAssessmentProgressInput,
+): Promise<ActionResult<SoilAssessmentDraft>> {
+  if (!validId(draftId)) return rejected(soilSave);
+  const data: SoilAssessmentProgressInput = {
+    revision: input.revision,
+    current_step: input.current_step,
+  };
+  if (input.selection !== undefined) data.selection = input.selection;
+  if (input.notes !== undefined) data.notes = input.notes;
+  return soilRun(
+    target,
+    () =>
+      accountCropTimelineAPI.saveSoilAssessmentProgress(target, draftId, data),
+    soilSave,
+  );
+}
+
+export async function uploadSoilAssessmentPhoto(
+  target: SoilAssessmentTarget,
+  draftId: number,
+  form: FormData,
+): Promise<ActionResult<SoilAssessmentDraft>> {
+  const photo = form.get("photo");
+  const revision = Number(form.get("revision"));
+  if (!validId(draftId) || !(photo instanceof File) || !validId(revision))
+    return rejected(soilSave);
+  const data = new FormData();
+  data.append("revision", String(revision));
+  data.append("photo", photo);
+  return soilRun(
+    target,
+    () =>
+      accountCropTimelineAPI.uploadSoilAssessmentPhoto(target, draftId, data),
+    soilSave,
+  );
+}
+
+const photoIdPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function removeSoilAssessmentPhoto(
+  target: SoilAssessmentTarget,
+  draftId: number,
+  photoId: string,
+): Promise<ActionResult<SoilAssessmentDraft>> {
+  if (!validId(draftId) || !photoIdPattern.test(photoId))
+    return rejected(soilSave);
+  return soilRun(
+    target,
+    () =>
+      accountCropTimelineAPI.removeSoilAssessmentPhoto(
+        target,
+        draftId,
+        photoId,
+      ),
+    soilSave,
+  );
+}
+
+export async function finalizeSoilAssessment(
+  target: SoilAssessmentTarget,
+  draftId: number,
+  revision: number,
+): Promise<ActionResult<SoilAssessmentFinalizeData | SoilAssessmentSaved>> {
+  if (!validId(draftId) || !validId(revision)) return rejected(soilSave);
+  return soilRun(
+    target,
+    () =>
+      accountCropTimelineAPI.finalizeSoilAssessment(target, draftId, revision),
+    soilSave,
+  );
+}
+
+export async function discardSoilAssessmentDraft(
+  target: SoilAssessmentTarget,
+  draftId: number,
+): Promise<ActionResult<SoilAssessmentSmartAction>> {
+  if (!validId(draftId)) return rejected(soilSave);
+  return soilRun(
+    target,
+    () => accountCropTimelineAPI.discardSoilAssessmentDraft(target, draftId),
+    soilSave,
+  );
+}
+
+/** One history page: one question's answers, or full assessments when `question` is null. */
+export async function getSoilAssessmentHistory(
+  target: SoilAssessmentTarget,
+  question: SoilField | null,
+  page: number,
+): Promise<
+  ActionResult<SoilHistoryPage<SoilAssessmentRecord | SoilQuestionHistoryRow>>
+> {
+  if (!validId(page) || (question !== null && !/^[a-z_]+$/.test(question)))
+    return rejected(soilLoad);
+  return soilRun(
+    target,
+    async () => {
+      const response = await accountCropTimelineAPI.soilAssessmentHistory(
+        target,
+        { page, ...(question ? { question } : {}) },
+      );
+      return {
+        status: response.status,
+        message: response.message,
+        data: {
+          items: response.data,
+          current_page: response.pagination.current_page,
+          last_page: response.pagination.last_page,
+          total: response.pagination.total,
+        },
+      };
+    },
+    soilLoad,
+  );
+}
+
+export async function getSoilAssessmentHistoryItem(
+  target: SoilAssessmentTarget,
+  assessmentId: number,
+): Promise<ActionResult<SoilAssessmentRecord>> {
+  if (!validId(assessmentId)) return rejected(soilLoad);
+  return soilRun(
+    target,
+    () =>
+      accountCropTimelineAPI.soilAssessmentHistoryItem(target, assessmentId),
+    soilLoad,
+  );
+}
+
 export async function deleteActivityNote(
   noteId: number,
 ): Promise<ActionResult<ActivityMutationData>> {
@@ -117,5 +475,146 @@ export async function deleteActivityNote(
     noteId,
     () => accountCropTimelineAPI.deleteNote(noteId),
     "saveFailed",
+  );
+}
+
+const soilTestLoad = "smartActions.soilTest.loadFailed";
+const soilTestSave = "smartActions.soilTest.saveFailed";
+const parameterCode = /^[a-z_]+$/;
+const resultFields = [
+  "reported_value",
+  "unit_code",
+  "reporting_basis",
+  "test_method",
+] as const;
+
+/** The report files of a form as `files[]`; anything that is not a file is dropped. */
+function soilTestFiles(form: FormData): FormData {
+  const data = new FormData();
+  for (const file of form.getAll("files"))
+    if (file instanceof File) data.append("files[]", file);
+  return data;
+}
+
+export async function getSoilTestSmartAction(
+  activityId: number,
+): Promise<ActionResult<SoilTestSmartAction>> {
+  return run(
+    activityId,
+    () => accountCropTimelineAPI.soilTest(activityId),
+    soilTestLoad,
+  );
+}
+
+/**
+ * Saves a new report from report files (`files` in the form) and/or results,
+ * sent as multipart. The Idempotency-Key makes a repeated submit save once.
+ */
+export async function createSoilTestReport(
+  activityId: number,
+  input: SoilTestCreateInput,
+  form: FormData,
+  idempotencyKey: string,
+): Promise<ActionResult<SoilTestSaveData>> {
+  if (!photoIdPattern.test(idempotencyKey)) return rejected(soilTestSave);
+  const data = soilTestFiles(form);
+  if (input.test_date) data.append("test_date", input.test_date);
+  if (input.laboratory_name)
+    data.append("laboratory_name", input.laboratory_name);
+  for (const [code, result] of Object.entries(input.results ?? {})) {
+    if (!parameterCode.test(code)) return rejected(soilTestSave);
+    for (const field of resultFields) {
+      const value = result[field];
+      if (value) data.append(`results[${code}][${field}]`, value);
+    }
+  }
+  return run(
+    activityId,
+    () =>
+      accountCropTimelineAPI.createSoilTest(activityId, data, idempotencyKey),
+    soilTestSave,
+  );
+}
+
+/** Adds, corrects or removes results of a saved report; unlisted results stay. */
+export async function saveSoilTestResults(
+  activityId: number,
+  reportId: number,
+  input: SoilTestResultsInput,
+): Promise<ActionResult<SoilTestSaveData>> {
+  const codes = Object.keys(input.results);
+  if (!validId(reportId) || !codes.every((code) => parameterCode.test(code)))
+    return rejected(soilTestSave);
+  return run(
+    activityId,
+    () =>
+      accountCropTimelineAPI.saveSoilTestResults(activityId, reportId, input),
+    soilTestSave,
+  );
+}
+
+/** Adds report pages or files (`files` in the form) to a saved report. */
+export async function addSoilTestFiles(
+  activityId: number,
+  reportId: number,
+  form: FormData,
+  confirmShared: boolean,
+  idempotencyKey: string,
+): Promise<ActionResult<SoilTestSaveData>> {
+  if (!validId(reportId) || !photoIdPattern.test(idempotencyKey))
+    return rejected(soilTestSave);
+  const data = soilTestFiles(form);
+  if (confirmShared) data.append("confirm_shared_correction", "1");
+  return run(
+    activityId,
+    () =>
+      accountCropTimelineAPI.addSoilTestFiles(
+        activityId,
+        reportId,
+        data,
+        idempotencyKey,
+      ),
+    soilTestSave,
+  );
+}
+
+export async function getSoilTestHistory(
+  activityId: number,
+  filter: SoilTestHistoryFilter,
+  page: number,
+): Promise<ActionResult<SoilHistoryPage<SoilTestReportSummary>>> {
+  if (!validId(page) || !["all", "farm", "crop"].includes(filter))
+    return rejected(soilTestLoad);
+  return run(
+    activityId,
+    async () => {
+      const response = await accountCropTimelineAPI.soilTestHistory(
+        activityId,
+        { filter, page },
+      );
+      return {
+        status: response.status,
+        message: response.message,
+        data: {
+          items: response.data,
+          current_page: response.pagination.current_page,
+          last_page: response.pagination.last_page,
+          total: response.pagination.total,
+        },
+      };
+    },
+    soilTestLoad,
+  );
+}
+
+export async function getSoilTestReport(
+  activityId: number,
+  reportId: number,
+): Promise<ActionResult<SoilTestReportDetail>> {
+  if (!validId(reportId)) return rejected(soilTestLoad);
+  return run(
+    activityId,
+    () => accountCropTimelineAPI.soilTestReport(activityId, reportId),
+    soilTestLoad,
   );
 }

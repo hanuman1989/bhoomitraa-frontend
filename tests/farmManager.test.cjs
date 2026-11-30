@@ -743,6 +743,63 @@ test("thumbnails reuse workspace geometry by farm ID only when the row omits it,
   result = preview({ ...props, farms: [{ ...row, id: 99 }] });
   assert.equal(result.boundary, undefined);
 });
+test("the farm menu offers Soil Assessment between Edit Farm and the status change, and opens it for the whole farm", () => {
+  const Component = load(feature + "FarmList.tsx", {
+    "next-intl": intl,
+    "@headlessui/react": Object.fromEntries(
+      ["Menu", "MenuButton", "MenuItems", "MenuItem"].map((key) => [key, key]),
+    ),
+    "@/icons": icons,
+    "@/components/common/maps/FarmSatellitePreview": "SatellitePreview",
+    "@/components/common/maps/farmMapStyle": mapStyle,
+    "@/components/common/Tooltip": "Tooltip",
+  }).default;
+  const farm = {
+    id: 4,
+    name: "Aadi Likha",
+    latitude: null,
+    longitude: null,
+    has_boundary: false,
+    area_unit: "bigha_kaccha",
+    is_active: true,
+  };
+  const opened = [];
+  const tree = Component({
+    farms: [farm],
+    selectedId: null,
+    busyId: null,
+    onSelect() {},
+    onEdit() {},
+    onSoilAssessment: (value) => opened.push(value.id),
+    onStatus() {},
+  });
+  const items = nodes(tree)
+    .filter((node) => node.type === "MenuItem")
+    .map((item) => nodes(item).find((node) => node.type === "button"));
+  assert.deepEqual(
+    items.map((button) => button.props.children),
+    ["editFarm", "soilAssessment", "deactivateFarm"],
+  );
+  items[1].props.onClick();
+  assert.deepEqual(opened, [4]);
+
+  const manager = fs.readFileSync(feature + "FarmManager.tsx", "utf8");
+  assert.equal(manager.match(/onSoilAssessment=\{setSoilFarm\}/g).length, 2);
+  assert.match(
+    manager,
+    /<FarmSoilAssessmentDialog\s+farm=\{soilFarm\}\s+onClose=\{\(\) => setSoilFarm\(null\)\}/,
+  );
+  // The same shared dialog as the Crop Timeline, for the farm itself.
+  const wrapper = fs.readFileSync(
+    feature + "FarmSoilAssessmentDialog.tsx",
+    "utf8",
+  );
+  assert.match(wrapper, /target=\{\{ type: "farm", id: farm\.id \}\}/);
+  assert.match(
+    wrapper,
+    /from "\.\.\/\.\.\/_components\/smart-actions\/soil-assessment\/SoilAssessmentDialog"/,
+  );
+});
 const filters = load(feature + "farmFilters.ts");
 const formTypes = load(feature + "farmFormTypes.ts");
 const apiError = load("src/lib/api/ApiError.ts");
@@ -2121,6 +2178,7 @@ function summaryAreaHarness(total) {
       useAccountFarms: () => workspace,
     },
     "./FarmList": "List",
+    "./FarmSoilAssessmentDialog": "FarmSoilAssessmentDialog",
     "./farmFormTypes": formTypes,
     "@/utils": { cn: (...values) => values.filter(Boolean).join(" ") },
   });
@@ -2333,6 +2391,7 @@ test("list filters retain URL parameters, reject stale responses and show a map 
         useAccountFarms: () => workspace,
       },
       "./FarmList": "List",
+      "./FarmSoilAssessmentDialog": "FarmSoilAssessmentDialog",
       "./farmFormTypes": formTypes,
       "@/utils": { cn: (...classes) => classes.filter(Boolean).join(" ") },
     },

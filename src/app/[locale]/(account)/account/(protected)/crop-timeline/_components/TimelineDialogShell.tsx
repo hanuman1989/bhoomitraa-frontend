@@ -10,14 +10,24 @@ import {
 import { useTranslations } from "next-intl";
 import { CloseLineIcon } from "@/icons";
 
+const widths = {
+  md: "max-w-xl",
+  list: "max-w-xl max-sm:h-full",
+  lg: "max-w-3xl max-sm:h-full",
+  xl: "max-w-5xl max-sm:h-full",
+} as const;
+
 /**
- * Small dialog for timeline records and tools. It stacks above the timeline
- * dialog and becomes a bottom sheet on phones.
+ * Dialog for timeline records and tools: `md` for forms, `list` for a long
+ * scrolling list, `lg` for smart action details, `xl` for wizards with wide
+ * option grids. It stacks above the timeline dialog and becomes a bottom sheet
+ * on phones (full height for `list`, `lg` and `xl`).
  */
 export default function TimelineDialogShell({
   title,
   subtitle,
   icon,
+  size = "md",
   busy = false,
   onClose,
   footer,
@@ -26,6 +36,7 @@ export default function TimelineDialogShell({
   title: string;
   subtitle?: string;
   icon?: ReactNode;
+  size?: keyof typeof widths;
   busy?: boolean;
   onClose: () => void;
   footer?: ReactNode;
@@ -44,7 +55,7 @@ export default function TimelineDialogShell({
       <div className="fixed inset-0 flex items-end justify-center pt-10 sm:items-center sm:p-5">
         <DialogPanel
           aria-busy={busy}
-          className="shadow-theme-xl flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-white text-gray-950 sm:rounded-2xl dark:bg-gray-900 dark:text-white"
+          className={`shadow-theme-xl flex max-h-full w-full ${widths[size]} flex-col overflow-hidden rounded-t-3xl bg-white text-gray-950 sm:rounded-2xl dark:bg-gray-900 dark:text-white`}
         >
           <header className="flex items-start gap-3 border-b border-gray-200 px-5 py-4 dark:border-gray-700">
             {icon}

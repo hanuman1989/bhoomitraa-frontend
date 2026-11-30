@@ -1,0 +1,731 @@
+"use client";
+import { useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import {
+  ArrowRightIcon,
+  ChartNoAxesColumnIncreasingIcon,
+  CheckLineIcon,
+  EyeIcon,
+  PlusIcon,
+  TimeIcon,
+} from "@/icons";
+import type {
+  SoilTestFile,
+  SoilTestReportSummary as ReportSummary,
+} from "@/types/account/cropTimeline";
+import CropConfirmDialog from "../../../../crops/_components/CropConfirmDialog";
+import {
+  CropNotice,
+  cropButton,
+  cropPrimary,
+} from "../../../../crops/_components/CropUi";
+import SoilTestEntryOptions from "../../../../_components/smart-actions/soil-test/SoilTestEntryOptions";
+import SoilTestHistory from "../../../../_components/smart-actions/soil-test/SoilTestHistory";
+import SoilTestNoReport from "../../../../_components/smart-actions/soil-test/SoilTestNoReport";
+import SoilTestReportCard from "../../../../_components/smart-actions/soil-test/SoilTestReportCard";
+import SoilTestReportPreview from "../../../../_components/smart-actions/soil-test/SoilTestReportPreview";
+import SoilTestReportSummary from "../../../../_components/smart-actions/soil-test/SoilTestReportSummary";
+import SoilTestResults from "../../../../_components/smart-actions/soil-test/SoilTestResults";
+import SoilTestResultsForm from "../../../../_components/smart-actions/soil-test/SoilTestResultsForm";
+import SoilTestSkeleton from "../../../../_components/smart-actions/soil-test/SoilTestSkeleton";
+import SoilTestUploadForm from "../../../../_components/smart-actions/soil-test/SoilTestUploadForm";
+import { soilTestFileUrl } from "../../../../_components/smart-actions/soil-test/soilTestFiles";
+import { newResults } from "../../../../_components/smart-actions/soil-test/soilTestForm";
+import { IconTile } from "../../CategoryIcon";
+import TimelineDialogShell from "../../TimelineDialogShell";
+import type { SmartActionDialogProps } from "../smartActionDialogs";
+import { useSoilTest } from "./useSoilTest";
+import { useResultsForm, useUploadForm } from "./useSoilTestForms";
+
+/** The screens of the dialog. A stack of them makes Back return to the screen before. */
+type SoilTestView =
+  | { name: "summary" }
+  | { name: "entry-options" }
+  | { name: "upload"; reportId?: number }
+  | { name: "manual-results"; reportId?: number }
+  | { name: "results"; reportId: number }
+  | { name: "history" }
+  | { name: "report-details"; reportId: number }
+  | {
+      name: "report-preview";
+      reportId: number;
+      files: SoilTestFile[];
+      index: number;
+    };
+
+/** Footer buttons share a phone row equally and size to their label from `sm`. */
+const footerButton = "min-h-11 flex-1 sm:flex-none";
+
+/** A footer button with the label in both languages, as in the designs. */
+function TwoLineButton({
+  icon,
+  label,
+  otherLabel,
+  primary,
+  disabled,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  otherLabel: string;
+  primary?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={`${primary ? cropPrimary : cropButton} min-h-14 w-full`}
+    >
+      {icon}
+      <span className="text-start">
+        <span className="block">{label}</span>
+        <span className="block text-xs font-normal">{otherLabel}</span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Soil Test from a timeline activity: the report shown for this crop, adding
+ * a report (upload or manual entry), correcting results, all results, history
+ * and report pages. Server calls live in useSoilTest and form state in
+ * useSoilTestForms; this file chooses the screen, its title and its footer.
+ * Every successful save updates the timeline through `onSaved`.
+ */
+export default function SoilTestSmartActionDialog({
+  action,
+  activity,
+  timeline,
+  onClose,
+  onSaved,
+}: SmartActionDialogProps) {
+  const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
+  const ts = useTranslations("farmerCropTimeline.smartActions");
+  const tt = useTranslations("farmerCropTimeline");
+  const soil = useSoilTest(activity.id, onSaved);
+  const upload = useUploadForm();
+  const results = useResultsForm();
+  const { data, report, saving, problem } = soil;
+  const [views, setViews] = useState<SoilTestView[]>([{ name: "summary" }]);
+  const view = views[views.length - 1];
+  // What to do after the farmer agrees to discard unsaved input.
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+
+  const open = (next: SoilTestView) => setViews((stack) => [...stack, next]);
+  const back = () =>
+    setViews((stack) => (stack.length > 1 ? stack.slice(0, -1) : stack));
+  const home = () => setViews([{ name: "summary" }]);
+  const replaceView = (next: SoilTestView) =>
+    setViews((stack) => [...stack.slice(0, -1), next]);
+
+  /** A report's summary from what is loaded: the full report, or the one shown on the summary. */
+  function summaryOf(
+    reportId: number | null | undefined,
+  ): ReportSummary | null {
+    if (reportId == null) return null;
+    if (report?.id === reportId) return report;
+    return data?.displayed_report?.id === reportId
+      ? data.displayed_report
+      : null;
+  }
+
+  const formDirty =
+    (view.name === "upload" && upload.pending > 0) ||
+    (view.name === "manual-results" && results.ready && results.dirty);
+
+  /** Leaves a form; asks first when it holds unsaved values or pages. */
+  function leaveForm(then: () => void) {
+    if (saving) return;
+    if (formDirty) setPendingLeave(() => then);
+    else then();
+  }
+
+  function startUpload(reportId?: number) {
+    soil.clearProblem();
+    upload.reset(reportId ?? null);
+    open({ name: "upload", reportId });
+  }
+
+  /** Opens the results form: blank for a new report, or filled from a saved report. */
+  async function startResults(reportId?: number) {
+    if (!data) return;
+    soil.clearProblem();
+    results.setReady(false);
+    open({ name: "manual-results", reportId });
+    if (reportId === undefined) results.start(data.parameters, null);
+    else await loadCorrection(reportId);
+  }
+
+  /** Fills the correction form from the report in full, loading it first when needed. */
+  async function loadCorrection(reportId: number) {
+    if (!data) return;
+    const detail =
+      report?.id === reportId ? report : await soil.openReport(reportId);
+    if (detail) results.start(data.parameters, detail);
+  }
+
+  function showReport(name: "results" | "report-details", reportId: number) {
+    open({ name, reportId });
+    if (report?.id !== reportId) void soil.openReport(reportId);
+  }
+
+  function showPreview(reportId: number, files: SoilTestFile[]) {
+    if (files.length > 0)
+      open({ name: "report-preview", reportId, files, index: 0 });
+  }
+
+  function showHistory() {
+    open({ name: "history" });
+    void soil.loadHistory("all");
+  }
+
+  async function saveUpload() {
+    const target = upload.reportId;
+    const outcome = await soil.uploadFiles(
+      upload.items,
+      {
+        reportId: target,
+        details: {
+          test_date: upload.details.testDate || undefined,
+          laboratory_name: upload.details.laboratory.trim() || undefined,
+        },
+        shared: summaryOf(target)?.is_shared ?? false,
+      },
+      upload.setStatus,
+    );
+    // After a partial save the rest of the pages go to the report already created.
+    upload.setReportId(outcome.reportId);
+    if (outcome.saved) {
+      upload.reset(null);
+      home();
+    }
+  }
+
+  async function saveResults() {
+    if (view.name !== "manual-results" || !data) return;
+    const outcome =
+      view.reportId === undefined
+        ? await soil.saveNewResults(newResults(results.drafts), results.key)
+        : await soil.saveCorrection(view.reportId, {
+            results: results.changes.results,
+            expected_updated_at: report?.updated_at ?? "",
+            confirm_shared_correction: report?.is_shared ?? false,
+          });
+    if (outcome.saved) home();
+    else results.failed(outcome.errors);
+  }
+
+  /** Clearing a saved value removes it from the report, so the farmer confirms first. */
+  function requestSaveResults() {
+    if (results.changes.removed.length > 0) setConfirmRemove(true);
+    else void saveResults();
+  }
+
+  function reloadAll() {
+    upload.reset(null);
+    home();
+    soil.reload();
+  }
+
+  const titles: Record<SoilTestView["name"], string> = {
+    summary: t("titles.summary"),
+    "entry-options": t("titles.entryOptions"),
+    upload:
+      view.name === "upload" && view.reportId
+        ? t("titles.attach")
+        : t("titles.upload"),
+    "manual-results":
+      view.name === "manual-results" && view.reportId
+        ? t("titles.update")
+        : t("titles.manual"),
+    results: t("titles.results"),
+    history: t("titles.history"),
+    "report-details": t("titles.details"),
+    "report-preview": t("titles.preview"),
+  };
+  const compact = view.name === "entry-options" || view.name === "upload";
+
+  /** A screen that needs a report in full: loading, its error with Retry, or the content. */
+  function withReport(
+    reportId: number,
+    content: (detail: NonNullable<typeof report>) => ReactNode,
+  ) {
+    if (report?.id === reportId) return content(report);
+    if (soil.reportError)
+      return (
+        <CropNotice error>
+          {soil.reportError}{" "}
+          <button
+            type="button"
+            className="font-semibold underline"
+            onClick={() => void soil.openReport(reportId)}
+          >
+            {tt("retry")}
+          </button>
+        </CropNotice>
+      );
+    return <SoilTestSkeleton />;
+  }
+
+  function body(): ReactNode {
+    if (!data)
+      return soil.loadError ? (
+        <CropNotice error>
+          {soil.loadError}{" "}
+          <button
+            type="button"
+            className="font-semibold underline"
+            onClick={soil.reload}
+          >
+            {tt("retry")}
+          </button>
+        </CropNotice>
+      ) : (
+        <SoilTestSkeleton />
+      );
+    switch (view.name) {
+      case "summary": {
+        const shown = data.displayed_report;
+        if (!shown)
+          return (
+            <SoilTestNoReport
+              permissions={data.permissions}
+              onUpload={() => startUpload()}
+              onManual={() => void startResults()}
+            />
+          );
+        return (
+          <>
+            {data.permissions.read_only_reason && (
+              <CropNotice>{data.permissions.read_only_reason}</CropNotice>
+            )}
+            <SoilTestReportSummary
+              data={data}
+              onViewReport={() => showPreview(shown.id, shown.files)}
+              onAttach={() => startUpload(shown.id)}
+              onAddResults={() => void startResults(shown.id)}
+            />
+          </>
+        );
+      }
+      case "entry-options":
+        return (
+          <SoilTestEntryOptions
+            onUpload={() => startUpload()}
+            onManual={() => void startResults()}
+          />
+        );
+      case "upload":
+        return (
+          <SoilTestUploadForm
+            items={upload.items}
+            limits={data.upload_limits}
+            attach={view.reportId !== undefined}
+            shared={summaryOf(view.reportId)?.is_shared ?? false}
+            details={upload.details}
+            detailsOpen={upload.detailsOpen}
+            problem={upload.problem}
+            disabled={saving}
+            onAdd={(files) =>
+              upload.add(
+                files,
+                data.upload_limits,
+                summaryOf(upload.reportId)?.files_count ?? 0,
+              )
+            }
+            onRemove={upload.remove}
+            onDetails={upload.setDetails}
+            onToggleDetails={upload.toggleDetails}
+          />
+        );
+      case "manual-results": {
+        const reportId = view.reportId;
+        if (reportId !== undefined && !results.ready)
+          return soil.reportError ? (
+            <CropNotice error>
+              {soil.reportError}{" "}
+              <button
+                type="button"
+                className="font-semibold underline"
+                onClick={() => void loadCorrection(reportId)}
+              >
+                {tt("retry")}
+              </button>
+            </CropNotice>
+          ) : (
+            <SoilTestSkeleton />
+          );
+        return (
+          <SoilTestResultsForm
+            parameters={data.parameters}
+            drafts={results.drafts}
+            errors={results.errors}
+            formError={results.formError}
+            moreOpen={results.moreOpen}
+            shared={reportId !== undefined && Boolean(report?.is_shared)}
+            disabled={saving}
+            onChange={results.change}
+            onToggleMore={results.toggleMore}
+          />
+        );
+      }
+      case "results":
+        return withReport(view.reportId, (detail) => (
+          <SoilTestResults
+            parameters={data.parameters}
+            results={detail.results}
+          />
+        ));
+      case "report-details":
+        return withReport(view.reportId, (detail) => (
+          <>
+            <SoilTestReportCard
+              report={detail}
+              canAttach={data.permissions.can_add_report}
+              onViewReport={() => showPreview(detail.id, detail.files)}
+              onAttach={() => startUpload(detail.id)}
+            />
+            <SoilTestResults
+              parameters={data.parameters}
+              results={detail.results}
+            />
+          </>
+        ));
+      case "history":
+        return (
+          <SoilTestHistory
+            filter={soil.history.filter}
+            items={soil.history.items}
+            loading={soil.history.loading}
+            error={soil.history.error}
+            hasMore={soil.history.page < soil.history.lastPage}
+            onFilter={(filter) => void soil.loadHistory(filter)}
+            onLoadMore={() =>
+              void soil.loadHistory(soil.history.filter, soil.history.page + 1)
+            }
+            onRetry={() =>
+              void soil.loadHistory(soil.history.filter, soil.history.page)
+            }
+            onOpen={(item) => showReport("report-details", item.id)}
+          />
+        );
+      case "report-preview":
+        return (
+          <SoilTestReportPreview
+            files={view.files}
+            index={view.index}
+            fileUrl={(file) =>
+              soilTestFileUrl(activity.id, view.reportId, file.id)
+            }
+            onIndex={(index) => replaceView({ ...view, index })}
+          />
+        );
+    }
+  }
+
+  const backButton = (onClick: () => void) => (
+    <button
+      type="button"
+      disabled={saving}
+      onClick={onClick}
+      className={`${cropButton} ${footerButton}`}
+    >
+      <ArrowRightIcon
+        aria-hidden="true"
+        className="size-4 rotate-180 rtl:rotate-0"
+      />
+      {t("back")} · {t("backOther")}
+    </button>
+  );
+
+  function footerButtons(): ReactNode {
+    if (!data)
+      return (
+        <button
+          type="button"
+          onClick={onClose}
+          className={`${cropButton} ${footerButton}`}
+        >
+          {tt("close")}
+        </button>
+      );
+    switch (view.name) {
+      case "summary": {
+        const shown = data.displayed_report;
+        if (!shown)
+          return (
+            <div className="flex w-full flex-wrap items-center justify-between gap-3">
+              {data.history_available && (
+                <button
+                  type="button"
+                  onClick={showHistory}
+                  className={`${cropButton} ${footerButton}`}
+                >
+                  <TimeIcon aria-hidden="true" className="size-4" />
+                  {t("reportHistory")}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className={`${cropButton} ${footerButton} ms-auto`}
+              >
+                {data.permissions.can_add_report
+                  ? t("skipForNow")
+                  : tt("close")}
+              </button>
+            </div>
+          );
+        return (
+          <div className="w-full space-y-2">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <TwoLineButton
+                icon={
+                  <ChartNoAxesColumnIncreasingIcon
+                    aria-hidden="true"
+                    className="size-5 shrink-0"
+                  />
+                }
+                label={t("viewAllResults")}
+                otherLabel={t("viewAllResultsOther")}
+                onClick={() => showReport("results", shown.id)}
+              />
+              {data.history_available && (
+                <TwoLineButton
+                  icon={
+                    <TimeIcon aria-hidden="true" className="size-5 shrink-0" />
+                  }
+                  label={t("reportHistory")}
+                  otherLabel={t("reportHistoryOther")}
+                  onClick={showHistory}
+                />
+              )}
+              {data.permissions.can_add_report && (
+                <TwoLineButton
+                  icon={
+                    <PlusIcon aria-hidden="true" className="size-5 shrink-0" />
+                  }
+                  label={t("addNew")}
+                  otherLabel={t("addNewOther")}
+                  primary
+                  onClick={() => open({ name: "entry-options" })}
+                />
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-success-700 dark:text-success-300 mx-auto block min-h-11 px-4 font-semibold"
+            >
+              {tt("close")}
+            </button>
+          </div>
+        );
+      }
+      case "entry-options":
+        return (
+          <button
+            type="button"
+            onClick={back}
+            className={`${cropButton} min-h-11 w-full`}
+          >
+            {t("cancel")} · {t("cancelOther")}
+          </button>
+        );
+      case "upload":
+        return (
+          <div className="flex w-full items-center justify-between gap-3">
+            {backButton(() => leaveForm(back))}
+            <button
+              type="button"
+              disabled={saving || upload.pending === 0}
+              onClick={() => void saveUpload()}
+              className={`${cropPrimary} ${footerButton}`}
+            >
+              {saving
+                ? t("saving")
+                : view.reportId === undefined
+                  ? `${t("saveReport")} / ${t("saveReportOther")}`
+                  : t("addFiles")}
+              <CheckLineIcon aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        );
+      case "manual-results": {
+        const canSave =
+          results.ready &&
+          (view.reportId === undefined ? results.filled > 0 : results.dirty);
+        return (
+          <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            {backButton(() => leaveForm(back))}
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => leaveForm(home)}
+              className="text-success-700 dark:text-success-300 min-h-11 px-2 font-semibold underline max-sm:order-last max-sm:w-full"
+            >
+              {t("skipForNow")}
+            </button>
+            <button
+              type="button"
+              disabled={saving || !canSave}
+              onClick={requestSaveResults}
+              className={`${cropPrimary} ${footerButton}`}
+            >
+              {saving ? t("saving") : t("saveResults")}
+              <CheckLineIcon aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        );
+      }
+      case "results":
+      case "report-details": {
+        const detail = report?.id === view.reportId ? report : null;
+        return (
+          <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            {backButton(back)}
+            <div className="flex flex-wrap gap-3 max-sm:w-full">
+              {detail && detail.files.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => showPreview(detail.id, detail.files)}
+                  className={`${cropButton} ${footerButton}`}
+                >
+                  <EyeIcon aria-hidden="true" className="size-4" />
+                  {t("viewReport")}
+                </button>
+              )}
+              {detail?.can_edit_results && (
+                <button
+                  type="button"
+                  onClick={() => void startResults(detail.id)}
+                  className={`${cropPrimary} ${footerButton}`}
+                >
+                  {t("updateResults")}
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      }
+      case "history":
+        return <div className="flex w-full">{backButton(back)}</div>;
+      case "report-preview":
+        return (
+          <div className="flex w-full items-center justify-between gap-3">
+            {backButton(back)}
+            <button
+              type="button"
+              onClick={onClose}
+              className={`${cropButton} ${footerButton}`}
+            >
+              {tt("close")}
+            </button>
+          </div>
+        );
+    }
+  }
+
+  // Some pages of this upload were saved before one failed; Retry adds the rest to the same report.
+  const uploadStopped =
+    view.name === "upload" &&
+    upload.items.some((item) => item.status === "done");
+  const removedLabels = results.changes.removed
+    .map(
+      (code) =>
+        data?.parameters.find((parameter) => parameter.code === code)?.label ??
+        code,
+    )
+    .join(", ");
+
+  return (
+    <TimelineDialogShell
+      title={titles[view.name]}
+      subtitle={
+        data?.subtitle ||
+        ts("dialogSubtitle", {
+          activity: activity.title ?? "",
+          crop: timeline.crop.name ?? "",
+          farm: timeline.crop.farm ?? "",
+        })
+      }
+      icon={
+        <IconTile
+          icon={action.icon}
+          tone={action.tone}
+          className="size-10 rounded-xl"
+          iconClassName="size-5"
+        />
+      }
+      size={compact ? "lg" : "xl"}
+      busy={saving}
+      onClose={() => leaveForm(onClose)}
+      footer={
+        <>
+          {/* Next to the buttons, so a failed save is always in view. */}
+          {problem && (
+            <div className="w-full">
+              <CropNotice error>
+                {problem.message}{" "}
+                {problem.reload ? (
+                  <button
+                    type="button"
+                    className="font-semibold underline"
+                    onClick={reloadAll}
+                  >
+                    {t("reload")}
+                  </button>
+                ) : (
+                  <span className="font-semibold">
+                    {uploadStopped ? t("uploadStopped") : t("tryAgain")}
+                  </span>
+                )}
+              </CropNotice>
+            </div>
+          )}
+          {footerButtons()}
+        </>
+      }
+    >
+      {body()}
+      {pendingLeave && (
+        <CropConfirmDialog
+          title={t("discardTitle")}
+          description={t("discardDescription")}
+          confirmLabel={t("discard")}
+          cancelLabel={t("keepEditing")}
+          danger
+          onClose={() => setPendingLeave(null)}
+          onConfirm={() => {
+            const then = pendingLeave;
+            setPendingLeave(null);
+            soil.clearProblem();
+            upload.reset(null);
+            results.setReady(false);
+            then();
+          }}
+        />
+      )}
+      {confirmRemove && (
+        <CropConfirmDialog
+          title={t("removeTitle")}
+          description={t("removeDescription", { parameters: removedLabels })}
+          confirmLabel={t("removeConfirm")}
+          cancelLabel={tt("confirm.cancel")}
+          busy={saving}
+          busyLabel={t("saving")}
+          danger
+          onClose={() => setConfirmRemove(false)}
+          onConfirm={async () => {
+            await saveResults();
+            setConfirmRemove(false);
+          }}
+        />
+      )}
+    </TimelineDialogShell>
+  );
+}
