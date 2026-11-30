@@ -27,6 +27,7 @@ import Pagination from "@/components/admin/tables/Pagination";
 import BoundaryConfirmDialog from "@/components/common/maps/BoundaryConfirmDialog";
 import { useAccountFarms } from "../../_components/AccountFarmContext";
 import FarmList from "./FarmList";
+import FarmSoilAssessmentDialog from "./FarmSoilAssessmentDialog";
 import { farmControl, farmPrimaryButton } from "./farmFormTypes";
 export default function FarmManager({
   initialData,
@@ -64,6 +65,8 @@ export default function FarmManager({
     [attempt, setAttempt] = useState(0);
   const [busyId, setBusyId] = useState<number | null>(null),
     [statusFarm, setStatusFarm] = useState<Farm | null>(null);
+  // The farm whose Soil Assessment is open.
+  const [soilFarm, setSoilFarm] = useState<Farm | null>(null);
   const pending = useRef(false);
   const request = useRef(0);
   const initial = useRef(
@@ -347,6 +350,7 @@ export default function FarmManager({
             busyId={busyId}
             onSelect={workspace.selectFarm}
             onEdit={(farm) => startTransition(() => void edit(farm))}
+            onSoilAssessment={setSoilFarm}
             onStatus={setStatusFarm}
           />
         </section>
@@ -407,6 +411,7 @@ export default function FarmManager({
               busyId={busyId}
               onSelect={workspace.selectFarm}
               onEdit={(farm) => startTransition(() => void edit(farm))}
+              onSoilAssessment={setSoilFarm}
               onStatus={setStatusFarm}
             />
           ) : (
@@ -449,6 +454,12 @@ export default function FarmManager({
           </nav>
         )}
       </section>
+      {soilFarm && (
+        <FarmSoilAssessmentDialog
+          farm={soilFarm}
+          onClose={() => setSoilFarm(null)}
+        />
+      )}
       {statusFarm && (
         <BoundaryConfirmDialog
           title={t(statusFarm.is_active ? "deactivateFarm" : "activateFarm")}

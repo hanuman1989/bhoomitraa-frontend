@@ -1,0 +1,60 @@
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import type {
+  ActivityMutationData,
+  CropTimelineData,
+  SmartActionKey,
+  TimelineActivity,
+  TimelineSmartAction,
+} from "@/types/account/cropTimeline";
+
+/** What every smart action dialog receives from the timeline. */
+export interface SmartActionDialogProps {
+  action: TimelineSmartAction;
+  activity: TimelineActivity;
+  timeline: CropTimelineData;
+  onClose: () => void;
+  /** Opens this crop in the crop wizard over the timeline. */
+  onEditCrop: () => void;
+  /**
+   * A required action saved its record: the timeline applies the returned
+   * activity, totals and section progress (status, Used chip, tools remaining).
+   */
+  onSaved: (result: ActivityMutationData) => void;
+  /**
+   * Opens another smart action of this timeline, e.g. Field Layout opens
+   * Sowing / Planting Method. Once that action saves, the timeline reopens the
+   * action that asked.
+   */
+  onOpenAction: (activityId: number, key: SmartActionKey) => void;
+}
+
+/**
+ * The smart actions built so far, each downloaded only when a farmer opens it.
+ * Any other key opens the heading-only placeholder. To add one, create its
+ * folder beside crop-details/ and list it here.
+ */
+export const smartActionDialogs: Partial<
+  Record<
+    SmartActionKey,
+    LazyExoticComponent<ComponentType<SmartActionDialogProps>>
+  >
+> = {
+  crop_details: lazy(
+    () => import("./crop-details/CropDetailsSmartActionDialog"),
+  ),
+  sowing_planting_method: lazy(
+    () => import("./sowing-planting-method/SowingMethodSmartActionDialog"),
+  ),
+  field_layout_spacing: lazy(
+    () => import("./field-layout-spacing/FieldLayoutSmartActionDialog"),
+  ),
+  soil_assessment: lazy(
+    () => import("./soil-assessment/SoilAssessmentSmartActionDialog"),
+  ),
+  soil_test: lazy(() => import("./soil-test/SoilTestSmartActionDialog")),
+};
+
+/** The API sends keys as strings; only listed keys have a dialog. */
+export function hasSmartActionDialog(key: string): key is SmartActionKey {
+  return Object.hasOwn(smartActionDialogs, key);
+}

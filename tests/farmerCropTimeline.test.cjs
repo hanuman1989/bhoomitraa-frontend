@@ -252,6 +252,7 @@ function timelineHarness(data, actionResponses = {}, globals = {}) {
       "addActivityNote",
       "deleteActivityNote",
       "generateCropTimeline",
+      "getCropTimeline",
       "markTimelineAlertSeen",
       "rescheduleActivity",
       "updateActivityStatus",
@@ -282,6 +283,7 @@ function timelineHarness(data, actionResponses = {}, globals = {}) {
       }),
     },
     "../../crops/_components/CropConfirmDialog": "CropConfirmDialog",
+    "../../crops/_components/CropWizardDialog": "CropWizardDialog",
     "../../crops/_components/CropUi": { cropButton: "button" },
     "./TimelineActions": { TimelineActionsContext: { Provider: "Provider" } },
     "./TimelineToolbar": { __esModule: true, default: "TimelineToolbar" },
@@ -303,10 +305,10 @@ function timelineHarness(data, actionResponses = {}, globals = {}) {
     "AddNoteDialog",
     "RescheduleDialog",
     "UnderProgressDialog",
-    "SmartActionDialog",
     "TimelineScrollButtons",
   ])
     deps[`./${name}`] = name;
+  deps["./smart-actions/SmartActionDialog"] = "SmartActionDialog";
   const Component = load(feature + "CropTimeline.tsx", deps, {
     requestAnimationFrame: () => 0,
     cancelAnimationFrame: () => {},
@@ -473,10 +475,15 @@ test("the dialog and the page render the same CropTimeline component", async () 
 });
 
 test("the timeline has no language switch and uses the app locale", () => {
-  const files = [
-    ...fs.readdirSync(feature).map((name) => feature + name),
-    timelineDir + "[id]/page.tsx",
-  ];
+  // The timeline and the shared smart action content it shows.
+  const files = [feature, base + "_components/smart-actions/"]
+    .flatMap((dir) =>
+      fs
+        .readdirSync(dir, { recursive: true })
+        .map((name) => path.join(dir, name)),
+    )
+    .filter((file) => fs.statSync(file).isFile())
+    .concat(timelineDir + "[id]/page.tsx");
   for (const file of files) {
     const source = fs.readFileSync(file, "utf8");
     assert.doesNotMatch(
@@ -577,6 +584,505 @@ test("filters hide unmatched sections, and expense, labour, photo and smart acti
     find(h.render(), "SmartActionDialog").props.action.key,
     "weather_forecast",
   );
+});
+
+const cropDetailsAction = {
+  key: "crop_details",
+  label: "Crop Details",
+  description: "Crop, variety and dates",
+  icon: "SproutIcon",
+  tone: "green",
+  used_at_label: null,
+};
+
+test("Edit Crop from a smart action opens the crop wizard over the timeline and reloads the timeline after saving", async () => {
+  const reloaded = timeline({
+    crop: { ...timeline().crop, sowing_date_label: "8 Nov 2026" },
+  });
+  const h = timelineHarness(timeline(), {
+    getCropTimeline: async () => ({
+      success: true,
+      message: "",
+      data: reloaded,
+    }),
+  });
+  find(h.render(), "Provider").props.value.smartAction(
+    timeline().sections[1].activities[0],
+    cropDetailsAction,
+  );
+  const dialog = find(h.render(), "SmartActionDialog");
+  assert.equal(dialog.props.timeline.id, 41);
+  assert.equal(dialog.props.activity.id, 8);
+  assert.equal(dialog.props.action.key, "crop_details");
+  // Opening a smart action records nothing.
+  assert.deepEqual(h.calls, []);
+
+  dialog.props.onEditCrop();
+  let tree = h.render();
+  assert.equal(find(tree, "SmartActionDialog"), undefined);
+  const wizard = find(tree, "CropWizardDialog");
+  assert.equal(wizard.props.id, 41);
+  // The timeline stays open: the dashboard's own wizard is not used.
+  assert.deepEqual(h.workspace, []);
+  wizard.props.onChanged();
+  assert.deepEqual(clone(h.workspace), [["refresh"]]);
+
+  wizard.props.onSaved({ id: 41 });
+  await tick();
+  tree = h.render();
+  assert.equal(find(tree, "CropWizardDialog"), undefined);
+  assert.deepEqual(h.calls, [["getCropTimeline", 41]]);
+  assert.equal(
+    find(tree, "TimelineSummary").props.crop.sowing_date_label,
+    "8 Nov 2026",
+  );
+
+  // A failed reload keeps the current timeline and says so.
+  const failing = timelineHarness(timeline(), {
+    getCropTimeline: async () => ({ success: false, message: "Offline" }),
+  });
+  find(failing.render(), "Provider").props.value.smartAction(
+    timeline().sections[1].activities[0],
+    cropDetailsAction,
+  );
+  find(failing.render(), "SmartActionDialog").props.onEditCrop();
+  find(failing.render(), "CropWizardDialog").props.onSaved({ id: 41 });
+  await tick();
+  assert.equal(
+    find(failing.render(), "TimelineSummary").props.crop.sowing_date_label,
+    "1 Nov 2026",
+  );
+  assert.deepEqual(clone(failing.notices), [["error", "Offline"]]);
+});
+
+test("only smart actions with a dialog open it; every other key opens the heading-only placeholder", () => {
+  const registry = { crop_details: "CropDetailsSmartActionDialog" };
+  const Dialog = load(feature + "smart-actions/SmartActionDialog.tsx", {
+    react: { Suspense: "Suspense" },
+    "next-intl": { useTranslations: translate },
+    "./SmartActionShell": "SmartActionShell",
+    "./smartActionDialogs": {
+      smartActionDialogs: registry,
+      hasSmartActionDialog: (key) => Object.hasOwn(registry, key),
+    },
+  }).default;
+  const props = (key) => ({
+    action: { ...cropDetailsAction, key, label: key },
+    activity: activity(8),
+    timeline: timeline(),
+    onClose: () => {},
+    onEditCrop: () => {},
+  });
+
+  const built = Dialog(props("crop_details"));
+  assert.equal(built.type, "Suspense");
+  // While its code downloads, the frame shows the action's heading and a status.
+  assert.equal(built.props.fallback.type, "SmartActionShell");
+  assert.equal(built.props.fallback.props.children.props.role, "status");
+  assert.equal(built.props.children.type, "CropDetailsSmartActionDialog");
+  assert.equal(built.props.children.props.activity.id, 8);
+  assert.equal(built.props.children.props.timeline.id, 41);
+
+  for (const key of ["weather_forecast", "not_a_tool"]) {
+    const placeholder = Dialog(props(key));
+    assert.equal(placeholder.type, "SmartActionShell", key);
+    assert.equal(placeholder.props.children, false, key);
+  }
+});
+
+test("the smart action map lists only built dialogs by known keys and loads each on demand", () => {
+  const registry = load(feature + "smart-actions/smartActionDialogs.ts", {
+    react: { lazy: (factory) => ({ lazy: factory }) },
+  });
+  const union = fs
+    .readFileSync("src/types/account/cropTimeline.ts", "utf8")
+    .match(/export type SmartActionKey =([^;]+);/)[1];
+  const keys = [...union.matchAll(/"(\w+)"/g)].map((match) => match[1]);
+  assert.equal(keys.length, 39);
+  assert.deepEqual(clone(Object.keys(registry.smartActionDialogs)), [
+    "crop_details",
+    "sowing_planting_method",
+    "field_layout_spacing",
+    "soil_assessment",
+    "soil_test",
+  ]);
+  for (const key of Object.keys(registry.smartActionDialogs))
+    assert.ok(keys.includes(key), key);
+  assert.equal(registry.hasSmartActionDialog("crop_details"), true);
+  assert.equal(registry.hasSmartActionDialog("sowing_planting_method"), true);
+  assert.equal(registry.hasSmartActionDialog("field_layout_spacing"), true);
+  assert.equal(registry.hasSmartActionDialog("soil_assessment"), true);
+  assert.equal(registry.hasSmartActionDialog("soil_test"), true);
+  // Actions that are not built yet keep their placeholder.
+  assert.equal(registry.hasSmartActionDialog("seed_calculator"), false);
+  assert.equal(registry.hasSmartActionDialog("weather_forecast"), false);
+  assert.equal(registry.hasSmartActionDialog("toString"), false);
+  const map = fs.readFileSync(
+    feature + "smart-actions/smartActionDialogs.ts",
+    "utf8",
+  );
+  assert.match(
+    map,
+    /crop_details: lazy\(\s*\(\) => import\("\.\/crop-details\/CropDetailsSmartActionDialog"\)/,
+  );
+  assert.match(
+    map,
+    /soil_assessment: lazy\(\s*\(\) => import\("\.\/soil-assessment\/SoilAssessmentSmartActionDialog"\)/,
+  );
+  assert.match(
+    map,
+    /sowing_planting_method: lazy\(\s*\(\) =>\s*import\("\.\/sowing-planting-method\/SowingMethodSmartActionDialog"\)/,
+  );
+  assert.match(
+    map,
+    /field_layout_spacing: lazy\(\s*\(\) =>\s*import\("\.\/field-layout-spacing\/FieldLayoutSmartActionDialog"\)/,
+  );
+  // A required action reports its saved record to the timeline, which applies it like any activity change.
+  assert.match(map, /onSaved: \(result: ActivityMutationData\) => void;/);
+  assert.match(
+    map,
+    /onOpenAction: \(activityId: number, key: SmartActionKey\) => void;/,
+  );
+  const timeline = fs.readFileSync(feature + "CropTimeline.tsx", "utf8");
+  assert.match(
+    timeline,
+    /<SmartActionDialog[\s\S]*?onSaved=\{\(result\) => \{\s*apply\(result\);/,
+  );
+  // Opening another action remembers the asking one, and a save there returns to it.
+  assert.match(
+    timeline,
+    /returnTo: \{ activity: dialog\.activity, action: dialog\.action \}/,
+  );
+  assert.match(
+    timeline,
+    /if \(dialog\.returnTo\)\s*setDialog\(\{ kind: "smart", \.\.\.dialog\.returnTo \}\)/,
+  );
+});
+
+test("save toasts show above the smart action dialogs, which stay open after saving", () => {
+  const toaster = fs.readFileSync(
+    "src/components/common/AppToaster.jsx",
+    "utf8",
+  );
+  const layer = Number(
+    toaster.match(/containerStyle=\{\{ zIndex: (\d+) \}\}/)[1],
+  );
+  const dialog = fs.readFileSync(feature + "TimelineDialogShell.tsx", "utf8");
+  const dialogLayer = Number(dialog.match(/className="relative z-(\d+)"/)[1]);
+  assert.ok(layer > dialogLayer, `${layer} > ${dialogLayer}`);
+  // Each save shows its own message once: Sowing / Planting Method, then Field Layout & Spacing.
+  for (const hook of [
+    "smart-actions/sowing-planting-method/useSowingMethod.ts",
+    "smart-actions/field-layout-spacing/useFieldLayout.ts",
+  ])
+    assert.equal(
+      fs.readFileSync(feature + hook, "utf8").match(/toast\.success\(/g).length,
+      1,
+      hook,
+    );
+});
+
+function cropDetailsPayload(overrides = {}) {
+  return {
+    activity: { id: 8, title: "Activity 8" },
+    crop: { name: "Wheat", other_name: "गेहूँ", image: null },
+    cycle: { id: 41, status: "active", status_label: "Active", can_edit: true },
+    variety: {
+      name: "DBW 370",
+      description: "Climate-resilient wheat.",
+      description_source_label: "Source: variety master data",
+    },
+    season: { name: "Rabi", month_range_label: "Oct – Mar" },
+    farm: {
+      name: "Mall 9 Bigha",
+      area_label: "1.361 Acre",
+      location_label: "Didawata, Jaipur",
+    },
+    dates: {
+      sowing: {
+        date: "2026-11-01",
+        label: "1 Nov 2026",
+        day_label: "Day 23 after sowing",
+      },
+      expected_harvest: {
+        start: "2027-02-09",
+        end: "2027-03-01",
+        label: "9 Feb – 1 Mar 2027",
+        in_label: "in about 77 days",
+      },
+      duration_label: "100–120 days",
+    },
+    stage: {
+      id: 5,
+      name: "Tillering",
+      other_name: "कल्ले निकलना",
+      sequence_label: "Growth stage 03",
+      day_range_label: "20–45 days after sowing",
+    },
+    phase_label: null,
+    progress: {
+      done: 0,
+      total: 3,
+      percent: 0,
+      label: "0 / 3 activities completed",
+      due_now: 1,
+      late: 1,
+      due_late_label: "1 due now · 1 late",
+    },
+    ...overrides,
+  };
+}
+
+function cropDetailsDialog(responses) {
+  const runtime = hooks();
+  const requests = [];
+  const edits = [];
+  const Component = load(
+    feature + "smart-actions/crop-details/CropDetailsSmartActionDialog.tsx",
+    {
+      react: runtime.react,
+      "next-intl": { useTranslations: translate },
+      "@/actions/account/farm-crop-timeline": {
+        getCropDetailsSmartAction: async (id) => {
+          requests.push(id);
+          return responses.shift();
+        },
+      },
+      "@/icons": new Proxy({}, { get: (_, name) => name }),
+      "../../../../crops/_components/CropUi": {
+        CropNotice: "CropNotice",
+        cropButton: "button",
+        cropPrimary: "primary",
+      },
+      "../../../../_components/smart-actions/crop-details/CropDetailsContent":
+        "CropDetailsContent",
+      "../../../../_components/smart-actions/crop-details/CropDetailsSkeleton":
+        "CropDetailsSkeleton",
+      "../SmartActionShell": "SmartActionShell",
+    },
+  ).default;
+  const props = {
+    action: cropDetailsAction,
+    activity: activity(8),
+    timeline: timeline(),
+    onClose: () => {},
+    onEditCrop: () => edits.push("edit"),
+  };
+  return {
+    requests,
+    edits,
+    render: () => runtime.render(Component, props),
+  };
+}
+const footerButtons = (tree) =>
+  nodes(tree.props.footer).filter((node) => node.type === "button");
+
+test("Crop Details loads its payload behind a skeleton, retries after an error and shows Edit Crop only when the crop can be edited", async () => {
+  const dialog = cropDetailsDialog([
+    { success: false, message: "Could not load." },
+    { success: true, message: "", data: cropDetailsPayload() },
+  ]);
+  let tree = dialog.render();
+  assert.equal(tree.type, "SmartActionShell");
+  assert.ok(find(tree, "CropDetailsSkeleton"));
+  assert.equal(footerButtons(tree).length, 1);
+
+  await tick();
+  tree = dialog.render();
+  const notice = find(tree, "CropNotice");
+  assert.ok([notice.props.children].flat().includes("Could not load."));
+  nodes(notice)
+    .find((node) => node.type === "button")
+    .props.onClick();
+  dialog.render();
+  await tick();
+  tree = dialog.render();
+  assert.deepEqual(dialog.requests, [8, 8]);
+  assert.equal(find(tree, "CropDetailsContent").props.details.cycle.id, 41);
+  const [edit, close] = footerButtons(tree);
+  assert.ok([edit.props.children].flat().includes("editCrop"));
+  assert.ok([close.props.children].flat().includes("close"));
+  assert.match(edit.props.className, /min-h-11/);
+  edit.props.onClick();
+  assert.deepEqual(dialog.edits, ["edit"]);
+
+  const locked = cropDetailsDialog([
+    {
+      success: true,
+      message: "",
+      data: cropDetailsPayload({
+        cycle: {
+          id: 41,
+          status: "completed",
+          status_label: "Completed",
+          can_edit: false,
+        },
+      }),
+    },
+  ]);
+  locked.render();
+  await tick();
+  const lockedTree = locked.render();
+  assert.ok(find(lockedTree, "CropDetailsContent"));
+  assert.equal(footerButtons(lockedTree).length, 1);
+});
+
+/** Renders function components so the text they produce can be checked. */
+function expand(tree) {
+  if (!tree || typeof tree !== "object") return tree;
+  if (Array.isArray(tree)) return tree.map(expand);
+  if (typeof tree.type === "function") return expand(tree.type(tree.props));
+  return {
+    ...tree,
+    props: { ...tree.props, children: expand(tree.props?.children) },
+  };
+}
+const textOf = (tree) =>
+  tree === null || tree === undefined || typeof tree === "boolean"
+    ? ""
+    : typeof tree !== "object"
+      ? String(tree)
+      : Array.isArray(tree)
+        ? tree.map(textOf).join("")
+        : textOf(tree.props?.children);
+const cropDetailsPart = (name) =>
+  load(base + `_components/smart-actions/crop-details/${name}.tsx`, {
+    "next-intl": { useTranslations: translate },
+    "@/icons": new Proxy({}, { get: (_, icon) => icon }),
+    "../../../crops/_components/CropUi": { CropImage: "CropImage" },
+    "./CropDetailsHero": "CropDetailsHero",
+    "./CropDetailsDates": "CropDetailsDates",
+    "./CropDetailsProgress": "CropDetailsProgress",
+    "./CropDetailsFacts": "CropDetailsFacts",
+    "./CropDetailsVariety": "CropDetailsVariety",
+  }).default;
+
+test("the shared Crop Details content shows API labels in design order, Not available for missing values and no variety box without a description", () => {
+  const data = cropDetailsPayload();
+  const Content = cropDetailsPart("CropDetailsContent");
+  assert.deepEqual(
+    nodes(Content({ details: data }))
+      .slice(1)
+      .map((node) => node.type),
+    [
+      "CropDetailsHero",
+      "CropDetailsDates",
+      "CropDetailsProgress",
+      "CropDetailsFacts",
+      "CropDetailsVariety",
+    ],
+  );
+
+  const Hero = cropDetailsPart("CropDetailsHero");
+  const hero = textOf(
+    Hero({
+      crop: data.crop,
+      cycle: data.cycle,
+      variety: data.variety,
+      season: data.season,
+      farm: data.farm,
+    }),
+  );
+  assert.match(hero, /Wheat.*गेहूँ/);
+  assert.match(hero, /Active/);
+  assert.match(hero, /DBW 370 · Rabi/);
+  assert.match(hero, /Mall 9 Bigha · Didawata, Jaipur/);
+
+  const Dates = cropDetailsPart("CropDetailsDates");
+  const dates = textOf(expand(Dates({ dates: data.dates })));
+  assert.match(dates, /Day 23 after sowing/);
+  assert.match(dates, /in about 77 days/);
+  assert.match(dates, /100–120 days/);
+  const missingDates = textOf(
+    expand(
+      Dates({
+        dates: { ...data.dates, expected_harvest: null, duration_label: null },
+      }),
+    ),
+  );
+  assert.equal(missingDates.match(/unavailable/g).length, 2);
+  assert.doesNotMatch(missingDates, /varietyMaturity/);
+
+  const Progress = cropDetailsPart("CropDetailsProgress");
+  const progress = expand(
+    Progress({ stage: data.stage, phaseLabel: null, progress: data.progress }),
+  );
+  const progressText = textOf(progress);
+  assert.match(progressText, /Tillering · कल्ले निकलना/);
+  assert.match(progressText, /Growth stage 03 · 20–45 days after sowing/);
+  assert.match(progressText, /0 \/ 3 activities completed/);
+  assert.match(progressText, /1 due now · 1 late/);
+  const bar = nodes(progress).find(
+    (node) => node.props?.role === "progressbar",
+  );
+  assert.equal(bar.props["aria-label"], "progress");
+  assert.equal(bar.props["aria-valuenow"], 0);
+  assert.equal(bar.props["aria-valuetext"], "0 / 3 activities completed");
+  // Before sowing or after harvest, the phase shows in place of the stage.
+  const phase = textOf(
+    expand(
+      Progress({
+        stage: null,
+        phaseLabel: "Before sowing",
+        progress: { ...data.progress, due_late_label: null },
+      }),
+    ),
+  );
+  assert.match(phase, /currentStage.*Before sowing/);
+  assert.doesNotMatch(phase, /due now/);
+
+  const Facts = cropDetailsPart("CropDetailsFacts");
+  const factCards = (props) =>
+    nodes(Facts(props)).filter((node) => node.props?.facts);
+  const labels = (card) => clone(card.props.facts.map((fact) => fact.label));
+  const values = (card) => clone(card.props.facts.map((fact) => fact.value));
+  const [location, cropCard, phone] = factCards({
+    crop: data.crop,
+    variety: data.variety,
+    season: data.season,
+    farm: data.farm,
+    durationLabel: data.dates.duration_label,
+  });
+  assert.deepEqual(labels(location), ["farm", "area", "location"]);
+  assert.deepEqual(labels(cropCard), ["crop", "variety", "season"]);
+  // Phones get one list that also carries the duration.
+  assert.match(phone.props.className, /sm:hidden/);
+  assert.deepEqual(labels(phone), [
+    "farm",
+    "area",
+    "location",
+    "duration",
+    "season",
+  ]);
+  assert.equal(
+    values(cropCard)[2],
+    'seasonWithMonths:{"season":"Rabi","months":"Oct – Mar"}',
+  );
+  const bare = factCards({
+    crop: data.crop,
+    variety: null,
+    season: null,
+    farm: { name: null, area_label: null, location_label: null },
+    durationLabel: null,
+  });
+  assert.deepEqual(values(bare[1]), ["Wheat", "unavailable", "unavailable"]);
+  assert.ok(values(bare[2]).every((value) => value === "unavailable"));
+
+  const Variety = cropDetailsPart("CropDetailsVariety");
+  const variety = textOf(
+    Variety({ variety: data.variety, durationLabel: "100–120 days" }),
+  );
+  assert.match(variety, /Climate-resilient wheat\./);
+  assert.match(variety, /maturityIn:\{"duration":"100–120 days"\}/);
+  assert.match(variety, /Source: variety master data/);
+  assert.equal(
+    Variety({
+      variety: { ...data.variety, description: null },
+      durationLabel: "100–120 days",
+    }),
+    null,
+  );
+  assert.equal(Variety({ variety: null, durationLabel: null }), null);
 });
 
 test("the dialog and the page both get the scroll buttons and the scrollbar cursor on their scroll container", () => {

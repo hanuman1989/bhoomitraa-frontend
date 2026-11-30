@@ -1,12 +1,49 @@
 import "server-only";
 import { apiRequest } from "@/lib/api/request";
-import type { ApiResponse } from "@/types/api";
+import type { ApiResponse, PaginatedResponse } from "@/types/api";
 import type {
   ActivityMutationData,
+  CropDetailsSmartAction,
   CropTimelineData,
   NoteInput,
   RescheduleInput,
+  SoilAssessmentDraft,
+  SoilAssessmentFinalizeData,
+  SoilAssessmentProgressInput,
+  SoilAssessmentRecord,
+  SoilAssessmentSaved,
+  SoilAssessmentSmartAction,
+  SoilAssessmentStepInput,
+  SoilAssessmentTarget,
+  SoilField,
+  SoilQuestionHistoryRow,
+  SoilTestHistoryFilter,
+  SoilTestReportDetail,
+  SoilTestReportSummary,
+  SoilTestResultsInput,
+  SoilTestSaveData,
+  SoilTestSmartAction,
+  SowingMethodSaveData,
+  SowingMethodSmartAction,
+  FieldLayoutEstimate,
+  FieldLayoutInput,
+  FieldLayoutSaveData,
+  FieldLayoutSaveInput,
+  FieldLayoutSmartAction,
 } from "@/types/account/cropTimeline";
+
+const fieldLayout = (activityId: number) =>
+  `/account/crop-activities/${activityId}/smart-actions/field-layout-spacing`;
+
+/** Base path of Soil Assessment for a Crop Timeline activity or a whole farm (Farm Manager). */
+const soil = (target: SoilAssessmentTarget) =>
+  target.type === "farm"
+    ? `/account/farms/${target.id}/soil-assessment`
+    : `/account/crop-activities/${target.id}/smart-actions/soil-assessment`;
+const soilDraft = (target: SoilAssessmentTarget, draftId: number) =>
+  `${soil(target)}/drafts/${draftId}`;
+const soilTest = (activityId: number) =>
+  `/account/crop-activities/${activityId}/smart-actions/soil-test`;
 
 export const accountCropTimelineAPI = {
   get: (cycleId: number) =>
@@ -39,9 +76,180 @@ export const accountCropTimelineAPI = {
       `/account/crop-activities/${activityId}/notes`,
       { audience: "web", method: "POST", data },
     ),
+  cropDetails: (activityId: number) =>
+    apiRequest<ApiResponse<CropDetailsSmartAction>>(
+      `/account/crop-activities/${activityId}/smart-actions/crop-details`,
+      { audience: "web" },
+    ),
+  sowingMethod: (activityId: number) =>
+    apiRequest<ApiResponse<SowingMethodSmartAction>>(
+      `/account/crop-activities/${activityId}/smart-actions/sowing-planting-method`,
+      { audience: "web" },
+    ),
+  saveSowingMethod: (
+    activityId: number,
+    data: { sowing_method: string; revision: string },
+  ) =>
+    apiRequest<ApiResponse<SowingMethodSaveData>>(
+      `/account/crop-activities/${activityId}/smart-actions/sowing-planting-method`,
+      { audience: "web", method: "PUT", data },
+    ),
+  fieldLayout: (activityId: number) =>
+    apiRequest<ApiResponse<FieldLayoutSmartAction>>(fieldLayout(activityId), {
+      audience: "web",
+    }),
+  previewFieldLayout: (activityId: number, data: FieldLayoutInput) =>
+    apiRequest<ApiResponse<FieldLayoutEstimate>>(
+      `${fieldLayout(activityId)}/preview`,
+      { audience: "web", method: "POST", data },
+    ),
+  saveFieldLayout: (activityId: number, data: FieldLayoutSaveInput) =>
+    apiRequest<ApiResponse<FieldLayoutSaveData>>(fieldLayout(activityId), {
+      audience: "web",
+      method: "PUT",
+      data,
+    }),
   deleteNote: (noteId: number) =>
     apiRequest<ApiResponse<ActivityMutationData>>(
       `/account/crop-activity-notes/${noteId}`,
       { audience: "web", method: "DELETE" },
     ),
+  soilAssessment: (target: SoilAssessmentTarget) =>
+    apiRequest<ApiResponse<SoilAssessmentSmartAction>>(soil(target), {
+      audience: "web",
+    }),
+  startSoilAssessmentDraft: (target: SoilAssessmentTarget) =>
+    apiRequest<ApiResponse<SoilAssessmentDraft>>(`${soil(target)}/drafts`, {
+      audience: "web",
+      method: "POST",
+    }),
+  saveSoilAssessmentStep: (
+    target: SoilAssessmentTarget,
+    draftId: number,
+    step: number,
+    data: SoilAssessmentStepInput,
+  ) =>
+    apiRequest<ApiResponse<SoilAssessmentDraft>>(
+      `${soilDraft(target, draftId)}/steps/${step}`,
+      { audience: "web", method: "PUT", data },
+    ),
+  saveSoilAssessmentProgress: (
+    target: SoilAssessmentTarget,
+    draftId: number,
+    data: SoilAssessmentProgressInput,
+  ) =>
+    apiRequest<ApiResponse<SoilAssessmentDraft>>(
+      `${soilDraft(target, draftId)}/progress`,
+      { audience: "web", method: "PATCH", data },
+    ),
+  uploadSoilAssessmentPhoto: (
+    target: SoilAssessmentTarget,
+    draftId: number,
+    data: FormData,
+  ) =>
+    apiRequest<ApiResponse<SoilAssessmentDraft>>(
+      `${soilDraft(target, draftId)}/photos`,
+      { audience: "web", method: "POST", data },
+    ),
+  removeSoilAssessmentPhoto: (
+    target: SoilAssessmentTarget,
+    draftId: number,
+    photoId: string,
+  ) =>
+    apiRequest<ApiResponse<SoilAssessmentDraft>>(
+      `${soilDraft(target, draftId)}/photos/${photoId}`,
+      { audience: "web", method: "DELETE" },
+    ),
+  finalizeSoilAssessment: (
+    target: SoilAssessmentTarget,
+    draftId: number,
+    revision: number,
+  ) =>
+    apiRequest<ApiResponse<SoilAssessmentFinalizeData | SoilAssessmentSaved>>(
+      `${soilDraft(target, draftId)}/finalize`,
+      { audience: "web", method: "POST", data: { revision } },
+    ),
+  discardSoilAssessmentDraft: (target: SoilAssessmentTarget, draftId: number) =>
+    apiRequest<ApiResponse<SoilAssessmentSmartAction>>(
+      soilDraft(target, draftId),
+      { audience: "web", method: "DELETE" },
+    ),
+  soilAssessmentHistory: (
+    target: SoilAssessmentTarget,
+    params: { question?: SoilField; page: number },
+  ) =>
+    apiRequest<
+      PaginatedResponse<SoilAssessmentRecord | SoilQuestionHistoryRow>
+    >(`${soil(target)}/history`, { audience: "web", params }),
+  soilAssessmentHistoryItem: (
+    target: SoilAssessmentTarget,
+    assessmentId: number,
+  ) =>
+    apiRequest<ApiResponse<SoilAssessmentRecord>>(
+      `${soil(target)}/history/${assessmentId}`,
+      { audience: "web" },
+    ),
+  soilTest: (activityId: number) =>
+    apiRequest<ApiResponse<SoilTestSmartAction>>(soilTest(activityId), {
+      audience: "web",
+    }),
+  /** A new report (multipart `files[]` and/or `results`); the key makes a repeat save once. */
+  createSoilTest: (
+    activityId: number,
+    data: FormData,
+    idempotencyKey: string,
+  ) =>
+    apiRequest<ApiResponse<SoilTestSaveData>>(
+      `${soilTest(activityId)}/reports`,
+      { audience: "web", method: "POST", data, idempotencyKey },
+    ),
+  soilTestHistory: (
+    activityId: number,
+    params: { filter: SoilTestHistoryFilter; page: number },
+  ) =>
+    apiRequest<PaginatedResponse<SoilTestReportSummary>>(
+      `${soilTest(activityId)}/history`,
+      { audience: "web", params },
+    ),
+  soilTestReport: (activityId: number, reportId: number) =>
+    apiRequest<ApiResponse<SoilTestReportDetail>>(
+      `${soilTest(activityId)}/reports/${reportId}`,
+      { audience: "web" },
+    ),
+  saveSoilTestResults: (
+    activityId: number,
+    reportId: number,
+    data: SoilTestResultsInput,
+  ) =>
+    apiRequest<ApiResponse<SoilTestSaveData>>(
+      `${soilTest(activityId)}/reports/${reportId}/results`,
+      { audience: "web", method: "PATCH", data },
+    ),
+  addSoilTestFiles: (
+    activityId: number,
+    reportId: number,
+    data: FormData,
+    idempotencyKey: string,
+  ) =>
+    apiRequest<ApiResponse<SoilTestSaveData>>(
+      `${soilTest(activityId)}/reports/${reportId}/files`,
+      { audience: "web", method: "POST", data, idempotencyKey },
+    ),
+  /** A private report file, streamed for the authenticated file route. */
+  soilTestFile: (activityId: number, reportId: number, fileId: string) =>
+    apiRequest(`${soilTest(activityId)}/reports/${reportId}/files/${fileId}`, {
+      audience: "web",
+      responseType: "binary",
+    }),
+  /** A private photo, streamed for the authenticated photo route. */
+  soilAssessmentPhoto: (
+    target: SoilAssessmentTarget,
+    source: "drafts" | "history",
+    recordId: number,
+    photoId: string,
+  ) =>
+    apiRequest(`${soil(target)}/${source}/${recordId}/photos/${photoId}`, {
+      audience: "web",
+      responseType: "binary",
+    }),
 };

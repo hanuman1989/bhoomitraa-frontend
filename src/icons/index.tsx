@@ -142,3 +142,5 @@ export { default as RulerIcon } from "./ruler.svg";
 export { default as MapFoldIcon } from "./map-fold.svg";
 export { default as UndoIcon } from "./undo.svg";
 export { default as FarmHouseIcon } from "./farm-house.svg";
+export { default as CircleHelpIcon } from "./circle-help.svg";
+export { default as ImageIcon } from "./image.svg";

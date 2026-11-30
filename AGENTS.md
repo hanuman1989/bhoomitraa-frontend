@@ -299,6 +299,10 @@ Admin Users is the reference for future admin CRUD pages. Reuse `AdminUserList.t
 - Follow existing Suspense/loading/skeleton and empty-state patterns. Reuse `SuspenseFallback`, `DashboardSkeleton`, and shared loaders with translated text where suitable.
 - Reuse `PageBreadCrumb` at page level and `ComponentCard` for comparable sections/examples. Preserve table theme/responsive behavior. Another data-table library requires approval.
 
+## Crop timeline smart actions
+
+Before building or changing a smart action, read and follow [SMART_ACTIONS.md](SMART_ACTIONS.md). In short: reusable action content lives in `src/app/[locale]/(account)/account/(protected)/_components/smart-actions/<action>/`. Timeline wiring lives in `crop-timeline/_components/smart-actions/`: the dispatcher, the dialog frame, the map of built actions and one `<Action>SmartActionDialog` per action. Smart actions are always listed in the backend's `sort_order`, and the frontend never records usage.
+
 ## Approval boundaries
 
 Obtain explicit user approval before:

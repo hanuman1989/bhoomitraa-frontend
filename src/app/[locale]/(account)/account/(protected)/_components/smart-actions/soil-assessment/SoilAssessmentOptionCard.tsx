@@ -1,0 +1,77 @@
+"use client";
+import type { KeyboardEvent, Ref } from "react";
+import { CheckLineIcon } from "@/icons";
+import type { SoilOption } from "@/types/account/cropTimeline";
+import SoilAssessmentImage from "./SoilAssessmentImage";
+import { soilVisual } from "./soilAssessmentImages";
+
+/**
+ * One illustrated choice: the whole card is the control. Selection shows a
+ * border, a tint and a check badge, so it never relies on colour alone. A
+ * photo fills a 4:3 frame; an icon (Other, Don't Know) keeps its small tile in
+ * the middle of the same frame, so the cards line up.
+ */
+export default function SoilAssessmentOptionCard({
+  option,
+  multiple,
+  selected,
+  disabled,
+  tabIndex,
+  buttonRef,
+  onToggle,
+  onKeyDown,
+}: {
+  option: SoilOption;
+  multiple: boolean;
+  selected: boolean;
+  disabled: boolean;
+  tabIndex?: number;
+  buttonRef?: Ref<HTMLButtonElement>;
+  onToggle: () => void;
+  onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
+}) {
+  const photo = "src" in soilVisual(option.image);
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      role={multiple ? "checkbox" : "radio"}
+      aria-checked={selected}
+      disabled={disabled}
+      tabIndex={tabIndex}
+      onClick={onToggle}
+      onKeyDown={onKeyDown}
+      className={`focus-visible:outline-success-600 relative flex w-full flex-col items-center gap-2 rounded-2xl border-2 p-2 pb-3 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
+        selected
+          ? "border-success-600 bg-success-50 dark:border-success-500 dark:bg-success-950"
+          : "hover:border-success-300 dark:hover:border-success-700 border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900"
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`shadow-theme-xs absolute end-3 top-3 z-1 flex size-6 items-center justify-center rounded-full border-2 ${
+          selected
+            ? "border-success-600 bg-success-600 text-white"
+            : "border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-900"
+        }`}
+      >
+        {selected && <CheckLineIcon className="size-4" />}
+      </span>
+      <span className="flex aspect-4/3 w-full items-center justify-center">
+        <SoilAssessmentImage
+          imageKey={option.image}
+          fit="contain"
+          // Two cards a row on phones, three on tablets, five in the wide dialog.
+          sizes="(min-width: 1024px) 192px, (min-width: 640px) 30vw, 45vw"
+          className={photo ? "size-full" : "size-16"}
+        />
+      </span>
+      <span className="text-sm font-bold text-gray-900 dark:text-white">
+        {option.label}
+      </span>
+      <span className="text-sm text-gray-600 dark:text-gray-300">
+        {option.other_label}
+      </span>
+    </button>
+  );
+}

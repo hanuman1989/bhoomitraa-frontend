@@ -294,6 +294,29 @@ test("section saves resend the saved record with only that section replaced", ()
   assert.deepEqual(record.crop_variety_ids, [11, 12], "record is not mutated");
 });
 
+const backendSmartActionConfig = path.resolve(
+  __dirname,
+  "../../bhoomitraa-backend/config/crop_timeline.php",
+);
+test(
+  "the shared smart action order matches sort_order in the backend config",
+  {
+    skip: !fs.existsSync(backendSmartActionConfig) && "backend repo not found",
+  },
+  () => {
+    const config = fs.readFileSync(backendSmartActionConfig, "utf8");
+    const ordered = [
+      // One config entry per line: 'key' => [..., 'sort_order' => N],
+      ...config.matchAll(/^\s*'(\w+)' => \[[^\]\n]*'sort_order' => (\d+)\]/gm),
+    ]
+      .map((match) => ({ key: match[1], order: Number(match[2]) }))
+      .sort((a, b) => a.order - b.order)
+      .map(({ key }) => key);
+    assert.equal(ordered.length, 39);
+    assert.deepEqual(clone(templateTypes.templateSmartActions), ordered);
+  },
+);
+
 test("the seven Smart Action groups cover all 39 supported keys exactly once", () => {
   const types = load(`${route}_components/types.ts`, shared);
   const grouped = types.smartActionGroups.flatMap(({ actions }) => actions);
@@ -305,10 +328,19 @@ test("the seven Smart Action groups cover all 39 supported keys exactly once", (
   assert.deepEqual(group("crop"), [
     "crop_details",
     "crop_planning",
-    "crop_completion",
-    "field_layout_spacing",
     "sowing_planting_method",
+    "field_layout_spacing",
+    "crop_completion",
   ]);
+  // Each group lists its actions in the shared smart action order.
+  const position = (action) =>
+    templateTypes.templateSmartActions.indexOf(action);
+  for (const { name, actions } of types.smartActionGroups)
+    assert.deepEqual(
+      clone(actions),
+      clone([...actions].sort((a, b) => position(a) - position(b))),
+      name,
+    );
   assert.deepEqual(group("inputs"), [
     "soil_assessment",
     "soil_test",

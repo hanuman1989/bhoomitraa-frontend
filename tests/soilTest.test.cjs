@@ -1,0 +1,1045 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const ts = require("typescript");
+const jsx = require("react/jsx-runtime");
+
+const base = "src/app/[locale]/(account)/account/(protected)/";
+const shared = base + "_components/smart-actions/soil-test/";
+const timeline = base + "crop-timeline/_components/smart-actions/soil-test/";
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+const settle = async () => {
+  for (let i = 0; i < 8; i++) await tick();
+};
+
+function load(file, deps = {}) {
+  const mod = { exports: {} };
+  const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.ReactJSX,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  vm.runInNewContext(code, {
+    module: mod,
+    exports: mod.exports,
+    Promise,
+    FormData,
+    File,
+    URL,
+    crypto,
+    require: (name) =>
+      name === "react/jsx-runtime"
+        ? jsx
+        : Object.hasOwn(deps, name)
+          ? deps[name]
+          : (() => {
+              throw Error(`Unexpected dependency ${name} in ${file}`);
+            })(),
+  });
+  return mod.exports;
+}
+
+/** A tiny hook runtime: state, refs and effects. */
+function hooks() {
+  const slots = [];
+  let cursor = 0;
+  let queue = [];
+  const changed = (a, b) =>
+    !a || !b || a.length !== b.length || a.some((v, i) => v !== b[i]);
+  const react = {
+    startTransition: (fn) => fn(),
+    useState(initial) {
+      const i = cursor++;
+      slots[i] ??= {
+        value: typeof initial === "function" ? initial() : initial,
+      };
+      return [
+        slots[i].value,
+        (value) => {
+          slots[i].value =
+            typeof value === "function" ? value(slots[i].value) : value;
+        },
+      ];
+    },
+    useRef(initial) {
+      return (slots[cursor++] ??= { current: initial });
+    },
+    useEffect(fn, deps) {
+      const i = cursor++;
+      if (!slots[i] || changed(slots[i].deps, deps))
+        queue.push(() => {
+          slots[i]?.cleanup?.();
+          slots[i] = { deps, cleanup: fn() };
+        });
+    },
+  };
+  return {
+    react,
+    render(fn, props) {
+      cursor = 0;
+      const tree = fn(props);
+      const current = queue;
+      queue = [];
+      current.forEach((effect) => effect());
+      return tree;
+    },
+  };
+}
+
+function nodes(tree) {
+  return !tree || typeof tree !== "object"
+    ? []
+    : Array.isArray(tree)
+      ? tree.flatMap(nodes)
+      : [tree, ...nodes(tree.props?.children)];
+}
+const find = (tree, type) => nodes(tree).filter((node) => node.type === type);
+const textOf = (tree) =>
+  tree === null || tree === undefined || typeof tree === "boolean"
+    ? ""
+    : typeof tree !== "object"
+      ? String(tree)
+      : Array.isArray(tree)
+        ? tree.map(textOf).join("")
+        : textOf(tree.props?.children);
+const translator = (key, params) =>
+  params ? `${key}:${JSON.stringify(params)}` : key;
+const intl = { useTranslations: () => translator };
+const icons = new Proxy({}, { get: (_, name) => name });
+const cropUi = {
+  CropNotice: "CropNotice",
+  cropButton: "button",
+  cropPrimary: "primary",
+  cropControl: "control",
+};
+
+// What the API sends: the backend registry's 12 parameters (config/soil_test.php).
+const units = (...codes) => codes.map((code) => ({ code, label: code }));
+function parameter(code, group, extra = {}) {
+  return {
+    code,
+    label: `${code} label`,
+    other_label: `${code} (hi)`,
+    short_label: code,
+    other_short_label: `${code} (hi)`,
+    group,
+    icon: null,
+    symbol: null,
+    unitless: false,
+    units: units("ppm", "mg_kg"),
+    default_unit: "ppm",
+    basis_options: [],
+    max: 1000000,
+    max_decimals: 6,
+    ...extra,
+  };
+}
+const parameters = [
+  parameter("soil_ph", "primary", {
+    unitless: true,
+    units: [],
+    default_unit: null,
+    max: 14,
+    icon: "FlaskConicalIcon",
+  }),
+  parameter("electrical_conductivity", "primary", {
+    units: units("ds_m", "ms_cm", "us_cm"),
+    default_unit: "ds_m",
+  }),
+  parameter("organic_carbon", "primary", {
+    units: units("percent", "g_kg"),
+    default_unit: "percent",
+  }),
+  parameter("nitrogen", "primary", {
+    symbol: "N",
+    units: units("kg_ha", "mg_kg", "ppm"),
+    default_unit: "kg_ha",
+  }),
+  parameter("phosphorus", "primary", {
+    symbol: "P",
+    units: units("kg_ha", "mg_kg", "ppm"),
+    default_unit: "kg_ha",
+    basis_options: units("p", "p2o5"),
+  }),
+  parameter("potassium", "primary", {
+    symbol: "K",
+    units: units("kg_ha", "mg_kg", "ppm"),
+    default_unit: "kg_ha",
+    basis_options: units("k", "k2o"),
+  }),
+  ...["sulphur", "zinc", "iron", "copper", "manganese", "boron"].map((code) =>
+    parameter(code, "more"),
+  ),
+];
+const result = (code, value, unit = "kg_ha") => ({
+  code,
+  label: `${code} label`,
+  other_label: `${code} (hi)`,
+  short_label: code,
+  other_short_label: `${code} (hi)`,
+  group: ["sulphur", "zinc", "iron", "copper", "manganese", "boron"].includes(
+    code,
+  )
+    ? "more"
+    : "primary",
+  reported_value: value,
+  display_value: value,
+  numeric_value: null,
+  qualifier: "eq",
+  unit_code: unit,
+  unit_label: unit,
+  reporting_basis: null,
+  basis_label: null,
+  test_method: null,
+});
+function summary(overrides = {}) {
+  return {
+    id: 7,
+    source_key: "current_crop",
+    source_label: "Current Crop Soil Test Report",
+    other_source_label: "वर्तमान फसल की मिट्टी जांच रिपोर्ट",
+    crop_label: "Wheat",
+    test_date: "2026-11-15",
+    test_date_label: "15 Nov 2026",
+    date_known: true,
+    saved_date_label: "Saved on 24 Nov 2026",
+    area_scope: "unknown",
+    area_label: "Sample area not known",
+    other_area_label: "नमूने का क्षेत्र पता नहीं",
+    laboratory_name: "Lab",
+    applicability: "uncertain",
+    applicability_note: "The sample area of this report is not known.",
+    is_shared: false,
+    is_displayed: true,
+    files: [
+      {
+        id: "f1",
+        name: "report.pdf",
+        mime_type: "application/pdf",
+        size: 2000,
+        kind: "pdf",
+      },
+    ],
+    files_count: 1,
+    results_count: 2,
+    primary_results: [
+      result("soil_ph", "7.4", "unitless"),
+      result("nitrogen", "210"),
+    ],
+    has_more_results: false,
+    ...overrides,
+  };
+}
+function payload(overrides = {}) {
+  return {
+    activity: { id: 8, title: "Arrange soil testing" },
+    subtitle: "For Arrange soil testing · Wheat · Mall 1.81 Kaccha Bigha",
+    context: {
+      activity_title: "Arrange soil testing",
+      crop_label: "Wheat",
+      farm_label: "Mall",
+      area_label: "1.81 Kaccha Bigha",
+    },
+    permissions: {
+      can_add_report: true,
+      can_edit_results: true,
+      read_only_reason: null,
+    },
+    has_reports: true,
+    history_available: true,
+    displayed_report: summary(),
+    banner: {
+      tone: "success",
+      text: "A soil test report is saved for this crop.",
+      other_text: "इस फसल की…",
+    },
+    parameters,
+    upload_limits: {
+      mime_types: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
+      extensions: ["jpg", "jpeg", "png", "webp", "pdf"],
+      max_files: 10,
+      max_file_kb: 10240,
+    },
+    ...overrides,
+  };
+}
+const detail = (overrides = {}) => ({
+  ...summary(),
+  report_number: null,
+  sample_reference: null,
+  sample_collected_at: null,
+  sample_collected_label: null,
+  sample_depth_from_cm: null,
+  sample_depth_to_cm: null,
+  notes: null,
+  results: [
+    result("soil_ph", "7.4", "unitless"),
+    result("nitrogen", "210"),
+    result("zinc", "0.6", null),
+  ],
+  updated_at: "2026-11-24T06:00:00.000000Z",
+  can_edit_results: true,
+  needs_shared_confirmation: false,
+  ...overrides,
+});
+const formModule = () => load(shared + "soilTestForm.ts");
+// Values made inside the module sandbox compare as plain JSON.
+const clone = (value) => JSON.parse(JSON.stringify(value));
+
+test("Soil Test is a lazily loaded built dialog; shared content never fetches or knows the timeline", () => {
+  const map = fs.readFileSync(
+    base + "crop-timeline/_components/smart-actions/smartActionDialogs.ts",
+    "utf8",
+  );
+  assert.match(
+    map,
+    /soil_test: lazy\(\(\) => import\("\.\/soil-test\/SoilTestSmartActionDialog"\)\)/,
+  );
+  // Actions not built yet keep the heading-only placeholder.
+  assert.doesNotMatch(map, /seed_record:/);
+  for (const file of fs.readdirSync(shared)) {
+    const code = fs.readFileSync(shared + file, "utf8");
+    assert.doesNotMatch(
+      code,
+      /@\/actions|TimelineActivity|CropTimelineData|TimelineDialogShell/,
+      file,
+    );
+  }
+  assert.ok(
+    fs.existsSync(
+      base +
+        "smart-actions/soil-test/files/[activity]/[report]/[file]/route.ts",
+    ),
+  );
+});
+
+test("the results form starts blank with visible default units, sends only filled values and never a zero", () => {
+  const { blankDrafts, newResults, filledCount, hasMoreValues } = formModule();
+  const drafts = blankDrafts(parameters);
+  assert.deepEqual(
+    { ...drafts.nitrogen },
+    { value: "", unit: "kg_ha", basis: "", method: "" },
+  );
+  // pH has no unit to choose.
+  assert.equal(drafts.soil_ph.unit, "");
+  assert.equal(filledCount(drafts), 0);
+  assert.deepEqual({ ...newResults(drafts) }, {});
+
+  drafts.soil_ph = { ...drafts.soil_ph, value: " 7.4 " };
+  drafts.zinc = { ...drafts.zinc, value: "Trace", unit: "" };
+  drafts.phosphorus = { ...drafts.phosphorus, value: "< 5", basis: "p2o5" };
+  assert.equal(filledCount(drafts), 3);
+  assert.equal(hasMoreValues(parameters, drafts), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(newResults(drafts))), {
+    soil_ph: {
+      reported_value: "7.4",
+      unit_code: null,
+      reporting_basis: null,
+      test_method: null,
+    },
+    phosphorus: {
+      reported_value: "< 5",
+      unit_code: "kg_ha",
+      reporting_basis: "p2o5",
+      test_method: null,
+    },
+    zinc: {
+      reported_value: "Trace",
+      unit_code: null,
+      reporting_basis: null,
+      test_method: null,
+    },
+  });
+});
+
+test("a correction sends only changed values, removes cleared ones, and keeps a saved unit not known", () => {
+  const { draftsFromReport, changedResults, resultErrors } = formModule();
+  const saved = draftsFromReport(parameters, detail());
+  assert.deepEqual(
+    { ...saved.nitrogen },
+    { value: "210", unit: "kg_ha", basis: "", method: "" },
+  );
+  // A saved result without a unit stays "Unit not known", never the default.
+  assert.equal(saved.zinc.unit, "");
+  assert.equal(saved.soil_ph.unit, "");
+
+  const drafts = {
+    ...saved,
+    nitrogen: { ...saved.nitrogen, value: "215" },
+    zinc: { ...saved.zinc, value: " " },
+    boron: { ...saved.boron, value: "0.4" },
+  };
+  const { results, removed } = changedResults(saved, drafts);
+  assert.deepEqual(JSON.parse(JSON.stringify(results)), {
+    nitrogen: {
+      reported_value: "215",
+      unit_code: "kg_ha",
+      reporting_basis: null,
+      test_method: null,
+    },
+    zinc: { remove: true },
+    boron: {
+      reported_value: "0.4",
+      unit_code: "ppm",
+      reporting_basis: null,
+      test_method: null,
+    },
+  });
+  assert.deepEqual([...removed], ["zinc"]);
+  // Untouched parameters (pH) are not sent, so the report keeps them.
+  assert.equal(results.soil_ph, undefined);
+
+  assert.deepEqual(
+    {
+      ...resultErrors({
+        "results.nitrogen.reported_value": ["Enter a number"],
+        "results.nitrogen.unit_code": ["Unit"],
+        results: ["Keep one"],
+      }),
+    },
+    { nitrogen: "Enter a number" },
+  );
+});
+
+test("file checks follow the API limits, and pages are read through the signed-in route", () => {
+  const { fileProblem, soilTestFileUrl, fileSize } = load(
+    shared + "soilTestFiles.ts",
+  );
+  const limits = payload().upload_limits;
+  const file = (name, type, size) => ({ name, type, size });
+  assert.equal(fileProblem(file("page.jpg", "image/jpeg", 1000), limits), null);
+  assert.equal(
+    fileProblem(file("report.pdf", "application/pdf", 1000), limits),
+    null,
+  );
+  assert.equal(
+    fileProblem(file("notes.txt", "text/plain", 10), limits),
+    "type",
+  );
+  assert.equal(
+    fileProblem(file("scan.heic", "image/heic", 10), limits),
+    "type",
+  );
+  assert.equal(
+    fileProblem(file("big.pdf", "application/pdf", 10241 * 1024), limits),
+    "size",
+  );
+  assert.equal(
+    soilTestFileUrl(8, 7, "f1"),
+    "/account/smart-actions/soil-test/files/8/7/f1",
+  );
+  assert.equal(fileSize(2048), "2 KB");
+  assert.equal(fileSize(1.5 * 1024 * 1024), "1.5 MB");
+});
+
+test("Add New Soil Test offers exactly two cards that open upload or manual entry", () => {
+  const Options = load(shared + "SoilTestEntryOptions.tsx", {
+    "next-intl": intl,
+    "@/icons": icons,
+  }).default;
+  const calls = [];
+  const tree = Options({
+    onUpload: () => calls.push("upload"),
+    onManual: () => calls.push("manual"),
+  });
+  const cards = nodes(tree).filter((node) => typeof node.type === "function");
+  assert.equal(cards.length, 2);
+  cards.forEach((card) => card.props.onClick());
+  assert.deepEqual(calls, ["upload", "manual"]);
+  assert.match(textOf(tree), /question/);
+});
+
+test("the upload screen has a camera and a file picker sharing one list, with per-page state", () => {
+  const Upload = load(shared + "SoilTestUploadForm.tsx", {
+    "next/image": "Image",
+    "next-intl": intl,
+    "@/icons": icons,
+    "../../../crops/_components/CropUi": cropUi,
+    "./soilTestFiles": load(shared + "soilTestFiles.ts"),
+  }).default;
+  const props = {
+    items: [
+      {
+        id: "a",
+        file: { name: "page-1.jpg", size: 2048 },
+        previewUrl: "blob:1",
+        status: "done",
+        key: "k1",
+      },
+      {
+        id: "b",
+        file: { name: "report.pdf", size: 4096 },
+        previewUrl: null,
+        status: "failed",
+        key: "k2",
+      },
+    ],
+    limits: payload().upload_limits,
+    attach: false,
+    shared: false,
+    details: { testDate: "", laboratory: "" },
+    detailsOpen: false,
+    problem: "",
+    disabled: false,
+    onAdd() {},
+    onRemove() {},
+    onDetails() {},
+    onToggleDetails() {},
+  };
+  const tree = Upload(props);
+  const pickers = nodes(tree).filter((node) => typeof node.type === "function");
+  assert.equal(pickers.length, 2);
+  assert.deepEqual(
+    [pickers[0].props.camera, pickers[0].props.accept],
+    [true, "image/*"],
+  );
+  assert.match(pickers[1].props.accept, /application\/pdf/);
+  assert.equal(pickers[0].props.onFiles, props.onAdd);
+  assert.equal(pickers[1].props.onFiles, props.onAdd);
+  const text = textOf(tree);
+  assert.match(text, /fileStatus\.done/);
+  assert.match(text, /fileStatus\.failed/);
+  // Only a page not saved yet can be removed; the optional details stay folded away.
+  assert.equal(
+    nodes(tree).filter((node) =>
+      node.props?.["aria-label"]?.startsWith("removeFile"),
+    ).length,
+    1,
+  );
+  assert.ok(!nodes(tree).some((node) => node.props?.type === "date"));
+
+  // The picker itself: the rear camera on phones, several files from the file picker.
+  const pickerTree = pickers[0].type({
+    ...pickers[0].props,
+    icon: null,
+    label: "Camera",
+    otherLabel: "कैमरा",
+  });
+  const input = find(pickerTree, "input")[0];
+  assert.deepEqual(
+    [input.props.type, input.props.capture, input.props.multiple],
+    ["file", "environment", false],
+  );
+  const fileInput = find(
+    pickers[1].type({
+      ...pickers[1].props,
+      icon: null,
+      label: "",
+      otherLabel: "",
+    }),
+    "input",
+  )[0];
+  assert.deepEqual(
+    [fileInput.props.capture, fileInput.props.multiple],
+    [undefined, true],
+  );
+});
+
+test("manual entry shows 6 main fields, 6 more on request, blank with no example numbers; pH has no unit", () => {
+  const Form = load(shared + "SoilTestResultsForm.tsx", {
+    "next-intl": intl,
+    "@/icons": icons,
+    "../../../crops/_components/CropUi": cropUi,
+    "./SoilTestParameterField": "SoilTestParameterField",
+  }).default;
+  const { blankDrafts } = formModule();
+  const props = {
+    parameters,
+    drafts: blankDrafts(parameters),
+    errors: { nitrogen: "Enter a number" },
+    formError: "",
+    moreOpen: false,
+    shared: false,
+    disabled: false,
+    onChange() {},
+    onToggleMore() {},
+  };
+  let fields = find(Form(props), "SoilTestParameterField");
+  assert.deepEqual(
+    fields.map((field) => field.props.parameter.code),
+    [
+      "soil_ph",
+      "electrical_conductivity",
+      "organic_carbon",
+      "nitrogen",
+      "phosphorus",
+      "potassium",
+    ],
+  );
+  assert.equal(fields[3].props.error, "Enter a number");
+  fields = find(Form({ ...props, moreOpen: true }), "SoilTestParameterField");
+  assert.equal(fields.length, 12);
+
+  const Field = load(shared + "SoilTestParameterField.tsx", {
+    react: { useState: (value) => [value, () => {}] },
+    "next-intl": intl,
+    "../../../crops/_components/CropUi": cropUi,
+    "./SoilTestParameterIcon": "SoilTestParameterIcon",
+  }).default;
+  const drafts = blankDrafts(parameters);
+  const field = (code) =>
+    Field({
+      parameter: parameters.find((item) => item.code === code),
+      draft: drafts[code],
+      error: undefined,
+      disabled: false,
+      onChange() {},
+    });
+  const ph = field("soil_ph");
+  assert.equal(find(ph, "select").length, 0);
+  const input = find(ph, "input")[0];
+  assert.deepEqual(
+    [input.props.value, input.props.inputMode, input.props.placeholder],
+    ["", "decimal", "enterValue"],
+  );
+  const nitrogen = field("nitrogen");
+  const select = find(nitrogen, "select")[0];
+  assert.equal(select.props.value, "kg_ha");
+  assert.deepEqual(
+    find(select, "option").map((option) => option.props.value),
+    ["kg_ha", "mg_kg", "ppm", ""],
+  );
+  assert.match(select.props["aria-label"], /nitrogen label/);
+  // A reporting basis is offered only where the registry has one.
+  assert.match(textOf(field("phosphorus")), /basisToggle/);
+  assert.doesNotMatch(textOf(nitrogen), /basisToggle/);
+
+  // The value box takes three fifths of a 5-column row and the unit two
+  // fifths; pH's value takes the whole row. The grid sets the widths.
+  const row = (tree) =>
+    nodes(tree).find(
+      (node) => node.props?.className === "grid grid-cols-5 gap-2",
+    );
+  const nitrogenInput = find(row(nitrogen), "input")[0];
+  assert.match(nitrogenInput.props.className, /\bcol-span-3\b/);
+  assert.match(select.props.className, /\bcol-span-2\b/);
+  assert.match(find(row(ph), "input")[0].props.className, /\bcol-span-5\b/);
+});
+
+test("shared control styles are never combined with a class that fights them", () => {
+  // `cropControl` is `w-full h-10 text-sm`; `cropButton` / `cropPrimary` are
+  // `inline-flex justify-center gap-2 text-sm`. Two classes for the same CSS
+  // property on one element make the result depend on stylesheet order: a
+  // `w-32` on a `cropControl` select squeezed its value box to nothing.
+  const files = [shared, timeline].flatMap((folder) =>
+    fs
+      .readdirSync(folder)
+      .filter((file) => file.endsWith(".tsx"))
+      .map((file) => folder + file),
+  );
+  for (const file of files) {
+    const code = fs.readFileSync(file, "utf8");
+    for (const [, extra] of code.matchAll(/\$\{cropControl\}([^`]*)`/g))
+      assert.doesNotMatch(
+        extra,
+        // Also with a prefix such as `sm:w-40`; `min-w-0` and `min-h-11` are fine.
+        /(^|\s)([a-z0-9]+:)*(w-|h-\d|text-(xs|sm|base|lg))/,
+        `${file}: cropControl${extra}`,
+      );
+    for (const [, extra] of code.matchAll(
+      /\$\{crop(?:Button|Primary)\}([^`]*)`/g,
+    ))
+      assert.doesNotMatch(
+        extra,
+        /(^|\s)([a-z0-9]+:)*(text-(xs|sm|base|lg)|gap-|justify-|flex-col)/,
+        `${file}: button${extra}`,
+      );
+  }
+});
+
+test("the summary shows the API banner, the report card and saved primary results; nothing is rated", () => {
+  const Summary = load(shared + "SoilTestReportSummary.tsx", {
+    "next-intl": intl,
+    "@/icons": icons,
+    "../../../crops/_components/CropUi": cropUi,
+    "./SoilTestParameterIcon": "SoilTestParameterIcon",
+    "./SoilTestReportCard": "SoilTestReportCard",
+  }).default;
+  const calls = [];
+  const handlers = {
+    onViewReport: () => calls.push("view"),
+    onAttach: () => calls.push("attach"),
+    onAddResults: () => calls.push("add"),
+  };
+  let tree = Summary({ data: payload(), ...handlers });
+  assert.match(textOf(tree), /A soil test report is saved for this crop\./);
+  assert.equal(find(tree, "SoilTestReportCard").length, 1);
+  const tiles = nodes(tree).filter((node) => node.type?.name === "ResultTile");
+  assert.deepEqual(
+    tiles.map((tile) => tile.props.result.code),
+    ["soil_ph", "nitrogen"],
+  );
+  assert.doesNotMatch(JSON.stringify(payload()), /Low|Medium|High/);
+
+  // A file-only report: results not entered, and Add Test Results when allowed.
+  tree = Summary({
+    data: payload({
+      displayed_report: summary({ results_count: 0, primary_results: [] }),
+    }),
+    ...handlers,
+  });
+  assert.match(textOf(tree), /noResults/);
+  find(tree, "button")[0].props.onClick();
+  assert.deepEqual(calls, ["add"]);
+  tree = Summary({
+    data: payload({
+      displayed_report: summary({ results_count: 0, primary_results: [] }),
+      permissions: {
+        can_add_report: false,
+        can_edit_results: false,
+        read_only_reason: "Read only",
+      },
+    }),
+    ...handlers,
+  });
+  assert.equal(find(tree, "button").length, 0);
+});
+
+test("the report card offers View Report with files, Attach Report without, and shows Not available for no date", () => {
+  const Card = load(shared + "SoilTestReportCard.tsx", {
+    "next-intl": intl,
+    "@/icons": icons,
+    "../../../crops/_components/CropUi": cropUi,
+  }).default;
+  const props = { canAttach: true, onViewReport() {}, onAttach() {} };
+  assert.match(textOf(Card({ ...props, report: summary() })), /viewReport/);
+  const manual = Card({
+    ...props,
+    report: summary({
+      files: [],
+      files_count: 0,
+      test_date: null,
+      test_date_label: null,
+      date_known: false,
+    }),
+  });
+  assert.match(textOf(manual), /attachReport/);
+  // No test date: Not available, with the day it was saved (never the upload date as test date).
+  const date = nodes(manual).find((node) => node.type?.name === "Fact").props;
+  assert.deepEqual(
+    [date.value, date.label],
+    ["unavailable", "Saved on 24 Nov 2026"],
+  );
+  assert.doesNotMatch(
+    textOf(
+      Card({
+        ...props,
+        canAttach: false,
+        report: summary({ files: [], files_count: 0 }),
+      }),
+    ),
+    /attachReport/,
+  );
+});
+
+test("with no report the farmer sees the two options; a read-only crop sees the message only", () => {
+  const NoReport = load(shared + "SoilTestNoReport.tsx", {
+    "next-intl": intl,
+    "@/icons": icons,
+    "../../../crops/_components/CropUi": cropUi,
+    "./SoilTestEntryOptions": "SoilTestEntryOptions",
+  }).default;
+  const handlers = { onUpload() {}, onManual() {} };
+  assert.equal(
+    find(
+      NoReport({ permissions: payload().permissions, ...handlers }),
+      "SoilTestEntryOptions",
+    ).length,
+    1,
+  );
+  const readOnly = NoReport({
+    permissions: {
+      can_add_report: false,
+      can_edit_results: false,
+      read_only_reason: "This crop is no longer active.",
+    },
+    ...handlers,
+  });
+  assert.equal(find(readOnly, "SoilTestEntryOptions").length, 0);
+  assert.match(textOf(readOnly), /This crop is no longer active\./);
+});
+
+function soilTestHook(responses) {
+  const runtime = hooks();
+  const calls = [];
+  const saved = [];
+  const action =
+    (name) =>
+    async (...args) => {
+      calls.push([name, ...args]);
+      return responses[name].shift();
+    };
+  const toasts = [];
+  const { useSoilTest } = load(timeline + "useSoilTest.ts", {
+    react: runtime.react,
+    "next-intl": intl,
+    // A plain object: the default import wraps a module without `__esModule`.
+    "react-hot-toast": { success: (message) => toasts.push(message) },
+    "@/actions/account/farm-crop-timeline": Object.fromEntries(
+      [
+        "getSoilTestSmartAction",
+        "getSoilTestReport",
+        "getSoilTestHistory",
+        "createSoilTestReport",
+        "addSoilTestFiles",
+        "saveSoilTestResults",
+      ].map((name) => [name, action(name)]),
+    ),
+  });
+  const view = {
+    calls,
+    saved,
+    toasts,
+    render: () =>
+      runtime.render(() => useSoilTest(8, (result) => saved.push(result)), {}),
+  };
+  return view;
+}
+const saveData = (reportId) => ({
+  activity: { id: 8 },
+  stats: {},
+  current_stage_id: null,
+  section: {},
+  soil_test: payload(),
+  report: detail({ id: reportId }),
+});
+
+test("uploading saves every page into one report, one request each; a failed page is retried into the same report", async () => {
+  const view = soilTestHook({
+    getSoilTestSmartAction: [{ success: true, data: payload() }],
+    createSoilTestReport: [
+      { success: true, data: saveData(40), message: "Saved" },
+    ],
+    addSoilTestFiles: [
+      { success: false, message: "Network down." },
+      { success: true, data: saveData(40), message: "Added" },
+    ],
+  });
+  view.render();
+  await settle();
+  let hook = view.render();
+  const statuses = [];
+  const items = ["p1.jpg", "p2.jpg"].map((name, index) => ({
+    id: `i${index}`,
+    file: new File(["x"], name, { type: "image/jpeg" }),
+    previewUrl: null,
+    status: "waiting",
+    key: `00000000-0000-4000-8000-00000000000${index}`,
+  }));
+  const setStatus = (id, status) => {
+    statuses.push([id, status]);
+    items.find((item) => item.id === id).status = status;
+  };
+  const options = {
+    reportId: null,
+    details: { test_date: "2026-11-15" },
+    shared: false,
+  };
+
+  let outcome = await hook.uploadFiles(items, options, setStatus);
+  assert.deepEqual(clone(outcome), { saved: false, reportId: 40 });
+  // The first page created the report with the details; the second went to that report.
+  assert.deepEqual(
+    view.calls
+      .slice(1)
+      .map(([name, activity, ...rest]) => [name, activity, rest[0]]),
+    [
+      ["createSoilTestReport", 8, { test_date: "2026-11-15" }],
+      ["addSoilTestFiles", 8, 40],
+    ],
+  );
+  assert.deepEqual(statuses, [
+    ["i0", "uploading"],
+    ["i0", "done"],
+    ["i1", "uploading"],
+    ["i1", "failed"],
+  ]);
+  assert.equal(view.saved.length, 1);
+  hook = view.render();
+  assert.deepEqual(clone(hook.problem), {
+    message: "Network down.",
+    reload: false,
+  });
+
+  // Retry: the saved page is skipped; the failed one keeps its Idempotency-Key.
+  outcome = await hook.uploadFiles(
+    items,
+    { ...options, reportId: outcome.reportId },
+    setStatus,
+  );
+  assert.deepEqual(clone(outcome), { saved: true, reportId: 40 });
+  const retry = view.calls.at(-1);
+  assert.deepEqual(
+    [retry[0], retry[2], retry[4], retry[5]],
+    ["addSoilTestFiles", 40, false, items[1].key],
+  );
+  assert.equal(view.saved.length, 2);
+  assert.deepEqual(view.toasts, ["filesAdded"]);
+});
+
+test("results: a new manual report keeps its key, field errors stay on fields, and a 409 offers Reload", async () => {
+  const view = soilTestHook({
+    getSoilTestSmartAction: [{ success: true, data: payload() }],
+    createSoilTestReport: [
+      {
+        success: false,
+        message: "Invalid",
+        errors: { "results.nitrogen.reported_value": ["Enter a number"] },
+      },
+      { success: true, data: saveData(41), message: "Soil test report saved." },
+    ],
+    saveSoilTestResults: [
+      {
+        success: false,
+        message: "This report was changed. Reload to see the latest.",
+        errors: { reload: ["stale_revision"] },
+      },
+    ],
+  });
+  view.render();
+  await settle();
+  let hook = view.render();
+  const results = {
+    nitrogen: {
+      reported_value: "abc",
+      unit_code: "kg_ha",
+      reporting_basis: null,
+      test_method: null,
+    },
+  };
+  let outcome = await hook.saveNewResults(
+    results,
+    "11111111-1111-4111-8111-111111111111",
+  );
+  assert.deepEqual(outcome.errors, {
+    "results.nitrogen.reported_value": ["Enter a number"],
+  });
+  hook = view.render();
+  assert.equal(hook.problem, null);
+  outcome = await hook.saveNewResults(
+    results,
+    "11111111-1111-4111-8111-111111111111",
+  );
+  assert.equal(outcome.saved, true);
+  const creates = view.calls.filter(
+    ([name]) => name === "createSoilTestReport",
+  );
+  assert.equal(creates[0][4], creates[1][4]);
+  assert.deepEqual(view.toasts, ["Soil test report saved."]);
+  assert.equal(view.saved.length, 1);
+
+  outcome = await hook.saveCorrection(41, {
+    results: { nitrogen: { remove: true } },
+    expected_updated_at: "old",
+    confirm_shared_correction: false,
+  });
+  assert.equal(outcome.saved, false);
+  hook = view.render();
+  assert.deepEqual(clone(hook.problem), {
+    message: "This report was changed. Reload to see the latest.",
+    reload: true,
+  });
+  assert.equal(view.saved.length, 1);
+});
+
+test("history loads only when asked, and Load more appends the next page", async () => {
+  const pageOf = (ids, last = 2) => ({
+    success: true,
+    data: {
+      items: ids.map((id) => summary({ id })),
+      current_page: 1,
+      last_page: last,
+      total: 3,
+    },
+  });
+  const view = soilTestHook({
+    getSoilTestSmartAction: [{ success: true, data: payload() }],
+    getSoilTestHistory: [pageOf([1, 2]), pageOf([3])],
+  });
+  view.render();
+  await settle();
+  let hook = view.render();
+  assert.ok(!view.calls.some(([name]) => name === "getSoilTestHistory"));
+  await hook.loadHistory("all");
+  hook = view.render();
+  await hook.loadHistory("all", 2);
+  hook = view.render();
+  assert.deepEqual(clone(hook.history.items.map((item) => item.id)), [1, 2, 3]);
+  assert.deepEqual(
+    view.calls
+      .filter(([name]) => name === "getSoilTestHistory")
+      .map((call) => call.slice(2)),
+    [
+      ["all", 1],
+      ["all", 2],
+    ],
+  );
+});
+
+test("the dialog chooses each screen's title and size, and reads files only through the signed-in route", () => {
+  const dialog = fs.readFileSync(
+    timeline + "SoilTestSmartActionDialog.tsx",
+    "utf8",
+  );
+  for (const view of [
+    "summary",
+    "entry-options",
+    "upload",
+    "manual-results",
+    "results",
+    "history",
+    "report-details",
+    "report-preview",
+  ])
+    assert.match(dialog, new RegExp(`case "${view}"`), view);
+  assert.match(dialog, /size=\{compact \? "lg" : "xl"\}/);
+  assert.match(dialog, /soilTestFileUrl\(activity\.id/);
+  // Footer buttons are 44 px touch targets and fill the row on phones.
+  assert.match(dialog, /const footerButton = "min-h-11 flex-1 sm:flex-none"/);
+  // Result tiles: 2 a row on phones, 3 on tablets, 6 on wide screens.
+  assert.match(
+    fs.readFileSync(shared + "SoilTestReportSummary.tsx", "utf8"),
+    /grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6/,
+  );
+  // No usage is recorded from the browser, and there is no language switch.
+  assert.doesNotMatch(
+    dialog,
+    /recordSmartActionUse|markUsed|setLocale|LanguageSwitch/,
+  );
+});
+
+test("English and Hindi Soil Test messages have the same keys and placeholders, and every key used exists", () => {
+  const read = (file) =>
+    JSON.parse(fs.readFileSync(file, "utf8")).farmerCropTimeline.smartActions
+      .soilTest;
+  const en = read("src/messages/en.json");
+  const hi = read("src/messages/hi.json");
+  const flat = (object, prefix = "") =>
+    Object.entries(object).flatMap(([key, value]) =>
+      typeof value === "object"
+        ? flat(value, `${prefix}${key}.`)
+        : [[`${prefix}${key}`, value]],
+    );
+  const enKeys = Object.fromEntries(flat(en));
+  const hiKeys = Object.fromEntries(flat(hi));
+  assert.deepEqual(Object.keys(hiKeys).sort(), Object.keys(enKeys).sort());
+  const placeholders = (text) =>
+    [...text.matchAll(/\{(\w+)[,}]/g)].map((match) => match[1]).sort();
+  for (const key of Object.keys(enKeys))
+    assert.deepEqual(placeholders(hiKeys[key]), placeholders(enKeys[key]), key);
+  // Plain t("…") keys used by the Soil Test files exist in the messages.
+  const files = [
+    ...fs.readdirSync(shared).map((file) => shared + file),
+    ...fs.readdirSync(timeline).map((file) => timeline + file),
+  ];
+  for (const file of files) {
+    const code = fs.readFileSync(file, "utf8");
+    if (!code.includes('"farmerCropTimeline.smartActions.soilTest"')) continue;
+    for (const [, key] of code.matchAll(/\bt\("([a-zA-Z.]+)"/g))
+      assert.ok(Object.hasOwn(enKeys, key), `${file}: ${key}`);
+  }
+});

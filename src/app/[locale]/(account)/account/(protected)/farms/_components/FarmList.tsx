@@ -25,6 +25,7 @@ export default function FarmList({
   savedSatellitePreviews,
   onSelect,
   onEdit,
+  onSoilAssessment,
   onStatus,
 }: {
   farms: Farm[];
@@ -35,6 +36,8 @@ export default function FarmList({
   savedSatellitePreviews?: FarmSatelliteSources;
   onSelect: (id: number) => void;
   onEdit: (farm: Farm) => void;
+  /** Opens the farm's Soil Assessment (the whole farm, no crop). */
+  onSoilAssessment: (farm: Farm) => void;
   onStatus: (farm: Farm) => void;
 }) {
   const t = useTranslations("farmerFarms");
@@ -171,6 +174,15 @@ export default function FarmList({
                       className="data-focus:bg-success-50 block w-full rounded-lg px-4 py-2 text-start dark:data-focus:bg-gray-800"
                     >
                       {t("editFarm")}
+                    </button>
+                  </MenuItem>
+                  <MenuItem>
+                    <button
+                      type="button"
+                      onClick={() => onSoilAssessment(farm)}
+                      className="data-focus:bg-success-50 block w-full rounded-lg px-4 py-2 text-start dark:data-focus:bg-gray-800"
+                    >
+                      {t("soilAssessment")}
                     </button>
                   </MenuItem>
                   <MenuItem>
