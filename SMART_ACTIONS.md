@@ -73,7 +73,10 @@ src/
     │       ├── SoilTestNoReport.tsx         # no report: message + the two ways to add one
     │       ├── SoilTestEntryOptions.tsx     # Upload Report / Enter Manually cards
     │       ├── SoilTestUploadForm.tsx       # Camera + Select File, one page list, optional details
-    │       ├── SoilTestResultsForm.tsx      # 6 main + 6 more parameters (SoilTestParameterField)
+    │       ├── SoilTestResultsForm.tsx      # 6 main + 6 more parameters (SoilTestParameterField);
+    │       │                                # mode "review" for values read from a report
+    │       ├── SoilTestExtractionProgress.tsx, …ExtractionFailed   # report reading: loader, failure
+    │       ├── SoilTestCandidateHint.tsx, …ReviewIntro, …ReviewDetails  # parts of the review form
     │       ├── SoilTestResults.tsx          # all results, read-only, Main / More groups
     │       ├── SoilTestReportCard.tsx, …History, …ReportPreview, …ParameterIcon, …Skeleton
     │       ├── soilTestForm.ts              # plain helpers: drafts, new results, changes, 422 errors
@@ -251,3 +254,19 @@ Soil Test rules:
 - **Results:** keyed by parameter code. A new report sends only filled values; a correction sends changed values, `{ remove: true }` for a cleared one (confirmed first) and nothing for untouched ones, with `expected_updated_at` and, for a shared report, `confirm_shared_correction`. 422 errors `results.<code>.*` show under their field.
 - **Files:** never linked from storage. The signed-in route passes images and PDFs only; photos show in the dialog, a PDF opens in a new tab.
 - **Data:** parameters, units, labels, dates, areas and the banner come from the API. No ratings and no unit conversion in the browser.
+- **Report reading** (backend: `bhoomitraa-backend/SMART_ACTIONS.md`, `ocr` in the payload):
+  - **Flow:** Save Report uploads as before (no consent field). If the saved report's `extraction.status` is `pending` or `processing`, the loader opens. It then shows the same results form in `mode="review"`, filled only with the values read (`draftsFromReading`).
+  - **Saving:** Verify & Save sends only the filled values, keyed by code, with `attempt_id` and `report_revision`. It updates the timeline through `onSaved` once.
+  - **Timeline files:** `useSoilTestExtraction.ts` (reading calls and polling) beside `useSoilTest.ts`.
+- **Resuming:** when the dialog opens with `resumable_report_id`, it loads that reading once and shows `readingScreen(state)`: the loader, the review or the failure. Opening never starts a reading.
+- **Polling:** only while the loader is on screen.
+  - **Schedule:** every 3 s for 30 s, then 5 s, and 10 s after 3 minutes ("Still reading").
+  - **One request at a time,** paused while the tab is hidden; a late answer is ignored.
+  - **A failed request** shows a small notice and waits longer (up to 30 s). Only the backend's `failed` opens the failure screen, which offers Try again (when `can_retry`), Enter Manually (the existing correction of that report) and View Report.
+- **Review:**
+  - **Hints:** each read field shows where it was found, or why to check it (the API's issue messages), or "Could not read clearly".
+  - **Warnings and missing values:** report-wide warnings appear as warning notices, and tests the report does not have as one "Not found" line.
+  - **Details:** test date, sample date, lab and report number are folded away; blank ones are sent as null.
+  - **Back and Skip:** keep the read values on the server, so the summary shows "Review values".
+  - **Conflicts:** a 409 offers Reload, asking first if values were changed.
+- **Summary:** banners for a reading waiting for review or in progress, "Read values from report" for a file-only report when `extraction.can_start`, and the API's `confirmation_label` ("Checked by you") on the report card.

@@ -1,4 +1,7 @@
-import type { SoilTestSmartAction } from "@/types/account/cropTimeline";
+import type {
+  SoilTestOcrSettings,
+  SoilTestSmartAction,
+} from "@/types/account/cropTimeline";
 
 export type UploadLimits = SoilTestSmartAction["upload_limits"];
 
@@ -25,6 +28,25 @@ export function fileProblem(
   )
     return "type";
   return file.size > limits.max_file_kb * 1024 ? "size" : null;
+}
+
+/**
+ * Whether the chosen files can be read automatically: one PDF, or up to
+ * `max_images` JPEG or PNG photos, each within the size limit. A PDF's pages
+ * are counted by the backend, which decides. This only shows a note early;
+ * it never stops the report from being saved.
+ */
+export function canBeRead(files: File[], ocr: SoilTestOcrSettings): boolean {
+  const supported = files.every(
+    (file) =>
+      ocr.supported_mime_types.includes(file.type) &&
+      file.size <= ocr.max_file_size_mb * 1024 * 1024,
+  );
+  const pdfs = files.filter((file) => file.type === "application/pdf").length;
+  return (
+    supported &&
+    (pdfs === 0 ? files.length <= ocr.max_images : files.length === 1)
+  );
 }
 
 /** A new upload item for a chosen file; images get a local preview. */

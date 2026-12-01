@@ -1,4 +1,7 @@
 import type {
+  SoilTestExtractionCandidate,
+  SoilTestExtractionConfirmRequest,
+  SoilTestExtractionMetadata,
   SoilTestParameter,
   SoilTestReportDetail,
   SoilTestResultInput,
@@ -58,6 +61,29 @@ export function draftsFromReport(
   return drafts;
 }
 
+/**
+ * The review form: each value read from the report with its unit and basis
+ * as read. A unit the reading did not find stays "Unit not known", and a value
+ * it could not read stays blank. Parameters it did not read stay blank too.
+ */
+export function draftsFromReading(
+  parameters: SoilTestParameter[],
+  candidates: SoilTestExtractionCandidate[],
+): ResultDrafts {
+  const drafts = blankDrafts(parameters);
+  for (const candidate of candidates) {
+    if (!drafts[candidate.parameter_code]) continue;
+    drafts[candidate.parameter_code] = {
+      value: candidate.reported_value ?? "",
+      unit:
+        candidate.unit_code === "unitless" ? "" : (candidate.unit_code ?? ""),
+      basis: candidate.reporting_basis ?? "",
+      method: candidate.test_method ?? "",
+    };
+  }
+  return drafts;
+}
+
 export function filledCount(drafts: ResultDrafts): number {
   return Object.values(drafts).filter(isFilled).length;
 }
@@ -110,6 +136,52 @@ export function changedResults(
     }
   }
   return { results, removed };
+}
+
+/** The report details of the review form, as typed. "" means blank. */
+export interface ReportDetailsDraft {
+  testDate: string;
+  sampleDate: string;
+  laboratory: string;
+  reportNumber: string;
+}
+
+/** The details read from the report; blank where the reading found none. */
+export function detailsFromReading(
+  metadata: SoilTestExtractionMetadata | null,
+): ReportDetailsDraft {
+  return {
+    testDate: metadata?.test_date ?? "",
+    sampleDate: metadata?.sample_collected_at ?? "",
+    laboratory: metadata?.laboratory_name ?? "",
+    reportNumber: metadata?.report_number ?? "",
+  };
+}
+
+/** What Verify & Save sends: a blank detail is null, so the report keeps what it has. */
+export function detailsInput(
+  details: ReportDetailsDraft,
+): SoilTestExtractionConfirmRequest["metadata"] {
+  const filled = (text: string) => text.trim() || null;
+  return {
+    test_date: filled(details.testDate),
+    sample_collected_at: filled(details.sampleDate),
+    laboratory_name: filled(details.laboratory),
+    report_number: filled(details.reportNumber),
+  };
+}
+
+/** 422 errors keyed `metadata.<field>` → the first message per detail field. */
+export function detailsErrors(
+  errors: Record<string, string[]> | undefined,
+): Partial<Record<keyof ReportDetailsDraft, string>> {
+  const message = (key: string) => errors?.[`metadata.${key}`]?.[0];
+  return {
+    testDate: message("test_date"),
+    sampleDate: message("sample_collected_at"),
+    laboratory: message("laboratory_name"),
+    reportNumber: message("report_number"),
+  };
 }
 
 /** 422 errors keyed `results.<code>.<field>` → the first message per parameter code. */

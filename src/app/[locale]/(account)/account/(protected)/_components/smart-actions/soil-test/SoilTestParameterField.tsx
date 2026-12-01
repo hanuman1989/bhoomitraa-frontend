@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { SoilTestParameter } from "@/types/account/cropTimeline";
 import { cropControl } from "../../../crops/_components/CropUi";
@@ -10,18 +10,21 @@ import type { ResultDraft } from "./soilTestForm";
  * One parameter of the results form: its badge and labels, the value as the
  * report writes it ("7.4", "< 0.1", "Trace") and its unit. pH has no unit
  * choice. A reporting basis (P or P₂O₅) is offered only where the registry
- * has one, behind a small link.
+ * has one, behind a small link. A `hint` (where a read value came from, or
+ * why to check it) shows under the field and is read with it.
  */
 export default function SoilTestParameterField({
   parameter,
   draft,
   error,
+  hint,
   disabled,
   onChange,
 }: {
   parameter: SoilTestParameter;
   draft: ResultDraft;
   error: string | undefined;
+  hint?: ReactNode;
   disabled: boolean;
   onChange: (draft: ResultDraft) => void;
 }) {
@@ -29,6 +32,10 @@ export default function SoilTestParameterField({
   const [basisOpen, setBasisOpen] = useState(draft.basis !== "");
   const inputId = `soil-test-${parameter.code}`;
   const errorId = `${inputId}-error`;
+  const hintId = `${inputId}-hint`;
+  const describedBy =
+    [hint ? hintId : "", error ? errorId : ""].filter(Boolean).join(" ") ||
+    undefined;
   return (
     <div className="bg-success-25 dark:bg-success-950 space-y-3 rounded-2xl p-3">
       <div className="flex items-center gap-3">
@@ -58,7 +65,7 @@ export default function SoilTestParameterField({
           value={draft.value}
           disabled={disabled}
           aria-invalid={Boolean(error)}
-          aria-describedby={error ? errorId : undefined}
+          aria-describedby={describedBy}
           onChange={(event) =>
             onChange({ ...draft, value: event.target.value })
           }
@@ -114,6 +121,11 @@ export default function SoilTestParameterField({
             {t("basisToggle")}
           </button>
         ))}
+      {hint && (
+        <div id={hintId} className="text-sm">
+          {hint}
+        </div>
+      )}
       {error && (
         <p id={errorId} className="text-error-700 dark:text-error-300 text-sm">
           {error}

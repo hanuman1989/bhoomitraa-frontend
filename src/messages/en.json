@@ -5476,7 +5476,56 @@
         "discardDescription": "The values or files you added have not been saved.",
         "discard": "Discard",
         "keepEditing": "Keep editing",
-        "onlyMoreResults": "These results are under More results. Open View All Results to see them."
+        "onlyMoreResults": "These results are under More results. Open View All Results to see them.",
+        "upload": {
+          "autoReadNotice": "We will read the values from your report automatically. You can check them before saving.",
+          "autoReadNoticeOther": "आपकी रिपोर्ट से मान अपने आप पढ़े जाएंगे। सहेजने से पहले आप उन्हें जांच सकेंगे।",
+          "manualOnlyNote": "This report will be saved. Please enter the values yourself."
+        },
+        "extraction": {
+          "title": "Reading your report",
+          "reading": "Reading your report…",
+          "readingOther": "आपकी रिपोर्ट पढ़ी जा रही है…",
+          "readingHelp": "This usually takes less than a minute. Your report is already saved. You can close this and come back later.",
+          "stillReading": "Still reading. You can close this; we'll keep working on it.",
+          "pollingError": "Could not check the progress. Trying again…"
+        },
+        "review": {
+          "title": "Review Soil Test Results",
+          "notice": "These values were read from your report. Check each value against your report and correct it if needed.",
+          "noticeOther": "ये मान आपकी रिपोर्ट से पढ़े गए हैं। हर मान को अपनी रिपोर्ट से मिलाएं और ज़रूरत हो तो सुधारें।",
+          "bottomNotice": "Leave a field blank if it is not in your report.",
+          "bottomNoticeOther": "जो मान रिपोर्ट में नहीं है, उसे खाली छोड़ दें।",
+          "viewOriginal": "View Original Report",
+          "viewOriginalOther": "मूल रिपोर्ट देखें",
+          "verifyAndSave": "Verify & Save",
+          "fromReport": "From report · Page {page}",
+          "detailsFromReport": "From report",
+          "pleaseCheck": "Please check this value",
+          "couldNotRead": "Could not read clearly",
+          "printedText": "Printed: {text}",
+          "notFound": "Not found in your report: {parameters}",
+          "reportNumber": "Report number",
+          "sampleDate": "Sample date"
+        },
+        "failed": {
+          "title": "Could not read the report",
+          "reportSaved": "Your report is saved.",
+          "tryAgain": "Try again",
+          "enterManually": "Enter Manually"
+        },
+        "summary": {
+          "pendingReview": "Values read from your report are waiting for your check.",
+          "pendingReviewOther": "आपकी रिपोर्ट से पढ़े गए मान आपकी जांच का इंतज़ार कर रहे हैं।",
+          "reviewValues": "Review values",
+          "readingBanner": "Reading your report…",
+          "readingBannerOther": "आपकी रिपोर्ट पढ़ी जा रही है…",
+          "viewProgress": "View progress",
+          "readValues": "Read values from report"
+        },
+        "toast": {
+          "resultsVerified": "Soil test results saved"
+        }
       }
     },
     "footer": {

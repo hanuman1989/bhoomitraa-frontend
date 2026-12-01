@@ -23,6 +23,9 @@ import type {
   SoilHistoryPage,
   SoilQuestionHistoryRow,
   SoilTestCreateInput,
+  SoilTestExtractionConfirmRequest,
+  SoilTestExtractionStart,
+  SoilTestExtractionState,
   SoilTestHistoryFilter,
   SoilTestReportDetail,
   SoilTestReportSummary,
@@ -573,6 +576,57 @@ export async function addSoilTestFiles(
         reportId,
         data,
         idempotencyKey,
+      ),
+    soilTestSave,
+  );
+}
+
+/** The reading of a report, for the loader's polling and for resuming. It never starts a reading. */
+export async function getSoilTestExtraction(
+  activityId: number,
+  reportId: number,
+): Promise<ActionResult<SoilTestExtractionState>> {
+  if (!validId(reportId)) return rejected(soilTestLoad);
+  return run(
+    activityId,
+    () => accountCropTimelineAPI.soilTestExtraction(activityId, reportId),
+    soilTestLoad,
+  );
+}
+
+/** Reads a saved report on the farmer's request, or tries again after a failure. */
+export async function startSoilTestExtraction(
+  activityId: number,
+  reportId: number,
+): Promise<ActionResult<SoilTestExtractionStart>> {
+  if (!validId(reportId)) return rejected(soilTestSave);
+  return run(
+    activityId,
+    () => accountCropTimelineAPI.startSoilTestExtraction(activityId, reportId),
+    soilTestSave,
+  );
+}
+
+/** Verify & Save: the values the farmer checked become the report's results. */
+export async function confirmSoilTestExtraction(
+  activityId: number,
+  reportId: number,
+  input: SoilTestExtractionConfirmRequest,
+): Promise<ActionResult<SoilTestSaveData>> {
+  const codes = Object.keys(input.results);
+  if (
+    !validId(reportId) ||
+    !photoIdPattern.test(input.attempt_id) ||
+    !codes.every((code) => parameterCode.test(code))
+  )
+    return rejected(soilTestSave);
+  return run(
+    activityId,
+    () =>
+      accountCropTimelineAPI.confirmSoilTestExtraction(
+        activityId,
+        reportId,
+        input,
       ),
     soilTestSave,
   );
