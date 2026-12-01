@@ -99,14 +99,16 @@ export async function searchFieldLayoutSowingMethods(
   const t = await getTranslations("cropFieldLayouts");
   try {
     await requireAdmin();
-    const response = await sowingMethodsAPI.list({
+    const options = {
       keyword: keyword.trim().slice(0, 150),
       page: validId(page) ? page : 1,
       per_page: 30,
       is_active: cropIds ? 1 : undefined,
       crop_id: cropIds?.[0],
       crop_scope: cropIds?.length === 0 ? "all" : undefined,
-    });
+    };
+    console.log(options, "options----");
+    const response = await sowingMethodsAPI.list(options);
     if (!response.status)
       return { success: false, message: t("filters.loadMethodsFailed") };
     const candidates = response.data.filter(

@@ -17,6 +17,9 @@ import type {
   SoilAssessmentTarget,
   SoilField,
   SoilQuestionHistoryRow,
+  SoilTestExtractionConfirmRequest,
+  SoilTestExtractionStart,
+  SoilTestExtractionState,
   SoilTestHistoryFilter,
   SoilTestReportDetail,
   SoilTestReportSummary,
@@ -234,6 +237,28 @@ export const accountCropTimelineAPI = {
     apiRequest<ApiResponse<SoilTestSaveData>>(
       `${soilTest(activityId)}/reports/${reportId}/files`,
       { audience: "web", method: "POST", data, idempotencyKey },
+    ),
+  /** The reading of a report, for polling; reading it never starts work. */
+  soilTestExtraction: (activityId: number, reportId: number) =>
+    apiRequest<ApiResponse<SoilTestExtractionState>>(
+      `${soilTest(activityId)}/reports/${reportId}/extraction`,
+      { audience: "web" },
+    ),
+  /** Reads a saved report on request, or tries again after a failure (202). */
+  startSoilTestExtraction: (activityId: number, reportId: number) =>
+    apiRequest<ApiResponse<SoilTestExtractionStart>>(
+      `${soilTest(activityId)}/reports/${reportId}/extraction`,
+      { audience: "web", method: "POST" },
+    ),
+  /** Verify & Save: the checked values become the report's results. */
+  confirmSoilTestExtraction: (
+    activityId: number,
+    reportId: number,
+    data: SoilTestExtractionConfirmRequest,
+  ) =>
+    apiRequest<ApiResponse<SoilTestSaveData>>(
+      `${soilTest(activityId)}/reports/${reportId}/extraction/confirm`,
+      { audience: "web", method: "POST", data },
     ),
   /** A private report file, streamed for the authenticated file route. */
   soilTestFile: (activityId: number, reportId: number, fileId: string) =>

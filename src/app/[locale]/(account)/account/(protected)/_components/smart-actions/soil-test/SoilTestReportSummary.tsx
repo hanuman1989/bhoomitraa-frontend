@@ -1,6 +1,13 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { CheckCircleIcon, PlusIcon, SproutIcon } from "@/icons";
+import type { ReactNode } from "react";
+import {
+  AlertIcon,
+  CheckCircleIcon,
+  PlusIcon,
+  ScanEyeIcon,
+  SproutIcon,
+} from "@/icons";
 import type {
   SoilTestParameter,
   SoilTestResult,
@@ -39,27 +46,75 @@ function ResultTile({
   );
 }
 
+/** A notice about the report's reading, with the button that opens it. */
+function ReadingBanner({
+  icon,
+  text,
+  otherText,
+  action,
+  warning,
+  onAction,
+}: {
+  icon: ReactNode;
+  text: string;
+  otherText: string;
+  action: string;
+  warning: boolean;
+  onAction: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center ${warning ? "border-warning-200 bg-warning-50 text-warning-800 dark:border-warning-800 dark:bg-warning-950 dark:text-warning-200" : "border-blue-light-200 bg-blue-light-50 text-blue-light-800 dark:border-blue-light-800 dark:text-blue-light-200 dark:bg-gray-800"}`}
+    >
+      <span className="flex flex-1 items-start gap-3">
+        {icon}
+        <span>
+          <span className="block font-semibold">{text}</span>
+          <span className="block text-sm">{otherText}</span>
+        </span>
+      </span>
+      <button
+        type="button"
+        onClick={onAction}
+        className={`${cropButton} min-h-11`}
+      >
+        {action}
+      </button>
+    </div>
+  );
+}
+
 /**
  * The report shown for this crop: the API's banner, the report card and its
  * saved primary results, in registry order. Missing results are not shown as
- * tiles; no value is rated.
+ * tiles; no value is rated. While the report is being read, or its read values
+ * wait for the farmer's check, a banner opens that screen (`onOpenReading`). A
+ * report with only files can be read on request (`onReadValues`) when the API
+ * allows it.
  */
 export default function SoilTestReportSummary({
   data,
   onViewReport,
   onAttach,
   onAddResults,
+  onOpenReading,
+  onReadValues,
 }: {
   data: SoilTestSmartAction;
   onViewReport: () => void;
   onAttach: () => void;
   onAddResults: () => void;
+  onOpenReading?: () => void;
+  onReadValues?: () => void;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
   const report = data.displayed_report;
   if (!report) return null;
   const parameter = (code: string) =>
     data.parameters.find((item) => item.code === code);
+  // Reports saved before reading existed may come without it.
+  const reading = report.extraction?.status;
   return (
     <div className="space-y-4">
       {data.banner && (
@@ -80,6 +135,28 @@ export default function SoilTestReportSummary({
             </p>
           </div>
         </div>
+      )}
+      {reading === "review_required" &&
+        data.permissions.can_edit_results &&
+        onOpenReading && (
+          <ReadingBanner
+            icon={<AlertIcon aria-hidden="true" className="size-6 shrink-0" />}
+            text={t("summary.pendingReview")}
+            otherText={t("summary.pendingReviewOther")}
+            action={t("summary.reviewValues")}
+            warning
+            onAction={onOpenReading}
+          />
+        )}
+      {(reading === "pending" || reading === "processing") && onOpenReading && (
+        <ReadingBanner
+          icon={<ScanEyeIcon aria-hidden="true" className="size-6 shrink-0" />}
+          text={t("summary.readingBanner")}
+          otherText={t("summary.readingBannerOther")}
+          action={t("summary.viewProgress")}
+          warning={false}
+          onAction={onOpenReading}
+        />
       )}
       {report.applicability === "uncertain" && (
         <p className="rounded-xl bg-gray-50 p-3 text-sm text-gray-700 dark:bg-gray-800 dark:text-gray-200">
@@ -123,16 +200,28 @@ export default function SoilTestReportSummary({
                 {t("noResultsOther")}
               </p>
             </div>
-            {data.permissions.can_edit_results && (
-              <button
-                type="button"
-                onClick={onAddResults}
-                className={`${cropButton} min-h-11`}
-              >
-                <PlusIcon aria-hidden="true" className="size-4" />
-                {t("addResults")}
-              </button>
-            )}
+            <div className="flex flex-wrap gap-3">
+              {report.extraction?.can_start && onReadValues && (
+                <button
+                  type="button"
+                  onClick={onReadValues}
+                  className={`${cropButton} min-h-11`}
+                >
+                  <ScanEyeIcon aria-hidden="true" className="size-4" />
+                  {t("summary.readValues")}
+                </button>
+              )}
+              {data.permissions.can_edit_results && (
+                <button
+                  type="button"
+                  onClick={onAddResults}
+                  className={`${cropButton} min-h-11`}
+                >
+                  <PlusIcon aria-hidden="true" className="size-4" />
+                  {t("addResults")}
+                </button>
+              )}
+            </div>
           </div>
         ) : report.primary_results.length === 0 ? (
           <p className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-700 dark:bg-gray-800 dark:text-gray-200">

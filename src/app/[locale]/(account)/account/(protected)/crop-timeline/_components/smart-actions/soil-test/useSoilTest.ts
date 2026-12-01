@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import {
   addSoilTestFiles,
+  confirmSoilTestExtraction,
   createSoilTestReport,
   getSoilTestHistory,
   getSoilTestReport,
@@ -11,8 +12,8 @@ import {
   saveSoilTestResults,
 } from "@/actions/account/farm-crop-timeline";
 import type {
-  ActivityMutationData,
   SoilTestCreateInput,
+  SoilTestExtractionConfirmRequest,
   SoilTestHistoryFilter,
   SoilTestReportDetail,
   SoilTestReportSummary,
@@ -53,7 +54,7 @@ export interface ResultsOutcome {
  */
 export function useSoilTest(
   activityId: number,
-  onSaved: (result: ActivityMutationData) => void,
+  onSaved: (result: SoilTestSaveData) => void,
 ) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
   const [data, setData] = useState<SoilTestSmartAction | null>(null);
@@ -98,6 +99,11 @@ export function useSoilTest(
     setProblem(null);
     setData(null);
     setReport(null);
+    setAttempt((count) => count + 1);
+  }
+
+  /** Loads the payload again while the screen stays, e.g. after leaving a report's reading. */
+  function refresh() {
     setAttempt((count) => count + 1);
   }
 
@@ -254,6 +260,7 @@ export function useSoilTest(
 
   async function writeResults(
     request: () => Promise<ActionResult<SoilTestSaveData>>,
+    savedMessage: "reportSaved" | "toast.resultsVerified" = "reportSaved",
   ): Promise<ResultsOutcome> {
     if (saving) return { saved: false };
     setSaving(true);
@@ -265,7 +272,7 @@ export function useSoilTest(
         return { saved: false, errors: result.errors };
       }
       applied(result.data);
-      toast.success(result.message || t("reportSaved"));
+      toast.success(result.message || t(savedMessage));
       return { saved: true };
     } catch {
       setProblem({ message: t("saveFailed"), reload: false });
@@ -290,10 +297,22 @@ export function useSoilTest(
     return writeResults(() => saveSoilTestResults(activityId, reportId, input));
   }
 
+  /** Verify & Save of a reading: the values the farmer checked become the report's results. */
+  function confirmReading(
+    reportId: number,
+    input: SoilTestExtractionConfirmRequest,
+  ) {
+    return writeResults(
+      () => confirmSoilTestExtraction(activityId, reportId, input),
+      "toast.resultsVerified",
+    );
+  }
+
   return {
     data,
     loadError,
     reload,
+    refresh,
     report,
     reportError,
     openReport,
@@ -305,5 +324,6 @@ export function useSoilTest(
     uploadFiles,
     saveNewResults,
     saveCorrection,
+    confirmReading,
   };
 }

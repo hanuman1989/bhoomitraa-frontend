@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   Description,
   Dialog,
@@ -21,7 +21,8 @@ const widths = {
  * Dialog for timeline records and tools: `md` for forms, `list` for a long
  * scrolling list, `lg` for smart action details, `xl` for wizards with wide
  * option grids. It stacks above the timeline dialog and becomes a bottom sheet
- * on phones (full height for `list`, `lg` and `xl`).
+ * on phones (full height for `list`, `lg` and `xl`). A dialog with several
+ * screens passes `focusKey`: when it changes, focus moves to the new title.
  */
 export default function TimelineDialogShell({
   title,
@@ -29,6 +30,7 @@ export default function TimelineDialogShell({
   icon,
   size = "md",
   busy = false,
+  focusKey,
   onClose,
   footer,
   children,
@@ -38,11 +40,16 @@ export default function TimelineDialogShell({
   icon?: ReactNode;
   size?: keyof typeof widths;
   busy?: boolean;
+  focusKey?: string;
   onClose: () => void;
   footer?: ReactNode;
   children?: ReactNode;
 }) {
   const t = useTranslations("farmerCropTimeline");
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusKey !== undefined) titleRef.current?.focus();
+  }, [focusKey]);
   return (
     <Dialog
       open
@@ -60,7 +67,13 @@ export default function TimelineDialogShell({
           <header className="flex items-start gap-3 border-b border-gray-200 px-5 py-4 dark:border-gray-700">
             {icon}
             <div className="min-w-0 flex-1">
-              <DialogTitle className="text-lg font-bold">{title}</DialogTitle>
+              <DialogTitle
+                ref={titleRef}
+                tabIndex={-1}
+                className="text-lg font-bold focus:outline-none"
+              >
+                {title}
+              </DialogTitle>
               {subtitle && (
                 <Description className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
                   {subtitle}

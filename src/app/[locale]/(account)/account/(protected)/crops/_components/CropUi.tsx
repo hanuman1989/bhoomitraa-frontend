@@ -257,17 +257,29 @@ export function CropImage({
     </span>
   );
 }
+const noticeTones = {
+  info: "border-blue-light-200 bg-blue-light-50 text-blue-light-800 dark:border-blue-light-800 dark:text-blue-light-200 dark:bg-gray-800",
+  warning:
+    "border-warning-200 bg-warning-50 text-warning-800 dark:border-warning-800 dark:bg-warning-950 dark:text-warning-200",
+  error:
+    "border-error-200 bg-error-50 text-error-700 dark:border-error-800 dark:bg-error-950 dark:text-error-300",
+} as const;
+
+/** A short notice: information (default), a `warning` to check, or an `error`. */
 export function CropNotice({
   children,
   error = false,
+  warning = false,
 }: {
   children: ReactNode;
   error?: boolean;
+  warning?: boolean;
 }) {
+  const tone = error ? "error" : warning ? "warning" : "info";
   return (
     <p
       role={error ? "alert" : "status"}
-      className={`rounded-xl border p-3 text-sm ${error ? "border-error-200 bg-error-50 text-error-700 dark:border-error-800 dark:bg-error-950 dark:text-error-300" : "border-blue-light-200 bg-blue-light-50 text-blue-light-800 dark:border-blue-light-800 dark:text-blue-light-200 dark:bg-gray-800"}`}
+      className={`rounded-xl border p-3 text-sm ${noticeTones[tone]}`}
     >
       {children}
     </p>

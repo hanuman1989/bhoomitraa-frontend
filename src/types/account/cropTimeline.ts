@@ -682,6 +682,112 @@ export interface SoilTestFile {
   kind: "image" | "pdf" | "other";
 }
 
+/** Automatic reading of uploaded reports. The provider is never named. */
+export interface SoilTestOcrSettings {
+  enabled: boolean;
+  max_pages: number;
+  max_images: number;
+  max_file_size_mb: number;
+  supported_mime_types: string[];
+  /** The upload screen notice while reading is on; null when it is off. */
+  notice: string | null;
+}
+
+export type SoilTestExtractionStatus =
+  | "not_requested"
+  | "pending"
+  | "processing"
+  | "review_required"
+  | "completed"
+  | "failed";
+
+/** The reading of a report, as every report summary carries it. */
+export interface SoilTestExtractionSummary {
+  status: SoilTestExtractionStatus;
+  status_label: string;
+  attempt_id: string | null;
+  /** Why the report is not read (`not_requested` only), e.g. "too_many_pages". */
+  reason: string | null;
+  reason_label: string | null;
+  /** "Read values from report" is allowed for this report. */
+  can_start: boolean;
+}
+
+/** A code with the API's message, e.g. a warning or a candidate issue. */
+export interface SoilTestExtractionMessage {
+  code: string;
+  message: string;
+}
+
+/** One value read from the report, waiting for the farmer's check. */
+export interface SoilTestExtractionCandidate {
+  parameter_code: string;
+  /** Null when it could not be read: the field stays blank. */
+  reported_value: string | null;
+  qualifier: SoilTestResult["qualifier"];
+  /** "unitless" for pH; null when no allowed unit was printed ("Unit not known"). */
+  unit_code: string | null;
+  reporting_basis: string | null;
+  test_method: string | null;
+  reading_status: "clear" | "ambiguous" | "unreadable";
+  issues: SoilTestExtractionMessage[];
+  source: { file_id: string; page: number | null; text: string | null };
+}
+
+/** Report details read from the report; any of them may be missing. */
+export interface SoilTestExtractionMetadata {
+  test_date: string | null;
+  sample_collected_at: string | null;
+  laboratory_name: string | null;
+  report_number: string | null;
+  sample_reference: string | null;
+  sample_depth_from_cm: number | null;
+  sample_depth_to_cm: number | null;
+}
+
+/** The reading state the dialog polls. Values are listed only while they wait for review. */
+export interface SoilTestExtractionState {
+  soil_test_id: number;
+  status: SoilTestExtractionStatus;
+  status_label: string;
+  attempt_id: string | null;
+  /** Sent back with Verify & Save; a newer change of the report is a 409. */
+  report_revision: string;
+  attempts: number;
+  candidate_count: number;
+  metadata: SoilTestExtractionMetadata | null;
+  candidates: SoilTestExtractionCandidate[];
+  /** Parameter codes the report does not have. */
+  not_reported: string[];
+  warnings: SoilTestExtractionMessage[];
+  error: SoilTestExtractionMessage | null;
+  can_retry: boolean;
+  can_review: boolean;
+  can_enter_manually: boolean;
+}
+
+/** A reading started on request (202): the report waits in the queue. */
+export interface SoilTestExtractionStart {
+  soil_test_id: number;
+  attempt_id: string | null;
+  status: SoilTestExtractionStatus;
+}
+
+/** Verify & Save: only filled values, keyed by parameter code. Blank details are null. */
+export interface SoilTestExtractionConfirmRequest {
+  attempt_id: string;
+  report_revision: string;
+  confirmed: true;
+  confirm_shared_correction: boolean;
+  metadata: {
+    test_date: string | null;
+    sample_collected_at: string | null;
+    laboratory_name: string | null;
+    report_number: string | null;
+  };
+  results: Record<string, SoilTestResultInput>;
+}
+
 /** A soil test report as a summary: the report shown in the dialog and each history item. */
 export interface SoilTestReportSummary {
   id: number;
@@ -709,6 +815,11 @@ export interface SoilTestReportSummary {
   results_count: number;
   primary_results: SoilTestResult[];
   has_more_results: boolean;
+  extraction: SoilTestExtractionSummary;
+  /** "farmer_confirmed" while values the farmer checked stand; never an admin review. */
+  confirmation_status: "farmer_confirmed" | null;
+  /** "Checked by you", from the API; null for manual or unconfirmed reports. */
+  confirmation_label: string | null;
 }
 
 /** One report in full, for All Results, report details and corrections. */
@@ -755,6 +866,9 @@ export interface SoilTestSmartAction {
     max_files: number;
     max_file_kb: number;
   };
+  ocr: SoilTestOcrSettings;
+  /** The report whose reading the dialog resumes when it opens; opening never starts one. */
+  resumable_report_id: number | null;
 }
 
 /** Every Soil Test write: the activity change, the refreshed payload and the saved report. */
