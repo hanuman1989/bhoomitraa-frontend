@@ -176,7 +176,10 @@ test("configuration converts only distances and omits fields hidden by the plant
         key: "planting_pattern",
         type: "select",
         default: "individual_plants",
-        options: ["individual_plants", "continuous_row"],
+        choices: [
+          { value: "individual_plants", label: "Individual plants" },
+          { value: "continuous_row", label: "Continuous rows" },
+        ],
       },
       distance("plant_spacing_m", {
         required: false,
@@ -271,7 +274,7 @@ test("edit resumes the next persisted step and review uses the dedicated persist
     },
     "@/lib/apis/admin/cropFieldLayouts": {
       cropFieldLayoutsAPI: {
-        options: async () => ({ status: true, data: {} }),
+        options: async () => ({ status: true, data: { layout_types: [] } }),
         show: async () => ({ status: true, data: layout }),
         review: async () => {
           reviewCalls++;
@@ -300,4 +303,29 @@ test("edit resumes the next persisted step and review uses the dedicated persist
   assert.equal(review.props.children[1].props.step, 4);
   assert.equal(review.props.children[1].props.sections, persistedReview);
   assert.equal(reviewCalls, 1);
+  layout.configuration_definition = {
+    fields: [{ key: "units_per_position", label: "Seeds per hill" }],
+  };
+  const view = await Editor({ id: "9", viewOnly: true });
+  assert.equal(
+    view.props.children[1].props.sections.layout_configuration.fields[0].label,
+    "Seeds per hill",
+  );
+});
+
+test("configuration units use the localized registry label instead of density codes", () => {
+  const { configurationUnit } = load(`${route}/configuration.ts`);
+  assert.equal(
+    configurationUnit({ display_unit: "count/m2", unit_label: "units/m²" }),
+    "units/m²",
+  );
+  assert.equal(
+    configurationUnit({ display_unit: "count/m", unit_label: "इकाइयाँ/मी" }),
+    "इकाइयाँ/मी",
+  );
+  assert.equal(configurationUnit({ display_unit: "cm" }), "cm");
+  assert.equal(
+    configurationUnit({ display_unit: "count", unit_label: "units" }),
+    null,
+  );
 });

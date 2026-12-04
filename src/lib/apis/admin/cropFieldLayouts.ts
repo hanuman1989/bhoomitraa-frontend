@@ -17,6 +17,16 @@ const endpoint = "/admin/crop-field-layouts";
 export const cropFieldLayoutsAPI = {
   list: (params: ApiParams) =>
     apiRequest<CropFieldLayoutsResponse>(endpoint, { params }),
+  preview: (
+    layout_type: string,
+    configuration: import("@/types/admin/cropFieldLayout").FieldLayoutConfiguration,
+  ) =>
+    apiRequest<
+      ApiResponse<import("@/types/account/cropTimeline").FieldLayoutCalculation>
+    >(`${endpoint}/preview`, {
+      method: "POST",
+      data: { layout_type, configuration },
+    }),
   options: () =>
     apiRequest<ApiResponse<CropFieldLayoutOptions>>(`${endpoint}/options`),
   show: (id: number) =>

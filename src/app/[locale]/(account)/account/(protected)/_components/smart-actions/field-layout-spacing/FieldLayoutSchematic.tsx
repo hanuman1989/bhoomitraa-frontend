@@ -170,7 +170,10 @@ function Beds({ distances }: Drawing) {
 }
 
 /** Support posts with plants on both sides. */
-function Supports({ distances }: Drawing) {
+function Supports({
+  distances,
+  plantsPerSupport = 2,
+}: Drawing & { plantsPerSupport?: number }) {
   const posts = [60, 150, 240].flatMap((x) => [65, 140].map((y) => [x, y]));
   return (
     <>
@@ -259,6 +262,7 @@ export default function FieldLayoutSchematic({
   distances = [],
   label,
   compact = false,
+  plantsPerSupport,
 }: {
   group: FieldLayoutOption["preview_group"];
   continuous?: boolean;
@@ -266,6 +270,7 @@ export default function FieldLayoutSchematic({
   /** What the drawing shows, for screen readers. */
   label?: string;
   compact?: boolean;
+  plantsPerSupport?: number;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.fieldLayout");
   const drawing: Drawing = { continuous, distances: compact ? [] : distances };
@@ -280,7 +285,9 @@ export default function FieldLayoutSchematic({
       {group === "rows" && <Rows {...drawing} />}
       {group === "grid" && <Grid {...drawing} />}
       {group === "beds" && <Beds {...drawing} />}
-      {group === "supports" && <Supports {...drawing} />}
+      {group === "supports" && (
+        <Supports {...drawing} plantsPerSupport={plantsPerSupport} />
+      )}
       {group === "units" && <Units />}
       {group === "random" && <Random />}
       {group === "manual" && (

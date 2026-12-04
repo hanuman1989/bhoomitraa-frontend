@@ -99,7 +99,7 @@ export default function IrrigationManager({
     [params],
   );
   const { irrigation } = useAccountFarms();
-  const { publish, requestedId, clearRequest } = irrigation;
+  const { publish, requestedId, requestedAction, clearRequest } = irrigation;
   const mapReady = irrigation.mapStatus === "ready";
   const mobile = useMediaQuery("(max-width: 767px)");
   // Below the large breakpoint the details open as a bottom sheet.
@@ -120,6 +120,7 @@ export default function IrrigationManager({
   const [error, setError] = useState(initialError ?? "");
   const [selection, setSelection] = useState<IrrigationSelection | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [mapPopupOpen, setMapPopupOpen] = useState(false);
   const [form, setForm] = useState<{
     category: IrrigationAssetType;
     asset: IrrigationAsset | null;
@@ -246,8 +247,10 @@ export default function IrrigationManager({
   function closeDetails() {
     setSelection(null);
     setSheetOpen(false);
+    setMapPopupOpen(false);
   }
   function select(asset: IrrigationAsset) {
+    setMapPopupOpen(false);
     setSelection({ id: asset.id, asset, status: "ready" });
     setSheetOpen(true);
   }
@@ -270,8 +273,9 @@ export default function IrrigationManager({
     const known = list?.data.find((asset) => asset.id === id);
     if (known) setSelection({ id, asset: known, status: "ready" });
     else void loadAsset(id);
-    // Map view shows the popup on the map instead.
-    setSheetOpen(view !== "map");
+    // Marker clicks open the infobox in every visible map view.
+    setMapPopupOpen(true);
+    setSheetOpen(false);
   }
   function openForm(
     category: IrrigationAssetType,
@@ -279,13 +283,19 @@ export default function IrrigationManager({
     startEditor = false,
   ) {
     if (!options) return;
+    setMapPopupOpen(false);
     setSheetOpen(false);
     setForm({ category, asset, startEditor });
   }
   async function mapAction(action: IrrigationMapAction, id: string) {
+    if (action === "retry") {
+      void loadAsset(id);
+      return;
+    }
     if (action === "details") {
       setChosenView("combined");
       if (selection?.id !== id) selectFromMap(id);
+      setMapPopupOpen(false);
       setSheetOpen(true);
       return;
     }
@@ -294,18 +304,27 @@ export default function IrrigationManager({
       list?.data.find((asset) => asset.id === id) ??
       null;
     if (known) {
-      openForm(known.asset_type, known);
+      if (action === "locate") locate(known);
+      else openForm(known.asset_type, known);
       return;
     }
     const result = await getIrrigationAsset(id).catch(() => null);
-    if (result?.success && result.data)
-      openForm(result.data.asset_type, result.data);
-    else toast.error(result?.message || t("errors.loadFailed"));
+    if (result?.success && result.data) {
+      if (action === "locate") locate(result.data);
+      else openForm(result.data.asset_type, result.data);
+    } else toast.error(result?.message || t("errors.loadFailed"));
   }
 
-  // An asset tapped on another page's map opens here, selected and in view.
-  function openRequested(id: string) {
+  // Explicit infobox actions open the existing manager details or edit form.
+  function openRequested(id: string, action: "details" | "edit" = "details") {
+    if (action === "edit") {
+      void mapAction("edit", id);
+      return;
+    }
     selectFromMap(id);
+    setMapPopupOpen(false);
+    setSheetOpen(true);
+    if (view === "map") setChosenView("combined");
     const feature = irrigation.assets.find((item) => item.id === id);
     if (feature)
       irrigation.locate(feature.properties.asset_type, feature.geometry);
@@ -337,27 +356,41 @@ export default function IrrigationManager({
     () => ({
       features,
       selectedId,
+      popupOpen: mapPopupOpen,
+      selectedAsset: selection?.asset ?? null,
+      detailsStatus: selection?.status,
+      options,
       view,
       onSelect: onMapSelect,
       onAction: onMapAction,
     }),
-    [features, selectedId, view, onMapSelect, onMapAction],
+    [
+      features,
+      selectedId,
+      mapPopupOpen,
+      selection,
+      options,
+      view,
+      onMapSelect,
+      onMapAction,
+    ],
   );
   useEffect(() => {
     publish(model);
   }, [publish, model]);
   useEffect(() => () => publish(null), [publish]);
   useEffect(() => {
-    if (!requestedId) return;
+    if (!requestedId || (requestedAction === "edit" && !options)) return;
     startTransition(() => {
       clearRequest();
-      handlers.current.open(requestedId);
+      handlers.current.open(requestedId, requestedAction);
     });
-  }, [requestedId, clearRequest]);
+  }, [requestedId, requestedAction, options, clearRequest]);
 
   function changeView(next: IrrigationView) {
     setChosenView(next);
     if (next === "map") setSheetOpen(false);
+    if (next === "map" && selection) setMapPopupOpen(true);
   }
   function locate(asset: IrrigationAsset) {
     if (!asset.geometry) {
@@ -366,6 +399,7 @@ export default function IrrigationManager({
     }
     setSelection({ id: asset.id, asset, status: "ready" });
     setSheetOpen(false);
+    setMapPopupOpen(true);
     // The map is hidden behind the List view's tall panel.
     if (view === "list") setChosenView(mobile ? "map" : "combined");
     irrigation.locate(asset.asset_type, asset.geometry);

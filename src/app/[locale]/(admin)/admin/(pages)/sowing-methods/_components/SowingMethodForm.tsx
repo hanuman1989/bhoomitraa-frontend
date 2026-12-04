@@ -36,7 +36,7 @@ import {
   type SowingMethodOptions,
   type SowingMethodTranslation,
 } from "@/types/admin/sowingMethod";
-import SeedConfirmDialog from "../../seeds/_components/SeedConfirmDialog";
+import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 import MethodBasicStep from "./MethodBasicStep";
 import MethodTranslationsStep from "./MethodTranslationsStep";
 import MethodImagesStep from "./MethodImagesStep";
@@ -598,7 +598,7 @@ export default function SowingMethodForm({
         </div>
       </form>
       {leave && (
-        <SeedConfirmDialog
+        <ProductConfirmDialog
           title={t("leaveTitle")}
           description={t("leaveDescription")}
           confirmLabel={t("leave")}

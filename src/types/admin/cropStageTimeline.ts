@@ -91,15 +91,20 @@ export interface TimelineOption {
   crop_id?: number;
   is_active: boolean;
   verified?: boolean;
-  seed?: import("@/types/admin/seedLot").LotSeedProduct &
-    Partial<
-      Pick<
-        import("@/types/admin/seed").SeedListItem,
-        | "default_unit_code"
-        | "reference_pack_quantity"
-        | "reference_pack_unit_code"
-      >
-    >;
+  seed?: Pick<
+    import("@/types/admin/seed").SeedListItem,
+    | "id"
+    | "name"
+    | "material_type"
+    | "is_active"
+    | "crop_id"
+    | "crop_name"
+    | "crop_color"
+    | "crop_variety_id"
+    | "crop_variety_name"
+    | "primary_image"
+    | "default_unit_code"
+  >;
 }
 export interface TimelineOptionPage {
   options: TimelineOption[];

@@ -216,8 +216,8 @@ export default function DashboardMap({
     irrigation &&
     irrigationFeature &&
     irrigationAnchor &&
-    irrigation.model.view === "map" &&
-    !irrigationEditor &&
+    irrigation.model.popupOpen !== false &&
+    !drawing &&
     irrigation.layers[
       irrigationFeature.properties.asset_type === "source"
         ? "sources"
@@ -241,6 +241,14 @@ export default function DashboardMap({
     startTransition(() => setPopupDismissed(false));
   }, [selectedFarmId, selectedCrop?.id, farmerId]);
   const closePopup = useCallback(() => setPopupDismissed(true), []);
+  // Farm Details opens a dialog, so the infobox closes first.
+  const farmPopupAction = useCallback(
+    (action: FarmInfoAction, id: number) => {
+      if (action === "farm-details") closePopup();
+      onFarmAction?.(action, id);
+    },
+    [closePopup, onFarmAction],
+  );
   function reopenPopup() {
     setPopupDismissed(false);
     setPopupRequest((value) => value + 1);
@@ -792,7 +800,7 @@ export default function DashboardMap({
           viewport={{ ...viewport, sidebarWidth }}
           panelHeight={bottomPadding}
           onClose={closePopup}
-          onAction={onFarmAction}
+          onAction={onFarmAction ? farmPopupAction : undefined}
         />
       )}
       {generation && status === "ready" && selectedCrop && onCropAction && (
@@ -853,6 +861,7 @@ export default function DashboardMap({
           }}
           anchor={irrigationAnchor}
           open={irrigationPopup && !popupDismissed && authReady}
+          presentation="irrigation"
           blocked={automaticViewportBlocked}
           request={popupRequest}
           viewport={{ ...viewport, sidebarWidth }}
@@ -861,6 +870,9 @@ export default function DashboardMap({
         >
           <IrrigationInfoWindow
             feature={irrigationFeature}
+            asset={irrigation.model.selectedAsset}
+            status={irrigation.model.detailsStatus}
+            options={irrigation.model.options}
             onClose={() => irrigation.model.onSelect(null)}
             onAction={irrigation.model.onAction}
           />

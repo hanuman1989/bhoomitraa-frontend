@@ -25,7 +25,7 @@ import Step2NutrientComposition from "./Step2NutrientComposition";
 import Step3Translations from "./Step3Translations";
 import Step4MediaSource from "./Step4MediaSource";
 import Step5ReviewSave from "./Step5ReviewSave";
-import SeedConfirmDialog from "@/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedConfirmDialog";
+import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 
 export default function FertilizerForm({
   initialFertilizer,
@@ -243,7 +243,7 @@ export default function FertilizerForm({
         </div>
       </div>
       {isOpen && (
-        <SeedConfirmDialog
+        <ProductConfirmDialog
           title={t("confirm.leaveTitle")}
           description={t("confirm.leave")}
           confirmLabel={t("confirm.leaveAction")}

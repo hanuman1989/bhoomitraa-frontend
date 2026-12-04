@@ -14,7 +14,7 @@ import {
   ResizeGripIcon,
 } from "@/icons";
 import type { MethodGalleryItem } from "@/types/admin/sowingMethod";
-import SeedConfirmDialog from "../../seeds/_components/SeedConfirmDialog";
+import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 
 function GalleryPreview({
   item,
@@ -284,7 +284,7 @@ export default function MethodImagesStep({
         </aside>
       </div>
       {removing && (
-        <SeedConfirmDialog
+        <ProductConfirmDialog
           title={t("removeTitle")}
           description={t("removeDescription")}
           confirmLabel={t("remove")}

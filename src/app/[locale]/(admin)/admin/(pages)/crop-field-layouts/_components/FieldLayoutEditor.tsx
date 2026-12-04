@@ -20,7 +20,10 @@ import FieldLayoutReview from "./FieldLayoutReview";
 
 const listPath = "/admin/crop-field-layouts";
 
-function savedSections(layout: CropFieldLayout): CropFieldLayoutSections {
+function savedSections(
+  layout: CropFieldLayout,
+  options: CropFieldLayoutOptions,
+): CropFieldLayoutSections {
   return {
     basic_details: {
       crop_scope: layout.crop_scope,
@@ -46,6 +49,14 @@ function savedSections(layout: CropFieldLayout): CropFieldLayoutSections {
       configuration: layout.configuration,
       reference_note: layout.reference_note,
       definition: layout.configuration_definition,
+      fields:
+        layout.configuration_definition &&
+        !Array.isArray(layout.configuration_definition)
+          ? layout.configuration_definition.fields
+          : (options.layout_types.find(
+              (item) => item.value === layout.layout_type,
+            )?.fields ?? []),
+      density_preview: layout.density_preview ?? null,
     },
     translations: layout.translations,
   };
@@ -122,7 +133,7 @@ export default async function FieldLayoutEditor({
     );
   }
 
-  const saved = layout ? savedSections(layout) : null;
+  const saved = layout ? savedSections(layout, options) : null;
   const title = viewOnly
     ? (layout?.title ?? t("title"))
     : t(

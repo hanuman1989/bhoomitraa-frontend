@@ -1,3 +1,8 @@
+import type {
+  SoilField,
+  SoilAssessmentType,
+  SoilConcurrency,
+} from "@/types/soilAssessment";
 /**
  * Farmer Crop Timeline contracts. Laravel returns every label display-ready in
  * the request locale; the frontend renders them without reformatting.
@@ -203,6 +208,7 @@ export interface ActivityMutationData {
  * `null` means the master data has no value (never estimated).
  */
 export interface CropDetailsSmartAction {
+  seed: import("@/types/account/farmCrop").CropSeed;
   activity: { id: number; title: string | null };
   crop: {
     name: string | null;
@@ -256,14 +262,7 @@ export interface CropDetailsSmartAction {
   };
 }
 
-/** The six Soil Assessment questions, in step order. */
-export type SoilField =
-  | "soil_texture"
-  | "soil_color"
-  | "water_behavior"
-  | "crop_performance"
-  | "soil_moisture"
-  | "soil_problems";
+export type { SoilField } from "@/types/soilAssessment";
 
 /**
  * One answer as the UI sends and shows it: an option code, a list of Soil
@@ -276,13 +275,33 @@ export interface SoilAnswer {
   value: SoilAnswerValue;
   label: string;
   other_label: string;
+  selected_option_ids?: number[];
+  other_type?: "other" | "unknown" | null;
+  options?: SoilAssessmentType[];
+  source?: {
+    assessment_id: number;
+    assessed_at: string;
+    source: string;
+    area_scope: "farm" | "crop_area";
+    farm_id: number;
+    crop_id: number | null;
+    farm_crop_cycle_id: number | null;
+  };
 }
 
 export interface SoilOption {
+  id: number;
+  assessment_type: SoilField;
+  slug: string;
+  sort_order: number;
+  image_url: string | null;
+  short_description: string | null;
+  description: string | null;
+  translations: SoilAssessmentType["translations"];
   code: string;
   label: string;
   other_label: string;
-  /** Asset key mapped to a local illustration, e.g. `soil_texture_sandy`. */
+  /** Compatibility key for special-option fallback icons. */
   image: string;
 }
 
@@ -321,18 +340,32 @@ export interface SoilPhoto {
   size: number;
 }
 
-/** The server-side wizard draft; every write returns it with a new `revision`. */
+/** The unified draft header; version tokens derive from its updated timestamp. */
 export interface SoilAssessmentDraft {
   id: number;
   state: "in_progress" | "finalized" | "discarded";
   revision: number;
+  expected_updated_at: string;
+  setup_status: "draft" | "completed";
+  completed_step: number;
+  farm_id: number;
+  crop_id: number | null;
+  farm_crop_cycle_id: number | null;
+  area_scope: "farm" | "crop_area";
+  area_snapshot: Record<string, unknown>;
+  results: {
+    id: number;
+    assessment_type: SoilField;
+    soil_assessment_type_id: number | null;
+    other_type: "other" | "unknown" | null;
+  }[];
   current_step: number;
   step_label: string;
   started_on_label: string;
   context_changed: boolean;
   context_changed_message: string | null;
   steps: SoilDraftStep[];
-  /** An unsaved choice kept by a checkpoint. */
+  /** Compatibility echo only; unsaved choices remain local until a step save. */
   selection: { step: number; answer: SoilAnswerValue } | null;
   notes: string | null;
   photos: SoilPhoto[];
@@ -352,14 +385,13 @@ interface SoilRecordSource {
 
 interface SoilRecordSummary extends SoilRecordSource {
   id: number;
-  profile_id: number | null;
   applicability: "applicable" | "different_area" | "uncertain_area";
   applicability_label: string;
   is_applicable: boolean;
   photo_count: number;
 }
 
-/** One saved assessment: all six answers through its original profile. */
+/** One completed assessment: display answers derived from normalized results. */
 export interface SoilAssessmentRecord extends SoilRecordSummary {
   answers: Record<SoilField, SoilAnswer>;
   notes: string | null;
@@ -376,7 +408,6 @@ export interface SoilQuestionHistoryRow extends SoilRecordSummary {
 /** The fixed previous assessment offered for reuse. */
 export interface SoilPreviousReference extends SoilRecordSource {
   assessment_id: number;
-  profile_id: number | null;
   answers: Record<SoilField, SoilAnswer>;
 }
 
@@ -423,21 +454,21 @@ export interface SoilAssessmentSmartAction {
   notes_max_length: number;
 }
 
-export interface SoilAssessmentStepInput {
-  revision: number;
-  status: "answered" | "skipped";
+export type SoilAssessmentStepInput = SoilConcurrency & {
+  status?: "answered" | "skipped";
+  selected_option_ids?: number[];
+  other_type?: "other" | "unknown" | null;
+  skip?: boolean;
+  /** The backend still accepts code-based clients during rollout. New UI sends IDs. */
   answer?: SoilAnswerValue;
   reused_previous?: boolean;
   condition_confirmed?: boolean | null;
   next_step?: number;
-}
-
-export interface SoilAssessmentProgressInput {
-  revision: number;
+};
+export type SoilAssessmentProgressInput = SoilConcurrency & {
   current_step: number;
-  selection?: SoilAnswerValue;
   notes?: string | null;
-}
+};
 
 /** Finalize from the Farm Manager: the saved assessment. */
 export interface SoilAssessmentSaved {
@@ -512,13 +543,20 @@ export interface FieldLayoutField {
   /** The label in the other language. */
   label_alt: string;
   type: "number" | "integer" | "select";
-  canonical_unit: "m" | "count" | null;
-  display_unit: "cm" | "m" | "count" | null;
+  canonical_unit: "m" | "count" | "%" | "count/m" | "count/m2" | null;
+  display_unit: "cm" | "m" | "count" | "%" | "count/m" | "count/m2" | null;
   unit_label: string | null;
   required: boolean;
   /** Required, and shown, only while these other values match. */
   required_when: Record<string, string> | null;
-  default: string | null;
+  default: string | number | null;
+  scope: "master" | "farmer";
+  farmer_editable: boolean;
+  editable: boolean;
+  storage_unit: "m" | "count" | "%" | "count/m" | "count/m2" | null;
+  step: number | null;
+  help_text: string | null;
+  label_variants: Record<string, Record<string, string>>;
   min: number | null;
   max: number | null;
   choices: { value: string; label: string }[];
@@ -549,9 +587,12 @@ export interface FieldLayoutOption {
 export interface FieldLayoutCalculation {
   status: "estimated" | "manual_required" | "insufficient_data";
   result_type: string;
-  values: Record<string, number>;
+  values: Record<string, number | null>;
   area_sqm: string | null;
   calculation_version: number;
+  effective_area_sqm?: string | null;
+  assumptions?: string[];
+  warnings?: string[];
 }
 
 /** The server's estimate: a preview, or the saved plan's. */
@@ -560,6 +601,7 @@ export interface FieldLayoutEstimate {
   summary_label: string;
   estimate_label: string;
   estimate_note: string | null;
+  warning_labels?: string[];
 }
 
 /** The crop's saved plan, and whether the crop changed since (`is_stale`). */

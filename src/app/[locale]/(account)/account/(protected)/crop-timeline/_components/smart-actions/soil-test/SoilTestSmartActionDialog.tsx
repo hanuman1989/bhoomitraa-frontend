@@ -496,13 +496,7 @@ export default function SoilTestSmartActionDialog({
             detailsOpen={upload.detailsOpen}
             problem={upload.problem}
             disabled={saving}
-            onAdd={(files) =>
-              upload.add(
-                files,
-                data.upload_limits,
-                summaryOf(upload.reportId)?.files_count ?? 0,
-              )
-            }
+            onAdd={(files) => upload.add(files, data.upload_limits)}
             onRemove={upload.remove}
             onDetails={upload.setDetails}
             onToggleDetails={upload.toggleDetails}

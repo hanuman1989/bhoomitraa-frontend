@@ -25,7 +25,7 @@ import {
   type CropFieldLayoutSections,
   type FieldLayoutStep,
 } from "@/types/admin/cropFieldLayout";
-import SeedConfirmDialog from "../../seeds/_components/SeedConfirmDialog";
+import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 import BasicDetailsStep from "./BasicDetailsStep";
 import ConfigurationStep from "./ConfigurationStep";
 import TranslationsStep from "./TranslationsStep";
@@ -72,9 +72,15 @@ export default function FieldLayoutForm({
   const [errors, setErrors] = useState<ApiValidationErrors>({});
   const basic = sections?.basic_details;
   const savedConfiguration = sections?.layout_configuration;
-  const definition = options.layout_types.find(
+  const registryDefinition = options.layout_types.find(
     ({ value }) => value === basic?.layout_type,
   );
+  const definition = registryDefinition
+    ? {
+        ...registryDefinition,
+        fields: savedConfiguration?.fields ?? registryDefinition.fields,
+      }
+    : undefined;
   const locales = options.supported_locales.filter(({ value }) =>
     languages.some(({ id }) => id === value),
   );
@@ -489,7 +495,7 @@ export default function FieldLayoutForm({
         </footer>
       </form>
       {leaveTo && (
-        <SeedConfirmDialog
+        <ProductConfirmDialog
           title={t("leaveTitle")}
           description={t("leaveDescription")}
           confirmLabel={t("leave")}

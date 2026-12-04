@@ -230,15 +230,13 @@ const ui = {
   "@/components/admin/form/input/InputField": mock("input"),
   "@/components/admin/form/Label": mock("label"),
   "@/components/admin/form/input/TextArea": mock("textarea"),
-  "@/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedConfirmDialog":
-    mock("confirm"),
+  "@/components/admin/common/ProductConfirmDialog": mock("confirm"),
   "@/components/admin/form/switch/Switch": mock("switch"),
   "@/components/admin/ui/badge/Badge": mock("badge"),
   "@/icons": new Proxy({}, { get: (_, key) => key }),
   "@/app/[locale]/(admin)/admin/(pages)/crop-stage-timelines/_components/TimelineRelationSelect":
     mock("relation"),
-  "@/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedConfirmDialog":
-    mock("confirm"),
+  "@/components/admin/common/ProductConfirmDialog": mock("confirm"),
   "@/types/admin/fertilizerRecommendation": domain,
 };
 const regionModule = load(

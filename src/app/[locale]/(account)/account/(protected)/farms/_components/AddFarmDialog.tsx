@@ -55,21 +55,26 @@ export default function AddFarmDialog({
   profile,
   farm,
   initialBoundary,
+  startStep = 0,
   onClose,
   onSaved,
 }: {
   profile: FarmerProfile | null;
   farm?: Farm;
   initialBoundary?: BoundaryDraft;
+  /** Edit only: the step to open at (0 information, 1 location, 2 boundary). */
+  startStep?: number;
   onClose: () => void;
   onSaved: (farm: Farm) => void;
 }) {
   const t = useTranslations("farmerFarms");
   const metadata = useAreaUnits();
   const unitInitialized = useRef(false);
-  const [step, setStep] = useState(0),
+  const [step, setStep] = useState(farm ? startStep : 0),
     [reached, setReached] = useState(farm ? 3 : 0),
-    [visitedBoundary, setVisitedBoundary] = useState(false);
+    [visitedBoundary, setVisitedBoundary] = useState(
+      Boolean(farm) && startStep === 2,
+    );
   const [boundarySkipped, setBoundarySkipped] = useState(false);
   const [busy, setBusy] = useState(false),
     [discard, setDiscard] = useState(false),

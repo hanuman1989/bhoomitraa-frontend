@@ -14,7 +14,7 @@ import Input from "@/components/admin/form/input/InputField";
 import Label from "@/components/admin/form/Label";
 import Badge from "@/components/admin/ui/badge/Badge";
 import { PlusIcon, TrashBinIcon } from "@/icons";
-import SeedConfirmDialog from "@/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedConfirmDialog";
+import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 import {
   nutrientCodes,
   nutrientContentUnits,
@@ -355,7 +355,7 @@ export default function Step2NutrientComposition({
         </fieldset>
       </form>
       {removing && (
-        <SeedConfirmDialog
+        <ProductConfirmDialog
           title={t("composition.removeTitle")}
           description={t("composition.removeConfirm", {
             name:

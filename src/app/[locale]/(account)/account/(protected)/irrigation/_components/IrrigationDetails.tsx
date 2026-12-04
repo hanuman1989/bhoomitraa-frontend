@@ -126,6 +126,7 @@ function DetailsBody({
         <IrrigationTypeTile
           assetType={asset.asset_type}
           sourceType={asset.source_type}
+          pipelineType={asset.pipeline_type}
         />
         <div className="min-w-0 flex-1">
           <Title className="text-lg font-semibold break-words text-gray-950 dark:text-white">

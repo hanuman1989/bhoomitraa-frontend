@@ -1886,13 +1886,17 @@ test("the manager publishes map features, selection and view to the shared map, 
   find("List").props.onSelect(assets[0]);
   render();
   assert.equal(model().selectedId, "1");
+  assert.equal(model().popupOpen, false);
+  assert.equal(model().selectedAsset, assets[0]);
   assert.equal(find("Details").props.selection.asset, assets[0]);
   // A map selection outside this page loads its details.
   model().onSelect("9");
   await tick();
   render();
   assert.deepEqual(assetRequests, ["9"]);
+  assert.equal(model().popupOpen, true);
   assert.equal(find("Details").props.selection.asset.name, "Far Canal");
+  assert.equal(model().selectedAsset.name, "Far Canal");
 
   // Filters go into the URL; the list and map reload, the summary doesn't.
   const pipelines = filters.withGroup(
@@ -1985,7 +1989,7 @@ test("an asset tapped on another page's map opens here selected and framed, once
     geometry: source.geometry,
     properties: { name: "Main Borewell", asset_type: "source" },
   };
-  function mount(search, requestedId) {
+  function mount(search, requestedId, requestedAction) {
     const runtime = hooks();
     const published = [];
     const located = [];
@@ -1994,6 +1998,7 @@ test("an asset tapped on another page's map opens here selected and framed, once
         assets: [pin],
         refresh() {},
         requestedId,
+        requestedAction,
         clearRequest() {
           context.irrigation.requestedId = null;
         },
@@ -2095,6 +2100,17 @@ test("an asset tapped on another page's map opens here selected and framed, once
   opened.render();
   assert.equal(opened.located.length, 1);
   opened.runtime.cleanup();
+
+  const editing = mount("", "1", "edit");
+  editing.render();
+  const editTree = editing.render();
+  assert.equal(editing.context.irrigation.requestedId, null);
+  assert.equal(
+    nodes(editTree).find((node) => node.type === "FormDialog").props.asset,
+    source,
+  );
+  assert.equal(editing.published.at(-1).popupOpen, false);
+  editing.runtime.cleanup();
 
   const filtered = mount("asset_type=pipeline", null);
   filtered.render();

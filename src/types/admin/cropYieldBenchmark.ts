@@ -1,8 +1,4 @@
 import type { PaginatedResponse } from "@/types/api";
-import type {
-  CropSeedRate,
-  CropSeedRateListItem,
-} from "@/types/admin/cropSeedRate";
 import type { RegionScope } from "@/types/admin/cropStageTimeline";
 
 export const yieldBenchmarkTypes = [
@@ -13,29 +9,38 @@ export const yieldBenchmarkTypes = [
   "variety_potential",
 ] as const;
 export type YieldBenchmarkType = (typeof yieldBenchmarkTypes)[number];
-export interface CropYieldBenchmarkListItem extends Pick<
-  CropSeedRateListItem,
-  | "id"
-  | "crop_id"
-  | "crop_variety_id"
-  | "season_id"
-  | "region_scope"
-  | "source_id"
-  | "notes"
-  | "is_active"
-  | "crop_name"
-  | "crop_color"
-  | "crop_variety_name"
-  | "season_name"
-  | "crop"
-  | "crop_variety"
-  | "season"
-  | "source_title"
-  | "knowledge_source"
-  | "created_at"
-  | "updated_at"
-  | "added_at"
-> {
+export interface CropYieldBenchmarkListItem {
+  id: number;
+  crop_id: number;
+  crop_variety_id: number | null;
+  season_id: number | null;
+  region_scope: RegionScope;
+  source_id: number;
+  notes: string | null;
+  is_active: boolean;
+  crop_name: string | null;
+  crop_color?: string | null;
+  crop_variety_name: string | null;
+  season_name: string | null;
+  crop: Pick<
+    import("@/types/admin/crop").Crop,
+    "id" | "name" | "crop_color"
+  > | null;
+  crop_variety: { id: number; name: string | null } | null;
+  season: { id: number; name: string | null } | null;
+  source_title: string | null;
+  knowledge_source: Pick<
+    import("@/types/admin/knowledgeSource").KnowledgeSource,
+    | "id"
+    | "title"
+    | "publisher"
+    | "source_type"
+    | "source_url"
+    | "reference_identifier"
+  > | null;
+  created_at: string | null;
+  updated_at: string | null;
+  added_at: string | null;
   yield_min_kg_ha: string | null;
   yield_avg_kg_ha: string;
   yield_max_kg_ha: string | null;
@@ -44,7 +49,9 @@ export interface CropYieldBenchmarkListItem extends Pick<
 }
 export interface CropYieldBenchmark extends CropYieldBenchmarkListItem {
   region_ids: number[];
-  regions: CropSeedRate["regions"];
+  regions: (import("@/types/admin/cropStageTimeline").StageTimeline["regions"][number] & {
+    is_active: boolean;
+  })[];
 }
 export type CropYieldBenchmarkPayload = Pick<
   CropYieldBenchmark,

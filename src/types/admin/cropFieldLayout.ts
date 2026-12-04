@@ -10,13 +10,21 @@ export interface FieldLayoutConfigurationField {
   label: string;
   type: "number" | "integer" | "select";
   required: boolean;
-  display_unit: "cm" | "m" | "count" | null;
-  storage_unit: "m" | "count" | null;
-  min?: number;
-  max?: number;
-  default?: string;
-  options?: string[];
-  required_when?: Record<string, string>;
+  display_unit: "cm" | "m" | "count" | "%" | "count/m" | "count/m2" | null;
+  storage_unit: "m" | "count" | "%" | "count/m" | "count/m2" | null;
+  min?: number | null;
+  max?: number | null;
+  default?: string | number | null;
+  choices: { value: string; label: string }[];
+  label_alt?: string | null;
+  label_variants?: Record<string, Record<string, string>>;
+  scope: "master" | "farmer";
+  farmer_editable: boolean;
+  editable: boolean;
+  help_text?: string | null;
+  step?: number | null;
+  unit_label?: string | null;
+  required_when?: Record<string, string> | null;
 }
 
 export interface FieldLayoutDefinition extends FieldLayoutOption {
@@ -116,6 +124,9 @@ export interface CropFieldLayoutSections {
     layout_type: string;
     configuration_version: number;
     definition: ConfigurationDefinition;
+    fields: FieldLayoutConfigurationField[];
+    density_preview:
+      import("@/types/account/cropTimeline").FieldLayoutCalculation | null;
   };
   translations: Record<string, SavedFieldLayoutTranslation>;
 }
@@ -138,6 +149,8 @@ export interface CropFieldLayoutListItem
 export interface CropFieldLayout extends CropFieldLayoutListItem {
   wizard: LayoutReadiness;
   configuration_definition: ConfigurationDefinition;
+  density_preview?:
+    import("@/types/account/cropTimeline").FieldLayoutCalculation | null;
   draft: CropFieldLayoutSections | null;
   translations: Record<string, SavedFieldLayoutTranslation>;
 }

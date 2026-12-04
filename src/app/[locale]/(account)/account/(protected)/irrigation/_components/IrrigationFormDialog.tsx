@@ -39,6 +39,7 @@ import type {
   IrrigationAssetType,
   IrrigationGeometry,
   IrrigationOptions,
+  IrrigationPipelineType,
   IrrigationSourceType,
   UpdateIrrigationAssetInput,
 } from "@/types/account/irrigation";
@@ -55,7 +56,7 @@ import {
 } from "./irrigationForm";
 import { routeLengthMeters } from "./irrigationMap";
 import {
-  IrrigationTypeIcon,
+  IrrigationTypeImage,
   irrigationButton,
   irrigationControl,
   irrigationGhost,
@@ -368,7 +369,7 @@ export default function IrrigationFormDialog({
                 >
                   {typeOptions.map((option) => {
                     return (
-                      <label key={option.key} className="relative">
+                      <label key={option.key} className="relative block">
                         <input
                           type="radio"
                           value={option.key}
@@ -399,18 +400,29 @@ export default function IrrigationFormDialog({
                             },
                           })}
                         />
-                        <span className="peer-checked:border-blue-light-600 peer-checked:bg-blue-light-50 peer-checked:text-blue-light-800 peer-focus-visible:outline-success-600 dark:peer-checked:bg-blue-light-950 dark:peer-checked:text-blue-light-200 flex min-h-19 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white p-2.5 text-center text-sm leading-tight font-medium transition peer-checked:font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 hover:border-gray-300 dark:border-gray-700 dark:bg-gray-900">
-                          <IrrigationTypeIcon
-                            assetType={category}
-                            sourceType={
-                              source
-                                ? (option.key as IrrigationSourceType)
-                                : null
-                            }
-                            className="text-blue-light-600 dark:text-blue-light-400 size-5"
-                          />
-                          {option.label}
+                        <span className="peer-checked:border-success-600 peer-checked:bg-success-50 peer-checked:text-success-800 peer-focus-visible:outline-success-600 flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-gray-200 bg-white text-center text-sm leading-tight font-medium transition peer-checked:font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 hover:border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:peer-checked:border-success-500 dark:peer-checked:bg-success-950 dark:peer-checked:text-success-200">
+                          <span className="block aspect-[3/2] w-full bg-gray-100 dark:bg-gray-800">
+                            <IrrigationTypeImage
+                              assetType={category}
+                              sourceType={
+                                source
+                                  ? (option.key as IrrigationSourceType)
+                                  : null
+                              }
+                              pipelineType={
+                                source
+                                  ? null
+                                  : (option.key as IrrigationPipelineType)
+                              }
+                              className="block size-full object-cover"
+                            />
+                          </span>
+                          <span className="px-2 py-2">{option.label}</span>
                         </span>
+                        <CheckLineIcon
+                          aria-hidden="true"
+                          className="pointer-events-none absolute end-2 top-2 size-5 rounded-full border border-gray-300 bg-white p-0.5 text-transparent shadow-theme-xs peer-checked:border-success-600 peer-checked:bg-success-600 peer-checked:text-white dark:border-gray-500 dark:bg-gray-900 dark:peer-checked:border-success-500 dark:peer-checked:bg-success-500"
+                        />
                       </label>
                     );
                   })}

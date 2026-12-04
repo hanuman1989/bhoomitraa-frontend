@@ -18,6 +18,7 @@ import {
   startSoilAssessmentDraft,
   uploadSoilAssessmentPhoto,
 } from "@/actions/account/farm-crop-timeline";
+import { soilConcurrency, soilSelectionIds } from "@/lib/soilAssessment";
 import type { ActionResult } from "@/types/api";
 import type {
   SoilAssessmentDraft,
@@ -32,7 +33,6 @@ import {
   answerOn,
   currentQuestion,
   hasUnsavedChanges,
-  hasUnsavedChoice,
   hasUnsavedNotes,
   soilAssessmentReducer,
 } from "./soilAssessmentWizard";
@@ -72,6 +72,13 @@ export function useSoilAssessment(
   const draftRef = useRef<SoilAssessmentDraft | null>(null);
   // Only the first load says that an unfinished assessment was restored.
   const opened = useRef(false);
+  const loadRequest = useRef<{
+    type: SoilAssessmentTarget["type"];
+    id: number;
+    attempt: number;
+    translator: typeof ts;
+    promise: Promise<ActionResult<SoilAssessmentSmartAction>>;
+  } | null>(null);
   const { type, id } = target;
 
   // Loads on open, on Retry and on Reload. A late answer for an old request is ignored.
@@ -80,7 +87,24 @@ export function useSoilAssessment(
     startTransition(async () => {
       setLoadError("");
       try {
-        const result = await getSoilAssessmentSmartAction({ type, id });
+        let pending = loadRequest.current;
+        if (
+          !pending ||
+          pending.type !== type ||
+          pending.id !== id ||
+          pending.attempt !== attempt ||
+          pending.translator !== ts
+        ) {
+          pending = {
+            type,
+            id,
+            attempt,
+            translator: ts,
+            promise: getSoilAssessmentSmartAction({ type, id }),
+          };
+          loadRequest.current = pending;
+        }
+        const result = await pending.promise;
         if (!active) return;
         if (result.success && result.data) {
           draftRef.current = result.data.draft;
@@ -123,7 +147,7 @@ export function useSoilAssessment(
     kind: Busy,
     request: (draft: SoilAssessmentDraft) => Promise<ActionResult<T>>,
   ): Promise<{ data: T; message: string } | null> {
-    if (busyRef.current) return null;
+    if (busyRef.current || problem?.reload) return null;
     busyRef.current = true;
     setBusy(kind);
     setProblem(null);
@@ -133,6 +157,17 @@ export function useSoilAssessment(
         const started = await startSoilAssessmentDraft(target);
         if (!started.success || !started.data) return report(started);
         draft = draftRef.current = started.data;
+        // Another activity may have saved the shared draft after this dialog opened.
+        // Do not overwrite that work with the local new-assessment selection.
+        if (
+          (draft.completed_step ?? draft.current_step - 1) > 0 ||
+          draft.notes ||
+          draft.photos.length > 0
+        ) {
+          setProblem({ message: ts("sharedDraftReady"), reload: true });
+          return null;
+        }
+        dispatch({ type: "saved", draft, move: false });
       }
       const result = await request(draft);
       if (!result.success || !result.data) return report(result);
@@ -146,65 +181,126 @@ export function useSoilAssessment(
     }
   }
 
-  /** Keeps the draft a write returned; `move` goes to the step the server returns. */
-  function remember(draft: SoilAssessmentDraft, move: boolean) {
+  /** Keep returned tokens/results; the optional next step controls local navigation. */
+  function remember(
+    draft: SoilAssessmentDraft,
+    move: boolean,
+    savedStep?: number,
+    nextStep?: number,
+  ) {
     draftRef.current = draft;
-    dispatch({ type: "saved", draft, move });
+    dispatch({ type: "saved", draft, move, savedStep, nextStep });
   }
 
-  /** Next and Skip: saves the question, then shows the step the server returns. */
-  async function saveStep(status: "answered" | "skipped") {
-    const question = wizard && currentQuestion(wizard);
-    if (!wizard || !question) return;
-    const { value, reuse } = answerOn(wizard, wizard.step);
-    const result = await write("step", (draft) =>
-      saveSoilAssessmentStep(target, draft.id, question.step, {
-        revision: draft.revision,
-        status,
-        ...(status === "answered" && {
-          answer: value,
-          reused_previous: reuse.reused,
-          // Steps 5–6: whether the farmer confirmed or changed the previous condition.
-          ...(question.confirmation !== null && {
-            condition_confirmed: reuse.confirmed,
+  function stepInput(
+    state: NonNullable<typeof wizard>,
+    step: number,
+    draft: SoilAssessmentDraft,
+    skip: boolean,
+  ) {
+    const question = state.payload.questions.find((item) => item.step === step);
+    const { value, reuse } = answerOn(state, step);
+    const ids = question && !skip ? soilSelectionIds(question, value) : [];
+    if (!question || ids === null) return null;
+    return {
+      ...soilConcurrency(draft),
+      ...(skip
+        ? { skip: true }
+        : {
+            selected_option_ids: ids,
+            reused_previous: reuse.reused,
+            ...(question.confirmation !== null && {
+              condition_confirmed: reuse.confirmed,
+            }),
           }),
-        }),
-        // A question opened from Review goes back to Review.
-        ...(wizard.returnToReview && { next_step: REVIEW_STEP }),
-      }),
-    );
-    if (result) remember(result.data, true);
+    };
   }
 
-  /** Saves the step on screen with its unsaved choice and notes. Nothing is marked answered. */
+  /** Next replaces this category; navigation is local and independent of persisted progress. */
+  async function saveStep(status: "answered" | "skipped") {
+    if (!wizard || !currentQuestion(wizard)) return false;
+    if (
+      status === "answered" &&
+      !soilSelectionIds(
+        currentQuestion(wizard)!,
+        answerOn(wizard, wizard.step).value,
+      )
+    ) {
+      setProblem({ message: ts("selectionUnavailable"), reload: false });
+      return false;
+    }
+    const result = await write("step", (draft) => {
+      const input = stepInput(wizard, wizard.step, draft, status === "skipped");
+      return input
+        ? saveSoilAssessmentStep(target, draft.id, wizard.step, input)
+        : Promise.resolve({
+            success: false,
+            message: ts("selectionUnavailable"),
+          });
+    });
+    if (result)
+      remember(
+        result.data,
+        true,
+        wizard.step,
+        wizard.returnToReview
+          ? REVIEW_STEP
+          : Math.min(REVIEW_STEP, wizard.step + 1),
+      );
+    return result !== null;
+  }
+
+  /** Save & close persists local edits through step writes; progress alone never saves a choice. */
   async function checkpoint(): Promise<boolean> {
     if (!wizard) return false;
-    const state = wizard;
-    const result = await write("progress", (draft) =>
-      saveSoilAssessmentProgress(target, draft.id, {
-        revision: draft.revision,
-        current_step: state.step,
-        ...(hasUnsavedChoice(state) && {
-          selection: answerOn(state, state.step).value,
-        }),
-        ...(hasUnsavedNotes(state) && { notes: state.notes.trim() || null }),
-      }),
-    );
+    if (!hasUnsavedChanges(wizard)) return true;
+    const result = await write("progress", async (initial) => {
+      let draft = initial;
+      for (const step of Object.keys(wizard.edits)
+        .map(Number)
+        .sort((a, b) => a - b)) {
+        const input = stepInput(wizard, step, draft, false);
+        if (!input)
+          return { success: false, message: ts("selectionUnavailable") };
+        const saved = await saveSoilAssessmentStep(
+          target,
+          draft.id,
+          step,
+          input,
+        );
+        if (!saved.success || !saved.data) return saved;
+        draft = saved.data;
+        remember(draft, false, step);
+      }
+      if (hasUnsavedNotes(wizard)) {
+        const saved = await saveSoilAssessmentProgress(target, draft.id, {
+          ...soilConcurrency(draft),
+          current_step: Math.min(
+            REVIEW_STEP,
+            (draft.completed_step ?? draft.current_step - 1) + 1,
+          ),
+          notes: wizard.notes.trim() || null,
+        });
+        if (!saved.success || !saved.data) return saved;
+        draft = saved.data;
+      }
+      return { success: true, message: "", data: draft };
+    });
     if (result) remember(result.data, false);
     return result !== null;
   }
 
-  /** Previous, the stepper and Edit on Review. Unsaved changes are checkpointed first. */
+  /** Previous and stepper navigation retain local choices without a persistence request. */
   async function goTo(step: number, fromReview = false) {
     if (!wizard || busyRef.current || step === wizard.step) return;
-    if (hasUnsavedChanges(wizard) && !(await checkpoint())) return;
     dispatch({ type: "goTo", step, fromReview });
   }
 
   async function uploadPhoto(file: File): Promise<boolean> {
     const result = await write("photo", (draft) => {
       const form = new FormData();
-      form.append("revision", String(draft.revision));
+      for (const [key, value] of Object.entries(soilConcurrency(draft)))
+        form.append(key, String(value));
       form.append("photo", file);
       return uploadSoilAssessmentPhoto(target, draft.id, form);
     });
@@ -223,18 +319,18 @@ export function useSoilAssessment(
   /** Save on Review: saves typed notes, finalizes, then shows the saved summary. */
   async function save() {
     if (!wizard || !draftRef.current) return;
-    if (hasUnsavedNotes(wizard) && !(await checkpoint())) return;
+    if (hasUnsavedChanges(wizard) && !(await checkpoint())) return;
     // Reloaded in the same write, so New Assessment starts from the assessment just saved.
     let fresh = null as SoilAssessmentSmartAction | null;
     const result = await write("save", async (draft) => {
       const saved = await finalizeSoilAssessment(
         target,
         draft.id,
-        draft.revision,
+        soilConcurrency(draft),
       );
       if (saved.success)
         fresh =
-          (await getSoilAssessmentSmartAction(target).catch(() => null))
+          (await getSoilAssessmentSmartAction(target, false).catch(() => null))
             ?.data ?? null;
       return saved;
     });

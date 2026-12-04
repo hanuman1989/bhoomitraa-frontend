@@ -59,8 +59,8 @@ function PickerButton({
         type="file"
         accept={accept}
         // Opens the rear camera on phones; other devices show the normal picker.
+        // One file per report, so neither picker allows several.
         capture={camera ? "environment" : undefined}
-        multiple={!camera}
         disabled={disabled}
         onChange={choose}
         className="sr-only"
@@ -74,8 +74,9 @@ function PickerButton({
 }
 
 /**
- * Upload Soil Test Report: Camera and Select File add to one list of pages,
- * all saved into one report. Each page shows its preview, size and state.
+ * Upload Soil Test Report: Camera or Select File chooses the report's one
+ * file (a photo or a PDF); choosing again replaces it. The file shows its
+ * preview, size and state.
  * The test date and lab name are optional and folded away; attaching to an
  * existing report has no details. While reading is on (`ocr`), the info notice
  * says the values will be read, and a note says early when these files will
@@ -169,7 +170,7 @@ export default function SoilTestUploadForm({
             id="soil-test-pages"
             className="font-semibold text-gray-950 dark:text-white"
           >
-            {t("selectedFiles", { count: items.length })}
+            {t("selectedFiles")}
           </h3>
           <ul className="space-y-2">
             {items.map((item) => (

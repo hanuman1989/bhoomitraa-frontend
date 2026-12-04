@@ -64,6 +64,7 @@ export default function IrrigationListItem({
         <IrrigationTypeTile
           assetType={asset.asset_type}
           sourceType={asset.source_type}
+          pipelineType={asset.pipeline_type}
         />
         <span
           className={`min-w-0 flex-1 ${asset.status === "inactive" ? "opacity-70" : ""}`}

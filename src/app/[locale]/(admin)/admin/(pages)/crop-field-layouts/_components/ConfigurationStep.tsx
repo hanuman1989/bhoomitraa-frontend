@@ -11,6 +11,7 @@ import type {
   CropFieldLayoutFormValues,
   FieldLayoutDefinition,
 } from "@/types/admin/cropFieldLayout";
+import SeedDensityCard from "./SeedDensityCard";
 import FieldLayoutPreview, { ConfigurationSummary } from "./FieldLayoutPreview";
 import {
   applicableConfigurationFields,
@@ -29,9 +30,19 @@ export default function ConfigurationStep({
   const t = useTranslations("cropFieldLayouts.configuration");
   const { control, formState } = useFormContext<CropFieldLayoutFormValues>();
   const values = useWatch({ control, name: "configuration" }) ?? {};
-  const fields = definition
+  const allFields = definition
     ? applicableConfigurationFields(definition, values)
     : [];
+  const densityKeys = new Set([
+    "units_per_m2",
+    "units_per_metre",
+    "units_per_position",
+    "units_per_site",
+    "plants_per_container",
+    "gap_filling_pct",
+  ]);
+  const fields = allFields.filter((field) => !densityKeys.has(field.key));
+  const densityFields = allFields.filter((field) => densityKeys.has(field.key));
   const configuration = definition
     ? prepareConfiguration(definition, values).configuration
     : {};
@@ -99,12 +110,7 @@ export default function ConfigurationStep({
                             {...input}
                             {...inputProps}
                             value={input.value ?? ""}
-                            options={(field.options ?? []).map((value) => ({
-                              value,
-                              label: t.has(`values.${value}`)
-                                ? t(`values.${value}`)
-                                : value,
-                            }))}
+                            options={field.choices}
                             className={
                               error
                                 ? "border-error-500 dark:border-error-500"
@@ -131,7 +137,10 @@ export default function ConfigurationStep({
                                   ? displayConfigurationNumber(field, field.max)
                                   : undefined
                               }
-                              step={field.type === "integer" ? 1 : undefined}
+                              step={
+                                field.step ??
+                                (field.type === "integer" ? 1 : undefined)
+                              }
                               error={Boolean(error)}
                               className={unit ? "pe-14" : undefined}
                             />
@@ -185,6 +194,18 @@ export default function ConfigurationStep({
           </div>
         </div>
       </ComponentCard>
+      {definition && (
+        <SeedDensityCard
+          definition={definition}
+          fields={densityFields}
+          configuration={configuration}
+          valid={
+            Object.keys(prepareConfiguration(definition, values).errors)
+              .length === 0
+          }
+          busy={busy}
+        />
+      )}
       <ComponentCard title={t("referenceNote")} className="shadow-theme-xs">
         <Controller
           control={control}

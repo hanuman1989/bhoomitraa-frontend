@@ -6,6 +6,7 @@ import type {
   IrrigationStatus,
 } from "@/types/account/irrigation";
 import type {
+  MapsFeature,
   MapsInstance,
   MapsListener,
   MapsPolyline,
@@ -14,12 +15,66 @@ import type {
 } from "../../_components/googleMaps";
 import {
   IRRIGATION_COLORS,
+  IRRIGATION_STATUS_COLORS,
   pipelinePatterns,
   sourceMarkerIcon,
   toPosition,
   type IrrigationLayers,
   type PipelinePattern,
 } from "./irrigationMap";
+
+const sourcePinImages = new Map<string, Promise<HTMLImageElement>>();
+
+function loadSourcePin(src: string): Promise<HTMLImageElement> {
+  const cached = sourcePinImages.get(src);
+  if (cached) return cached;
+
+  const image = new window.Image();
+  const promise = new Promise<HTMLImageElement>((resolve, reject) => {
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error(`Unable to load map pin: ${src}`));
+  });
+  image.src = src;
+  sourcePinImages.set(src, promise);
+  return promise;
+}
+
+async function createSourceMarkerImage(
+  type: IrrigationSourceType,
+  status: IrrigationStatus,
+  selected: boolean,
+  faded: boolean,
+): Promise<ReturnType<typeof sourceMarkerIcon>> {
+  const marker = sourceMarkerIcon(type, selected);
+  const image = await loadSourcePin(marker.url);
+  const canvas = document.createElement("canvas");
+  canvas.width = marker.width;
+  canvas.height = marker.height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Unable to create irrigation map pin canvas");
+
+  const scale = selected ? 1.2 : 1;
+  const opacity = faded ? 0.35 : status === "inactive" ? 0.5 : 1;
+  if (selected) {
+    context.globalAlpha = opacity * 0.22;
+    context.fillStyle = IRRIGATION_COLORS.water;
+    context.beginPath();
+    context.arc(marker.width / 2, marker.height * 0.48, 22 * scale, 0, 2 * Math.PI);
+    context.fill();
+  }
+
+  context.globalAlpha = opacity;
+  context.drawImage(image, 0, 0, marker.width, marker.height);
+  context.beginPath();
+  context.arc(marker.width * (35 / 48), marker.height * (12 / 50), 4.5 * scale, 0, 2 * Math.PI);
+  context.fillStyle = IRRIGATION_STATUS_COLORS[status];
+  context.fill();
+  context.lineWidth = 1.5 * scale;
+  context.strokeStyle = "#ffffff";
+  context.stroke();
+
+  return { ...marker, url: canvas.toDataURL("image/png") };
+}
 
 function patternIcons(
   pattern: PipelinePattern,
@@ -93,15 +148,13 @@ export default function IrrigationMapLayer({
       : [];
     if (sources.length)
       data.addGeoJson({ type: "FeatureCollection", features: sources });
-    data.setStyle((feature) => {
+    const sourceIcons = new Map<string, ReturnType<typeof sourceMarkerIcon>>();
+    let disposed = false;
+    const getSourceStyle = (feature: MapsFeature) => {
       const id = String(feature.getId());
       const selected = id === selectedId;
-      const icon = sourceMarkerIcon(
-        feature.getProperty("source_type") as IrrigationSourceType,
-        feature.getProperty("status") as IrrigationStatus,
-        selected,
-        !interactive,
-      );
+      const type = feature.getProperty("source_type") as IrrigationSourceType;
+      const icon = sourceIcons.get(id) ?? sourceMarkerIcon(type, selected);
       const name = feature.getProperty("name");
       return {
         clickable: interactive,
@@ -113,11 +166,33 @@ export default function IrrigationMapLayer({
           anchor: new sdk.Point(icon.anchorX, icon.anchorY),
         },
       };
+    };
+    data.setStyle((feature) => {
+      return getSourceStyle(feature);
     });
+    for (const source of sources) {
+      if (source.properties.asset_type !== "source") continue;
+      void createSourceMarkerImage(
+        source.properties.source_type,
+        source.properties.status,
+        source.id === selectedId,
+        !interactive,
+      )
+        .then((icon) => {
+          if (disposed) return;
+          sourceIcons.set(source.id, icon);
+          data.setStyle((feature) => getSourceStyle(feature));
+        })
+        .catch((error: unknown) => {
+          if (!disposed)
+            console.error("Unable to render irrigation map pin", error);
+        });
+    }
     const listener = data.addListener("click", ({ feature }) =>
       select.current(String(feature.getId())),
     );
     return () => {
+      disposed = true;
       listener.remove();
       data.setMap(null);
       sdk.event.clearInstanceListeners(data);

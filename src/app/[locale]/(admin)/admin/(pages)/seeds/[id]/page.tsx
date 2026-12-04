@@ -16,7 +16,7 @@ export default async function SeedDetailsPage({
     <Suspense
       fallback={<SuspenseFallback variant="page" title={t("loading")} />}
     >
-      <SeedEditor id={id} step="4" viewOnly />
+      <SeedEditor id={id} viewOnly />
     </Suspense>
   );
 }

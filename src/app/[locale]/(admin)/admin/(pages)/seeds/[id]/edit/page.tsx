@@ -1,6 +1,7 @@
-import { setRequestLocale } from "next-intl/server";
-import { redirect } from "@/i18n/navigation";
-
+import { Suspense } from "react";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import SuspenseFallback from "@/components/admin/common/SuspenseFallback";
+import SeedEditor from "../../_components/SeedEditor";
 export const instant = false;
 export default async function EditSeedPage({
   params,
@@ -9,5 +10,12 @@ export default async function EditSeedPage({
 }) {
   const { locale, id } = await params;
   setRequestLocale(locale);
-  redirect({ href: `/admin/seeds/${id}/step/1`, locale });
+  const t = await getTranslations("seeds");
+  return (
+    <Suspense
+      fallback={<SuspenseFallback variant="page" title={t("loading")} />}
+    >
+      <SeedEditor id={id} />
+    </Suspense>
+  );
 }

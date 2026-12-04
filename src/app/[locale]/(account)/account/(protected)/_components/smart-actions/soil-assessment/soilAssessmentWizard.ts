@@ -51,8 +51,14 @@ export interface WizardState {
 
 export type WizardAction =
   | { type: "loaded"; payload: SoilAssessmentSmartAction; restored: boolean }
-  /** The server returned the draft; `move` shows the step it returns (Next and Skip). */
-  | { type: "saved"; draft: SoilAssessmentDraft; move: boolean }
+  /** Keep the returned header/results; optionally navigate after Next or Skip. */
+  | {
+      type: "saved";
+      draft: SoilAssessmentDraft;
+      move: boolean;
+      savedStep?: number;
+      nextStep?: number;
+    }
   | { type: "goTo"; step: number; fromReview?: boolean }
   | { type: "select"; code: string }
   | { type: "usePrevious" }
@@ -66,10 +72,8 @@ const notReused: Reuse = { reused: false, confirmed: null };
 const viewOf = (step: number) =>
   step >= REVIEW_STEP ? ("review" as const) : ("question" as const);
 
-/** What the server has for a step: a checkpointed choice, else the saved answer. */
+/** The saved answer derived from normalized results, without unsaved checkpoint selections. */
 function serverAnswer(draft: SoilAssessmentDraft | null, step: number): Answer {
-  if (draft?.selection?.step === step)
-    return { value: draft.selection.answer, reuse: notReused };
   const saved = draft?.steps.find((item) => item.step === step);
   if (saved?.state !== "answered") return { value: null, reuse: notReused };
   return {
@@ -86,7 +90,12 @@ function fromPayload(
   restored: boolean,
 ): WizardState {
   const { draft } = payload;
-  const step = draft?.current_step ?? 1;
+  const step = draft
+    ? Math.min(
+        REVIEW_STEP,
+        (draft.completed_step ?? draft.current_step - 1) + 1,
+      )
+    : 1;
   // An open draft resumes where it stopped; a new assessment starts on step 1;
   // otherwise (saved, or a read-only crop) the summary is shown.
   const startsNew = payload.state === "new" && payload.permissions.can_edit;
@@ -135,12 +144,12 @@ function reduce(state: WizardState, action: WizardAction): WizardState {
     case "loaded":
       return fromPayload(action.payload, action.restored);
     case "saved": {
-      if (!action.move)
-        return { ...state, draft: action.draft, restored: false };
-      // The saved step's answer now comes from the server.
       const edits = { ...state.edits };
+      if (action.savedStep !== undefined) delete edits[action.savedStep];
+      if (!action.move)
+        return { ...state, draft: action.draft, edits, restored: false };
       delete edits[state.step];
-      const step = action.draft.current_step;
+      const step = action.nextStep ?? action.draft.current_step;
       return {
         ...showStep(state, step, step < REVIEW_STEP && state.returnToReview),
         draft: action.draft,
@@ -271,7 +280,13 @@ export function hasUnsavedNotes(state: WizardState) {
 }
 
 export function hasUnsavedChanges(state: WizardState) {
-  return hasUnsavedChoice(state) || hasUnsavedNotes(state);
+  return (
+    Object.entries(state.edits).some(
+      ([step, answer]) =>
+        answer !== undefined &&
+        !sameValue(answer.value, serverAnswer(state.draft, Number(step)).value),
+    ) || hasUnsavedNotes(state)
+  );
 }
 
 /** Save on Review: every question answered or skipped, and something to save. */
@@ -297,8 +312,18 @@ export function stepStates(state: WizardState): SoilStepState[] {
 /** Steps already reached can be opened; Review only once every question is answered or skipped. */
 export function canVisit(state: WizardState, step: number) {
   if (step === state.step) return true;
-  if (step >= REVIEW_STEP) return state.draft?.can_review ?? false;
-  const reached = state.draft?.current_step ?? 1;
+  if (step >= REVIEW_STEP)
+    return (
+      (state.draft?.can_review ?? false) &&
+      Object.entries(state.edits).every(
+        ([key, answer]) =>
+          !answer ||
+          sameValue(answer.value, serverAnswer(state.draft, Number(key)).value),
+      )
+    );
+  const reached = state.draft
+    ? (state.draft.completed_step ?? state.draft.current_step - 1) + 1
+    : 1;
   return step <= reached || stepStates(state)[step - 1] !== "not_visited";
 }
 

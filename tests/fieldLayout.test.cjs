@@ -341,6 +341,7 @@ function content(props = {}) {
     "./FieldLayoutMethodRequired": "FieldLayoutMethodRequired",
     "./FieldLayoutPreview": "FieldLayoutPreview",
     "./fieldLayoutForm": form(),
+    "./layoutUnits": units(),
   }).default;
   return Content({
     data: payload(),
@@ -593,6 +594,7 @@ test("More Layouts searches both titles and greys out layouts that cannot be pic
 
 test("the form has one input per registry field with its unit, the recommended value and inline errors", () => {
   const Form = load(shared + "FieldLayoutConfigForm.tsx", {
+    "./layoutUnits": units(),
     "next-intl": { useTranslations: translate },
     "@/icons": icons,
   }).default;
@@ -1088,5 +1090,140 @@ test("the new files fetch nothing themselves, use theme tokens and logical prope
     fs.readFileSync(adapterDir + "useFieldLayout.ts", "utf8") +
       fs.readFileSync(adapterDir + "FieldLayoutSmartActionDialog.tsx", "utf8"),
     /recordUse|markUsed|\/use\b|complete/,
+  );
+});
+
+test("version-two density fixtures render registry editability, defaults, structure counts and server estimates", () => {
+  const Config = load(shared + "FieldLayoutConfigForm.tsx", {
+    "./layoutUnits": units(),
+    "next-intl": { useTranslations: translate },
+    "@/icons": icons,
+  }).default;
+  const Preview = load(shared + "FieldLayoutPreview.tsx", {
+    "next-intl": { useTranslations: translate },
+    "@/icons": icons,
+    "./FieldLayoutSchematic": "Schematic",
+  }).default;
+  for (const type of [
+    "random_distribution",
+    "continuous_row",
+    "pole_based",
+    "grow_bag",
+  ]) {
+    const fixture = JSON.parse(
+      fs.readFileSync(
+        `docs/seeds-changes/seed-density-${type}-example.json`,
+        "utf8",
+      ),
+    );
+    const choice = fixture.get.data.layouts[0];
+    const values = form().formValues(choice.fields, choice.configuration),
+      changes = [];
+    const tree = Config({
+      layout: choice,
+      fields: form().visibleFields(choice.fields, values),
+      values,
+      recommended: values,
+      problems: {},
+      serverErrors: {},
+      disabled: false,
+      onChange: (...args) => changes.push(args),
+      onReset() {},
+    });
+    for (const field of choice.fields.filter(
+      (field) => field.editable === false,
+    ))
+      assert.equal(
+        nodes(tree).some(
+          (node) => node.props?.id === `field-layout-${field.key}`,
+        ),
+        false,
+        `${type}:${field.key}`,
+      );
+    const usable = choice.fields.find(
+      (field) => field.key === "usable_area_pct",
+    );
+    if (usable) {
+      assert.equal(values.usable_area_pct, "100");
+      const slider = nodes(tree).find(
+        (node) => node.type === "input" && node.props.type === "range",
+      );
+      assert.equal(slider.props.min, 1);
+      assert.equal(slider.props.max, 100);
+      slider.props.onChange({ target: { value: "75" } });
+      assert.deepEqual(changes.at(-1), ["usable_area_pct", "75"]);
+    }
+    if (type === "grow_bag") {
+      assert.ok(
+        choice.fields.some(
+          (field) => field.key === "container_count" && field.editable,
+        ),
+      );
+      assert.equal(
+        nodes(tree).some(
+          (node) => node.props?.id === "field-layout-container_count",
+        ),
+        true,
+      );
+    }
+    const estimate = fixture.preview_response.data;
+    assert.equal(estimate.calculation_result.calculation_version, 2);
+    const preview = Preview({
+      layout: choice,
+      continuous: form().isContinuous(choice, values),
+      distances: [],
+      state: "ready",
+      estimate,
+    });
+    assert.ok(text(preview).includes(estimate.estimate_label));
+    if (type === "continuous_row")
+      assert.equal(form().isContinuous(choice, values), true);
+  }
+});
+
+test("usable planting area enforces its actual percentage minimum", () => {
+  const fixture = require("../docs/seeds-changes/seed-density-random_distribution-example.json");
+  const usable = fixture.get.data.layouts
+    .find((item) => item.layout_type === "random_distribution")
+    .fields.find((item) => item.key === "usable_area_pct");
+  assert.deepEqual(
+    plain(form().valueProblem(usable, { usable_area_pct: "0.5" })),
+    { key: "min", limit: 1 },
+  );
+  assert.equal(form().valueProblem(usable, { usable_area_pct: "1" }), null);
+});
+
+test("resetting an accepted plan preserves read-only density after a master update", async () => {
+  const fixture = require("../docs/seeds-changes/seed-density-random_distribution-example.json");
+  const data = plain(fixture.get.data);
+  const accepted = plain(fixture.save_response.data.field_layout.plan);
+  const choice = data.layouts.find(
+    (item) => item.layout_type === "random_distribution",
+  );
+  data.plan = accepted;
+  choice.configuration.units_per_m2 = 999;
+  choice.configuration.gap_filling_pct = 50;
+  const dialog = dialogHarness({ loads: [loaded(data)] });
+  dialog.render();
+  await settle();
+  let tree = dialog.render();
+  const original = plain(contentOf(tree).props.values);
+  contentOf(tree).props.onValue("usable_area_pct", "75");
+  tree = dialog.render();
+  contentOf(tree).props.onReset();
+  tree = dialog.render();
+  assert.equal(
+    contentOf(tree).props.values.units_per_m2,
+    original.units_per_m2,
+  );
+  assert.equal(
+    contentOf(tree).props.values.gap_filling_pct,
+    original.gap_filling_pct,
+  );
+  assert.equal(contentOf(tree).props.values.usable_area_pct, "100");
+  contentOf(tree).props.onValue("units_per_m2", "123");
+  assert.equal(
+    contentOf(dialog.render()).props.values.units_per_m2,
+    original.units_per_m2,
   );
 });

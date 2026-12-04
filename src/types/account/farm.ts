@@ -52,6 +52,52 @@ export interface Farm extends FarmBasicPayload {
   irrigation_source?: string | null;
   notes?: string | null;
 }
+/** An area in the farmer's preferred unit (or as stored when it can't be converted). */
+export interface FarmDetailsArea {
+  value: string;
+  unit: string;
+  unit_label: string;
+  label: string;
+}
+/** Display-ready labels the farm show endpoint adds for the Farm Details dialog. */
+export interface FarmDetails {
+  status_label: string;
+  ownership_label: string | null;
+  area: {
+    recorded: FarmDetailsArea;
+    actual: FarmDetailsArea | null;
+    difference:
+      | (FarmDetailsArea & {
+          percent: string;
+          percent_label: string;
+          matches: boolean;
+        })
+      | null;
+    /** "0.954 Acre" style labels, only between exactly convertible units. */
+    equivalents: string[];
+  };
+  boundary: {
+    method_label: string | null;
+    corner_count: number | null;
+    perimeter_label: string | null;
+  };
+  /** Active crops only, latest sowing first; completed and cancelled crops are not shown. */
+  crops: {
+    id: number;
+    crop: string | null;
+    variety: string | null;
+    season: string | null;
+    sowing_date_label: string | null;
+    day_label: string | null;
+    stage_label: string | null;
+    has_timeline: boolean;
+  }[];
+  created_at_label: string | null;
+  updated_at_label: string | null;
+}
+export interface FarmWithDetails extends Farm {
+  details: FarmDetails;
+}
 export type FarmDetailsPayload = Pick<
   Farm,
   | "khasra_number"

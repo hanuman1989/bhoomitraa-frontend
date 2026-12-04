@@ -136,3 +136,24 @@ export async function searchFieldLayoutSowingMethods(
     );
   }
 }
+
+export async function previewCropFieldLayout(
+  layoutType: string,
+  configuration: import("@/types/admin/cropFieldLayout").FieldLayoutConfiguration,
+): Promise<
+  ActionResult<import("@/types/account/cropTimeline").FieldLayoutCalculation>
+> {
+  const t = await getTranslations("cropFieldLayouts");
+  try {
+    await requireAdmin();
+    const response = await cropFieldLayoutsAPI.preview(
+      layoutType,
+      configuration,
+    );
+    return response.status
+      ? { success: true, message: response.message, data: response.data }
+      : { success: false, message: response.message || t("saveFailed") };
+  } catch (error) {
+    return handleActionError(error, t("saveFailed"));
+  }
+}

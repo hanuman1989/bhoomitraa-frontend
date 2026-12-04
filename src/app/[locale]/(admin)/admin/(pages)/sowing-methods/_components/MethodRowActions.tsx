@@ -12,7 +12,7 @@ import Badge from "@/components/admin/ui/badge/Badge";
 import Tooltip from "@/components/common/Tooltip";
 import { EyeIcon, PencilIcon, TrashBinIcon } from "@/icons";
 import type { SowingMethodListItem } from "@/types/admin/sowingMethod";
-import SeedConfirmDialog from "../../seeds/_components/SeedConfirmDialog";
+import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 
 export default function MethodRowActions({
   method,
@@ -121,7 +121,7 @@ export default function MethodRowActions({
         </div>
       )}
       {confirm && (
-        <SeedConfirmDialog
+        <ProductConfirmDialog
           title={label}
           description={error ? `${description} ${error}` : description}
           confirmLabel={label}

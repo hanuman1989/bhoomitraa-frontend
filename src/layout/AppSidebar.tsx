@@ -99,6 +99,13 @@ const navItems: NavItem[] = [
     ],
   },
   {
+    icon: <FlaskConicalIcon />,
+    key: "soilManagement",
+    subItems: [
+      { key: "soilAssessmentTypes", path: "/admin/soil-assessment-types" },
+    ],
+  },
+  {
     icon: <SowingIcon />,
     key: "sowingMethods",
     subItems: [
@@ -109,12 +116,7 @@ const navItems: NavItem[] = [
   {
     icon: <SeedIcon />,
     key: "seedsManager",
-    subItems: [
-      { key: "seeds", path: "/admin/seeds" },
-      { key: "seedLots", path: "/admin/seed-lots" },
-      { key: "seedPrices", path: "/admin/seed-prices" },
-      { key: "cropSeedRates", path: "/admin/crop-seed-rates" },
-    ],
+    subItems: [{ key: "seeds", path: "/admin/seeds" }],
   },
   {
     icon: <CalenderIcon />,

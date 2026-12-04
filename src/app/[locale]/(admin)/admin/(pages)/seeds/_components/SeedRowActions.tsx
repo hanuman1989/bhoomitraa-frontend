@@ -9,15 +9,9 @@ import { useModal } from "@/hooks/useModal";
 import toast from "react-hot-toast";
 import { deleteSeed, updateSeedStatus } from "@/actions/admin/seeds";
 import type { SeedListItem } from "@/types/admin/seed";
-import SeedConfirmDialog from "./SeedConfirmDialog";
+import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 
-export default function SeedRowActions({
-  seed,
-  canReview,
-}: {
-  seed: SeedListItem;
-  canReview: boolean;
-}) {
+export default function SeedRowActions({ seed }: { seed: SeedListItem }) {
   const t = useTranslations("seeds");
   const { isOpen, openModal, closeModal } = useModal();
   const [operation, setOperation] = useState<
@@ -86,19 +80,11 @@ export default function SeedRowActions({
             </Link>
           </MenuItem>
           <MenuItem>
-            <Link
-              href={`/admin/seeds/${seed.id}/step/${seed.setup_status === "draft" ? Math.min(4, seed.next_step ?? 1) : 1}`}
-              className={item}
-            >
-              {t(
-                seed.setup_status === "draft"
-                  ? "actions.resume"
-                  : "actions.edit",
-              )}
+            <Link href={`/admin/seeds/${seed.id}/edit`} className={item}>
+              {t("actions.edit")}
             </Link>
           </MenuItem>
-          {(seed.is_active ||
-            (canReview && seed.setup_status === "completed")) && (
+          {
             <MenuItem>
               <button
                 type="button"
@@ -110,7 +96,7 @@ export default function SeedRowActions({
                 {t(seed.is_active ? "actions.deactivate" : "actions.activate")}
               </button>
             </MenuItem>
-          )}
+          }
           {!seed.is_active && (
             <MenuItem>
               <button
@@ -125,7 +111,7 @@ export default function SeedRowActions({
         </MenuItems>
       </Menu>
       {isOpen && (
-        <SeedConfirmDialog
+        <ProductConfirmDialog
           title={t(`actions.${operation}`)}
           description={`${t(`confirm.${operation}`, { name })}${failure ? ` ${failure}` : ""}`}
           confirmLabel={t(`actions.${operation}`)}

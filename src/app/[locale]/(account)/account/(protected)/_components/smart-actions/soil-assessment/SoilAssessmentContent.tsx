@@ -1,5 +1,5 @@
 "use client";
-import { useTranslations } from "next-intl";
+import { useTranslations, useFormatter } from "next-intl";
 import type {
   SoilAssessmentTarget,
   SoilField,
@@ -11,6 +11,7 @@ import SoilAssessmentStepper from "./SoilAssessmentStepper";
 import { soilPhotoUrl } from "./soilAssessmentImages";
 import {
   answerOn,
+  hasAnswer,
   canVisit,
   previousAnswer,
   stepStates,
@@ -37,6 +38,7 @@ export default function SoilAssessmentContent({
   onHistory: (field: SoilField | null) => void;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilAssessment");
+  const format = useFormatter();
   const { payload, draft } = wizard;
   const historyAvailable = payload.history.available;
   const sourceOf = (record: {
@@ -146,6 +148,22 @@ export default function SoilAssessmentContent({
   const question = payload.questions[wizard.step - 1];
   const answer = answerOn(wizard, wizard.step);
   const reference = payload.previous;
+  const reusable = previousAnswer(wizard, question);
+  const priorAnswer = reference?.answers[question.field];
+  const previousUnavailable = !reusable && hasAnswer(priorAnswer?.value);
+  const source = reference?.answers[question.field]?.source;
+  const previousSource = source
+    ? t("sourceMeta", {
+        date: format.dateTime(new Date(source.assessed_at), {
+          dateStyle: "medium",
+          timeZone: "Asia/Kolkata",
+        }),
+        source: t(source.area_scope === "farm" ? "sourceFarm" : "sourceCrop"),
+        area: t(source.area_scope === "farm" ? "areaFarm" : "areaCrop"),
+      })
+    : reference
+      ? sourceOf(reference)
+      : "";
   return (
     <>
       {stepper}
@@ -153,8 +171,11 @@ export default function SoilAssessmentContent({
         question={question}
         selection={answer.value}
         reuse={answer.reuse}
-        previous={previousAnswer(wizard, question)}
-        previousSource={reference ? sourceOf(reference) : ""}
+        previous={
+          reusable ?? (previousUnavailable ? (priorAnswer ?? null) : null)
+        }
+        previousUnavailable={previousUnavailable}
+        previousSource={previousSource}
         confirming={wizard.confirming}
         disabled={disabled}
         historyAvailable={historyAvailable}
