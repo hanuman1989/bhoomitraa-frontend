@@ -168,6 +168,12 @@ export default function SoilAssessmentHistory({
                   {firstCode(row.answer.value) && (
                     <SoilAssessmentImage
                       imageKey={`${row.question}_${firstCode(row.answer.value)}`}
+                      imageUrl={
+                        row.answer.options?.find(
+                          (option) =>
+                            option.slug === firstCode(row.answer.value),
+                        )?.image_url
+                      }
                       className="size-10"
                     />
                   )}

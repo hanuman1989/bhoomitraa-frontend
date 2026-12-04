@@ -142,8 +142,9 @@ export default function FieldLayoutContent({
               onReset={onReset}
             />
             <FieldLayoutPreview
+              plantsPerSupport={Number(values.plants_per_support || 2)}
               layout={layout}
-              continuous={layout ? isContinuous(layout) : false}
+              continuous={layout ? isContinuous(layout, values) : false}
               distances={layout ? previewDistances(layout.fields, values) : []}
               state={estimateState}
               estimate={estimate}

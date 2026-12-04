@@ -1,24 +1,13 @@
 "use client";
-import { useMemo, type ComponentType, type SVGProps } from "react";
+import Image from "next/image";
+import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/utils";
-import {
-  BorewellIcon,
-  CanalIcon,
-  LocationPinIcon,
-  OpenWellIcon,
-  PipelineIcon,
-  PondIcon,
-  RainwaterIcon,
-  ReservoirIcon,
-  RiverIcon,
-  RouteIcon,
-  WaterDropIcon,
-  WaterTankIcon,
-} from "@/icons";
+import { LocationPinIcon, RouteIcon } from "@/icons";
 import type {
   IrrigationAsset,
   IrrigationAssetType,
+  IrrigationPipelineType,
   IrrigationSourceType,
   IrrigationStatus,
 } from "@/types/account/irrigation";
@@ -36,60 +25,77 @@ export const irrigationDangerOutline = `${buttonBase} border border-error-200 bg
 export const irrigationIconButton =
   "inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-success-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white";
 
-const typeIcons: Record<
-  IrrigationSourceType | "pipeline",
-  ComponentType<SVGProps<SVGSVGElement>>
-> = {
-  borewell: BorewellIcon,
-  open_well: OpenWellIcon,
-  canal: CanalIcon,
-  pond: PondIcon,
-  tank: WaterTankIcon,
-  river: RiverIcon,
-  reservoir: ReservoirIcon,
-  rainwater_collection: RainwaterIcon,
-  other: WaterDropIcon,
-  pipeline: PipelineIcon,
+const sourceImages: Record<IrrigationSourceType, string> = {
+  borewell: "/images/irrigation/water-sources/borewell.png",
+  open_well: "/images/irrigation/water-sources/open-well.png",
+  canal: "/images/irrigation/water-sources/canal.png",
+  pond: "/images/irrigation/water-sources/pond.png",
+  tank: "/images/irrigation/water-sources/water-tank.png",
+  river: "/images/irrigation/water-sources/river.png",
+  reservoir: "/images/irrigation/water-sources/reservoir.png",
+  rainwater_collection:
+    "/images/irrigation/water-sources/rainwater-collection.png",
+  other: "/images/irrigation/water-sources/other.png",
 };
-/** Each source type has its own icon; every pipeline shares one. */
-export function IrrigationTypeIcon({
+const pipelineImages: Record<IrrigationPipelineType, string> = {
+  underground: "/images/irrigation/pipeline/underground.png",
+  surface: "/images/irrigation/pipeline/surface.png",
+  portable: "/images/irrigation/pipeline/portable.png",
+  other: "/images/irrigation/pipeline/other.png",
+};
+
+/** Type-specific image for a water source or pipeline. */
+export function IrrigationTypeImage({
   assetType,
   sourceType,
+  pipelineType,
   className,
+  sizes,
 }: {
   assetType: IrrigationAssetType;
   sourceType?: IrrigationSourceType | null;
+  pipelineType?: IrrigationPipelineType | null;
   className?: string;
+  sizes?: string;
 }) {
-  const Icon =
-    typeIcons[
-      assetType === "pipeline" ? "pipeline" : (sourceType ?? "other")
-    ] ?? WaterDropIcon;
-  return <Icon aria-hidden="true" className={className} />;
+  const src =
+    assetType === "source"
+      ? sourceImages[sourceType ?? "other"]
+      : pipelineImages[pipelineType ?? "other"];
+  return (
+    <Image
+      src={src}
+      alt=""
+      width={64}
+      height={64}
+      sizes={sizes}
+      className={cn("size-5 object-cover", className)}
+    />
+  );
 }
 
-/** The type icon on a soft blue tile. */
+/** The type image on a soft blue tile. */
 export function IrrigationTypeTile({
   assetType,
   sourceType,
-  className = "size-11",
+  pipelineType,
+  className = "size-14",
 }: {
   assetType: IrrigationAssetType;
   sourceType?: IrrigationSourceType | null;
+  pipelineType?: IrrigationPipelineType | null;
   className?: string;
 }) {
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        "bg-blue-light-50 text-blue-light-700 dark:bg-blue-light-950 dark:text-blue-light-300 flex shrink-0 items-center justify-center rounded-xl",
-        className,
-      )}
+      className={cn("flex shrink-0 overflow-hidden rounded-xl", className)}
     >
-      <IrrigationTypeIcon
+      <IrrigationTypeImage
         assetType={assetType}
         sourceType={sourceType}
-        className="size-5"
+        pipelineType={pipelineType}
+        className="block size-full object-cover"
       />
     </span>
   );

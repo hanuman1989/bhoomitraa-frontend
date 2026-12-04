@@ -349,6 +349,7 @@ export default function FarmManager({
             selectedId={workspace.selectedFarmId}
             busyId={busyId}
             onSelect={workspace.selectFarm}
+            onDetails={workspace.openFarmDetails}
             onEdit={(farm) => startTransition(() => void edit(farm))}
             onSoilAssessment={setSoilFarm}
             onStatus={setStatusFarm}
@@ -410,6 +411,7 @@ export default function FarmManager({
               selectedId={workspace.selectedFarmId}
               busyId={busyId}
               onSelect={workspace.selectFarm}
+              onDetails={workspace.openFarmDetails}
               onEdit={(farm) => startTransition(() => void edit(farm))}
               onSoilAssessment={setSoilFarm}
               onStatus={setStatusFarm}

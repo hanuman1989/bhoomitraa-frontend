@@ -453,7 +453,7 @@ test("Add New Soil Test offers exactly two cards that open upload or manual entr
   assert.match(textOf(tree), /question/);
 });
 
-test("the upload screen has a camera and a file picker sharing one list, with per-page state", () => {
+test("the upload screen has a camera and a file picker for one file, with its upload state", () => {
   const Upload = load(shared + "SoilTestUploadForm.tsx", {
     "next/image": "Image",
     "next-intl": intl,
@@ -512,7 +512,7 @@ test("the upload screen has a camera and a file picker sharing one list, with pe
   );
   assert.ok(!nodes(tree).some((node) => node.props?.type === "date"));
 
-  // The picker itself: the rear camera on phones, several files from the file picker.
+  // The picker itself: the rear camera on phones; neither picker takes several files.
   const pickerTree = pickers[0].type({
     ...pickers[0].props,
     icon: null,
@@ -522,7 +522,7 @@ test("the upload screen has a camera and a file picker sharing one list, with pe
   const input = find(pickerTree, "input")[0];
   assert.deepEqual(
     [input.props.type, input.props.capture, input.props.multiple],
-    ["file", "environment", false],
+    ["file", "environment", undefined],
   );
   const fileInput = find(
     pickers[1].type({
@@ -535,8 +535,42 @@ test("the upload screen has a camera and a file picker sharing one list, with pe
   )[0];
   assert.deepEqual(
     [fileInput.props.capture, fileInput.props.multiple],
-    [undefined, true],
+    [undefined, undefined],
   );
+});
+
+test("the upload form keeps one report file: a new choice replaces it and a rejected file keeps it", () => {
+  const runtime = hooks();
+  const { useUploadForm } = load(timeline + "useSoilTestForms.ts", {
+    react: runtime.react,
+    "next-intl": intl,
+    "../../../../_components/smart-actions/soil-test/soilTestForm": {},
+    "../../../../_components/smart-actions/soil-test/soilTestFiles": load(
+      shared + "soilTestFiles.ts",
+    ),
+  });
+  const limits = payload().upload_limits;
+  const render = () => runtime.render(() => useUploadForm(), {});
+  // Copied out of the sandbox so arrays compare by value.
+  const names = (form) => [...form.items].map((item) => item.file.name);
+  const photo = new File(["x"], "page.jpg", { type: "image/jpeg" });
+  const pdf = new File(["x"], "report.pdf", { type: "application/pdf" });
+  let form = render();
+  // Only the first of several files is taken.
+  form.add([photo, pdf], limits);
+  form = render();
+  assert.deepEqual(names(form), ["page.jpg"]);
+  form.add([pdf], limits);
+  form = render();
+  assert.deepEqual(names(form), ["report.pdf"]);
+  assert.equal(form.pending, 1);
+  form.add([new File(["x"], "notes.txt", { type: "text/plain" })], limits);
+  form = render();
+  assert.deepEqual(names(form), ["report.pdf"]);
+  assert.equal(form.problem, "fileType");
+  form.add([photo], limits);
+  form = render();
+  assert.deepEqual([names(form), form.problem], [["page.jpg"], ""]);
 });
 
 test("manual entry shows 6 main fields, 6 more on request, blank with no example numbers; pH has no unit", () => {

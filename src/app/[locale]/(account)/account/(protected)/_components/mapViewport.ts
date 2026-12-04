@@ -38,6 +38,7 @@ export function farmPopupLayout(
   naturalHeight: number,
   reveal = false,
   minimumHeight = 136,
+  presentation: "anchored" | "irrigation" = "anchored",
 ) {
   if (
     !viewportPadding(panelHeight, viewport) ||
@@ -46,6 +47,20 @@ export function farmPopupLayout(
   )
     return null;
   const visibleHeight = viewport.height - panelHeight;
+  if (presentation === "irrigation" && viewport.width < 768) {
+    const width = viewport.width - viewport.sidebarWidth - 24;
+    const height = Math.min(naturalHeight, visibleHeight - 92);
+    if (width < 220 || height < minimumHeight) return null;
+    return {
+      x: (viewport.rtl ? 0 : viewport.sidebarWidth) + 12,
+      y: visibleHeight - height - 12,
+      width,
+      height,
+      side: "docked" as const,
+      anchor: point,
+      pan: { x: 0, y: 0 },
+    };
+  }
   const left = viewport.rtl ? 72 : viewport.sidebarWidth + 16;
   const right =
     viewport.width - (viewport.rtl ? viewport.sidebarWidth + 16 : 72);
@@ -54,7 +69,10 @@ export function farmPopupLayout(
   if (right - left < 220 || bottom - top < minimumHeight + 12) return null;
   const clamp = (value: number, min: number, max: number) =>
     Math.min(max, Math.max(min, value));
-  const width = Math.min(320, right - left),
+  const width = Math.min(
+      presentation === "irrigation" ? 360 : 320,
+      right - left,
+    ),
     gap = 12;
   const anchor = reveal
     ? {

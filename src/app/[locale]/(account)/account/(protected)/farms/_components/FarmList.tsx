@@ -11,6 +11,7 @@ import {
   PencilIcon,
   MoreDotIcon,
   CheckLineIcon,
+  InfoIcon,
 } from "@/icons";
 import type { Farm } from "@/types/account/farm";
 import FarmSatellitePreview from "@/components/common/maps/FarmSatellitePreview";
@@ -24,6 +25,7 @@ export default function FarmList({
   savedFarms = [],
   savedSatellitePreviews,
   onSelect,
+  onDetails,
   onEdit,
   onSoilAssessment,
   onStatus,
@@ -35,12 +37,15 @@ export default function FarmList({
   savedFarms?: readonly Farm[];
   savedSatellitePreviews?: FarmSatelliteSources;
   onSelect: (id: number) => void;
+  /** Opens the read-only Farm Details dialog. */
+  onDetails: (id: number) => void;
   onEdit: (farm: Farm) => void;
   /** Opens the farm's Soil Assessment (the whole farm, no crop). */
   onSoilAssessment: (farm: Farm) => void;
   onStatus: (farm: Farm) => void;
 }) {
   const t = useTranslations("farmerFarms");
+  const td = useTranslations("farmDetails");
   const ta = useTranslations("areaUnits");
   const locale = useLocale();
   const metadata = useAreaUnits();
@@ -167,6 +172,19 @@ export default function FarmList({
                   portal
                   className="shadow-theme-lg z-999 rounded-xl border border-gray-200 bg-white p-1 text-sm focus:outline-none dark:border-gray-700 dark:bg-gray-900"
                 >
+                  <MenuItem>
+                    <button
+                      type="button"
+                      onClick={() => onDetails(farm.id)}
+                      className="data-focus:bg-success-50 flex w-full items-center gap-2 rounded-lg px-4 py-2 text-start dark:data-focus:bg-gray-800"
+                    >
+                      <InfoIcon
+                        aria-hidden="true"
+                        className="text-success-700 dark:text-success-300 size-4 shrink-0"
+                      />
+                      {td("open")}
+                    </button>
+                  </MenuItem>
                   <MenuItem>
                     <button
                       type="button"

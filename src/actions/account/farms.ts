@@ -12,6 +12,7 @@ import type {
   FarmDetailsPayload,
   FarmFilters,
   FarmSummary,
+  FarmWithDetails,
   BoundaryDraft,
 } from "@/types/account/farm";
 import type { FarmRegion, FarmRegionType } from "@/types/account/region";
@@ -165,6 +166,39 @@ export async function getFarmerFarm(id: number): Promise<ActionResult<Farm>> {
     };
   } catch (error) {
     return handleActionError(error, t("loadFailed"));
+  }
+}
+/** One farm for the Farm Details dialog, with its signed satellite preview. */
+export async function getFarmerFarmDetails(id: number): Promise<
+  ActionResult<FarmWithDetails> & {
+    /** Another farmer's farm or a removed one: the dialog says "Farm not found". */
+    notFound?: boolean;
+    satellitePreviews?: FarmSatelliteSources;
+  }
+> {
+  const t = await getTranslations("farmDetails");
+  try {
+    await requireUser();
+    if (!Number.isSafeInteger(id) || id < 1)
+      return { success: false, notFound: true, message: t("notFound") };
+    const response = await accountFarmsAPI.get(id);
+    return response.status
+      ? {
+          success: true,
+          data: response.data,
+          satellitePreviews: signedFarmSatelliteSources([response.data]),
+          message: "",
+        }
+      : { success: false, message: t("loadFailed") };
+  } catch (error) {
+    const result = await handleActionError<FarmWithDetails>(
+      error,
+      t("loadFailed"),
+    );
+    return error instanceof ApiError &&
+      (error.status === 403 || error.status === 404)
+      ? { ...result, notFound: true }
+      : result;
   }
 }
 export async function saveFarmerFarm(

@@ -22,7 +22,9 @@ export function displayConfigurationNumber(
 }
 
 export function configurationUnit(field: FieldLayoutConfigurationField) {
-  return field.display_unit === "count" ? null : field.display_unit;
+  return field.display_unit === "count"
+    ? null
+    : (field.unit_label ?? field.display_unit);
 }
 
 export function configurationDefaults(
@@ -31,7 +33,7 @@ export function configurationDefaults(
 ): Record<string, string> {
   return Object.fromEntries(
     (definition?.fields ?? []).map((field) => {
-      const saved = configuration[field.key];
+      const saved = configuration[field.key] ?? field.default;
       return [
         field.key,
         typeof saved === "number"
@@ -68,13 +70,14 @@ export function prepareConfiguration(
   const configuration: FieldLayoutConfiguration = {};
   const errors: Record<string, ConfigurationError> = {};
   for (const field of applicableConfigurationFields(definition, values)) {
-    const value = values[field.key]?.trim() || field.default || "";
+    const value = values[field.key]?.trim() ?? String(field.default ?? "");
     if (value === "") {
       if (field.required || field.required_when) errors[field.key] = "required";
       continue;
     }
     if (field.type === "select") {
-      if (field.options?.includes(value)) configuration[field.key] = value;
+      if (field.choices.some((choice) => choice.value === value))
+        configuration[field.key] = value;
       else errors[field.key] = "invalid";
       continue;
     }
@@ -84,8 +87,8 @@ export function prepareConfiguration(
     if (
       !Number.isFinite(stored) ||
       (field.type === "integer" && !Number.isInteger(stored)) ||
-      (field.min !== undefined && stored < field.min) ||
-      (field.max !== undefined && stored > field.max)
+      (field.min != null && stored < field.min) ||
+      (field.max != null && stored > field.max)
     ) {
       errors[field.key] = "invalid";
       continue;

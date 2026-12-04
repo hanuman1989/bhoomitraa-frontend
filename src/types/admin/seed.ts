@@ -1,70 +1,52 @@
-import type { ApiValidationErrors, PaginatedResponse } from "@/types/api";
-import type {
-  KnowledgeSource,
-  VerificationStatus,
-} from "@/types/admin/knowledgeSource";
-
-export const materialTypes = [
-  "seed",
-  "seedling",
-  "grafted_plant",
-  "rooted_cutting",
-  "tissue_culture_plant",
-  "tuber",
-  "bulb",
-  "clove",
-  "rhizome",
-  "sett",
-  "sucker",
-  "runner",
-  "corm",
-  "vine_cutting",
-  "other",
-] as const;
-export const seedTypes = [
-  "improved",
-  "hybrid",
-  "open_pollinated",
-  "local",
-  "other",
-] as const;
-export const propagationMethods = [
-  "seed",
-  "cutting",
-  "grafting",
-  "budding",
-  "tissue_culture",
-  "division",
-  "vegetative",
-  "other",
-] as const;
-export const seedClasses = [
-  "breeder",
-  "foundation",
-  "certified",
-  "truthfully_labelled",
-  "other",
-] as const;
-export const treatmentStatuses = ["treated", "untreated", "unknown"] as const;
-export const seedUnitCodes = ["g", "kg", "piece", "plant"] as const;
-export const seedVerificationStatuses = [
-  "pending",
-  "verified",
-  "rejected",
-  "outdated",
-] as const;
-export type MaterialType = (typeof materialTypes)[number];
-export type SeedStep = 1 | 2 | 3 | 4;
-export interface SeedImage {
-  id: number;
-  image_url: string;
-  alt_text: string | null;
-  sort_order: number;
-}
+import type { PaginatedResponse } from "@/types/api";
+import type { ProductImage, ProductGalleryItem } from "@/types/admin/product";
+export type MaterialType =
+  | "seed"
+  | "seedling"
+  | "sapling"
+  | "grafted_sapling"
+  | "tissue_culture_plant"
+  | "cutting"
+  | "rooted_cutting"
+  | "sucker"
+  | "runner"
+  | "slip"
+  | "vine_cutting"
+  | "tuber"
+  | "bulb"
+  | "corm"
+  | "clove"
+  | "rhizome"
+  | "sett"
+  | "spawn";
+export type SeedUnitCode = "g" | "kg" | "quintal" | "count";
+export type SeedImage = ProductImage;
+export type SeedGalleryItem = ProductGalleryItem;
 export interface SeedTranslation {
   name: string;
   description: string | null;
-  planting_instructions: string | null;
+}
+export interface SeedRegistryOption {
+  value: string;
+  label: string;
+  labels: Record<string, string>;
+}
+export interface SeedMaterialOption extends SeedRegistryOption {
+  quantity_basis: "weight" | "count";
+  default_unit_code: SeedUnitCode;
+  unit_codes: SeedUnitCode[];
+  viability_label: string | null;
+  establishment_types: string[];
+}
+export interface SeedOptions {
+  material_types: SeedMaterialOption[];
+  treatment_statuses: SeedRegistryOption[];
+  seed_sources: SeedRegistryOption[];
+  quantity_units: (SeedRegistryOption & {
+    quantity_basis: "weight" | "count";
+  })[];
+  supported_locales: Record<string, string>;
+  default_locale: string;
 }
 export interface SeedListItem {
   id: number;
@@ -76,102 +58,62 @@ export interface SeedListItem {
   crop_color?: string | null;
   crop_variety_name: string | null;
   slug: string;
-  sku: string | null;
   brand_name: string | null;
   producer_name: string | null;
   material_type: MaterialType;
-  seed_type: (typeof seedTypes)[number] | null;
-  propagation_method: (typeof propagationMethods)[number] | null;
-  seed_class: (typeof seedClasses)[number] | null;
-  treatment_status: (typeof treatmentStatuses)[number];
-  default_unit_code: (typeof seedUnitCodes)[number];
-  reference_pack_quantity: string | null;
-  reference_pack_unit_code: (typeof seedUnitCodes)[number] | null;
-  seeds_per_gram: string | null;
+  treatment_status: "treated" | "untreated" | "unknown" | null;
+  default_unit_code: SeedUnitCode;
+  thousand_unit_weight_g: string | null;
   germination_reference_pct: string | null;
-  purity_reference_pct: string | null;
-  is_f1_hybrid: boolean | null;
-  is_organic: boolean | null;
-  is_pelleted: boolean | null;
-  source_id: number | null;
-  source: Pick<
-    KnowledgeSource,
-    | "id"
-    | "title"
-    | "publisher"
-    | "source_type"
-    | "source_url"
-    | "reference_identifier"
-  > | null;
-  verification_status: VerificationStatus;
+  sort_order: number;
   is_active: boolean;
-  requested_is_active: boolean;
-  setup_status: "draft" | "completed";
-  completed_step: SeedStep;
-  next_step: SeedStep | null;
+  material_type_label: string;
+  treatment_status_label: string | null;
+  default_unit_label: string;
+  quantity_basis: "weight" | "count";
+  viability_label: string | null;
   primary_image: SeedImage | null;
   created_at: string | null;
   updated_at: string | null;
-  added_at: string | null;
 }
 export interface Seed extends SeedListItem {
   description: string | null;
-  planting_instructions: string | null;
   translations: Record<string, SeedTranslation>;
   images: SeedImage[];
-  ready_to_finalize?: boolean;
-  readiness_errors?: ApiValidationErrors;
 }
-export type SeedBasicPayload = Pick<
-  SeedListItem,
-  | "crop_id"
-  | "crop_variety_id"
-  | "slug"
-  | "sku"
-  | "brand_name"
-  | "producer_name"
-  | "material_type"
-  | "seed_type"
-  | "propagation_method"
-  | "seed_class"
-  | "treatment_status"
-  | "default_unit_code"
-  | "reference_pack_quantity"
-  | "reference_pack_unit_code"
-  | "seeds_per_gram"
-  | "germination_reference_pct"
-  | "purity_reference_pct"
-  | "is_f1_hybrid"
-  | "is_organic"
-  | "is_pelleted"
-> & { name: string };
-export type SeedBasicValues = {
-  [K in keyof SeedBasicPayload]: K extends
-    "is_f1_hybrid" | "is_organic" | "is_pelleted"
-    ? boolean | null
-    : string;
-};
-export interface SeedTranslationValues {
-  translations: Record<
-    string,
-    { name: string; description: string; planting_instructions: string }
-  >;
-}
-export interface SeedMediaPayload {
-  source_id: number | null;
-  verification_status: VerificationStatus;
+export interface SeedInput {
+  crop_id: number;
+  crop_variety_id: number | null;
+  slug: string;
+  producer_name: string | null;
+  brand_name: string | null;
+  material_type: MaterialType;
+  treatment_status: SeedListItem["treatment_status"];
+  default_unit_code: SeedUnitCode;
+  thousand_unit_weight_g: number | null;
+  germination_reference_pct: number | null;
+  sort_order: number;
   is_active: boolean;
+  translations: Record<string, SeedTranslation>;
   retain_image_ids: number[];
   remove_image_ids: number[];
   image_order: string[];
+  alt_texts: Record<string, string | null>;
 }
-export type SeedGalleryItem =
-  | { token: string; image: SeedImage }
-  | { token: string; file: File; preview: string };
-export interface SeedMediaValues {
-  source_id: string;
-  verification_status: VerificationStatus;
+export interface SeedFormValues {
+  crop_id: string;
+  crop_variety_id: string;
+  slug: string;
+  producer_name: string;
+  brand_name: string;
+  material_type: MaterialType;
+  treatment_status: string;
+  default_unit_code: SeedUnitCode;
+  thousand_unit_weight_g: string;
+  germination_reference_pct: string;
+  sort_order: string;
   is_active: boolean;
+  translations: Record<string, { name: string; description: string }>;
   gallery: SeedGalleryItem[];
 }
 export interface SeedFilters {
@@ -180,7 +122,5 @@ export interface SeedFilters {
   crop_variety_id: string;
   material_type: MaterialType | "";
   is_active: "" | "0" | "1";
-  verification_status: VerificationStatus | "";
-  setup_status: "" | "draft" | "completed";
 }
 export type SeedsResponse = PaginatedResponse<SeedListItem>;

@@ -12,7 +12,7 @@ import {
   updateCropYieldBenchmarkStatus,
 } from "@/actions/admin/cropYieldBenchmarks";
 import type { CropYieldBenchmarkListItem } from "@/types/admin/cropYieldBenchmark";
-import SeedConfirmDialog from "@/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedConfirmDialog";
+import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 
 export default function CropYieldBenchmarkRowActions({
   benchmark,
@@ -146,7 +146,7 @@ export default function CropYieldBenchmarkRowActions({
         </MenuItems>
       </Menu>
       {isOpen && (
-        <SeedConfirmDialog
+        <ProductConfirmDialog
           title={t(`actions.${operation}`)}
           description={`${t(`confirm.${operation}`, { name })}${failure ? ` ${failure}` : ""}`}
           confirmLabel={t(`actions.${operation}`)}

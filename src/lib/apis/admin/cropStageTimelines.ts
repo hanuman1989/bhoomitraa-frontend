@@ -34,10 +34,8 @@ function seedOption(seed: SeedListItem): TimelineOption {
     seed: {
       id: seed.id,
       name: seed.name,
-      sku: seed.sku,
       material_type: seed.material_type,
       is_active: seed.is_active,
-      setup_status: seed.setup_status,
       crop_id: seed.crop_id,
       crop_name: seed.crop_name,
       crop_color: seed.crop_color,
@@ -45,8 +43,6 @@ function seedOption(seed: SeedListItem): TimelineOption {
       crop_variety_name: seed.crop_variety_name,
       primary_image: seed.primary_image,
       default_unit_code: seed.default_unit_code,
-      reference_pack_quantity: seed.reference_pack_quantity,
-      reference_pack_unit_code: seed.reference_pack_unit_code,
     },
   };
 }
@@ -169,7 +165,6 @@ export async function getTimelineOptions(
         ...(cropId && { crop_id: cropId }),
         ...(eligible && {
           is_active: 1,
-          setup_status: "completed",
           verification_status: "verified",
         }),
       });

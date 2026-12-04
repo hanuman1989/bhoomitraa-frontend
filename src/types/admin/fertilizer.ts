@@ -1,10 +1,15 @@
 import type { ApiValidationErrors, PaginatedResponse } from "@/types/api";
 import type {
-  SeedImage,
-  SeedListItem,
-  SeedMediaPayload,
-} from "@/types/admin/seed";
-export { seedVerificationStatuses as fertilizerVerificationStatuses } from "@/types/admin/seed";
+  KnowledgeSource,
+  VerificationStatus,
+} from "@/types/admin/knowledgeSource";
+import type { ProductImage, ProductGalleryItem } from "@/types/admin/product";
+export const fertilizerVerificationStatuses = [
+  "pending",
+  "verified",
+  "rejected",
+  "outdated",
+] as const;
 
 export const fertilizerTypes = [
   "straight",
@@ -73,22 +78,20 @@ export interface FertilizerTranslation {
   description: string | null;
   usage_instructions: string | null;
 }
-export interface FertilizerListItem extends Pick<
-  SeedListItem,
-  | "id"
-  | "name"
-  | "slug"
-  | "brand_name"
-  | "source_id"
-  | "verification_status"
-  | "is_active"
-  | "requested_is_active"
-  | "setup_status"
-  | "primary_image"
-  | "created_at"
-  | "updated_at"
-  | "added_at"
-> {
+export interface FertilizerListItem {
+  id: number;
+  name: string | null;
+  slug: string;
+  brand_name: string | null;
+  source_id: number | null;
+  verification_status: VerificationStatus;
+  is_active: boolean;
+  requested_is_active: boolean;
+  setup_status: "draft" | "completed";
+  primary_image: ProductImage | null;
+  created_at: string | null;
+  updated_at: string | null;
+  added_at: string | null;
   fertilizer_id: number;
   fertilizer_code: string | null;
   fertilizer_type: (typeof fertilizerTypes)[number];
@@ -108,8 +111,16 @@ export interface Fertilizer extends FertilizerListItem {
   usage_instructions: string | null;
   composition_notes: string | null;
   translations: Record<string, FertilizerTranslation>;
-  images: SeedImage[];
-  source: SeedListItem["source"];
+  images: ProductImage[];
+  source: Pick<
+    KnowledgeSource,
+    | "id"
+    | "title"
+    | "publisher"
+    | "source_type"
+    | "source_url"
+    | "reference_identifier"
+  > | null;
   ready_to_finalize?: boolean;
   readiness_errors?: ApiValidationErrors;
 }
@@ -142,7 +153,21 @@ export interface FertilizerNutrientsPayload {
   nutrients: FertilizerNutrientPayload[];
   composition_notes: string | null;
 }
-export type FertilizerMediaPayload = SeedMediaPayload;
+export interface FertilizerMediaPayload {
+  source_id: number | null;
+  verification_status: VerificationStatus;
+  is_active: boolean;
+  retain_image_ids: number[];
+  remove_image_ids: number[];
+  image_order: string[];
+}
+export type FertilizerGalleryItem = ProductGalleryItem;
+export interface FertilizerMediaValues {
+  source_id: string;
+  verification_status: VerificationStatus;
+  is_active: boolean;
+  gallery: ProductGalleryItem[];
+}
 export interface FertilizerFilters {
   keyword: string;
   fertilizer_type: FertilizerListItem["fertilizer_type"] | "";

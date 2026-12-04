@@ -1,5 +1,8 @@
 "use server";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, getLocale } from "next-intl/server";
+import { ApiError } from "@/lib/api/ApiError";
+import { withSoilCatalog } from "@/lib/soilAssessment";
+import type { SoilConcurrency } from "@/types/soilAssessment";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/userAuth/dal";
 import { handleActionError } from "@/lib/api/handleActionError";
@@ -270,8 +273,8 @@ export async function saveFieldLayout(
 
 /*
  * Soil Assessment, for a Crop Timeline activity or a whole farm (Farm Manager).
- * Every draft write sends the draft's revision; a 409 comes back with
- * `errors.reload` naming why the dialog must reload.
+ * Writes echo the timestamp token. Soil Assessment conflicts use HTTP 409;
+ * a local reload marker keeps the existing dialog conflict behavior.
  */
 
 /** Runs a Soil Assessment request once the target is an activity or a farm with a valid id. */
@@ -282,15 +285,46 @@ async function soilRun<T>(
 ): Promise<ActionResult<T>> {
   if (target?.type !== "activity" && target?.type !== "farm")
     return rejected(fallbackKey);
-  return run(target.id, request, fallbackKey);
+  return run(
+    target.id,
+    async () => {
+      try {
+        return await request();
+      } catch (error) {
+        // apiRequest intentionally exposes status and validation only. A Soil Assessment 409
+        // always needs a reload; keep that UI marker local to this feature.
+        if (error instanceof ApiError && error.status === 409)
+          throw new ApiError(error.message, 409, {
+            ...error.errors,
+            reload: ["conflict"],
+          });
+        throw error;
+      }
+    },
+    fallbackKey,
+  );
 }
 
 export async function getSoilAssessmentSmartAction(
   target: SoilAssessmentTarget,
+  includeCatalog = true,
 ): Promise<ActionResult<SoilAssessmentSmartAction>> {
   return soilRun(
     target,
-    () => accountCropTimelineAPI.soilAssessment(target),
+    async () => {
+      if (!includeCatalog) return accountCropTimelineAPI.soilAssessment(target);
+      const [response, catalog, locale] = await Promise.all([
+        accountCropTimelineAPI.soilAssessment(target),
+        accountCropTimelineAPI.soilAssessmentTypes(),
+        getLocale(),
+      ]);
+      if (!response.status || !catalog.status || !Array.isArray(catalog.data))
+        throw new ApiError("Invalid soil catalog response", 502);
+      return {
+        ...response,
+        data: withSoilCatalog(response.data, catalog.data, locale),
+      };
+    },
     soilLoad,
   );
 }
@@ -313,18 +347,23 @@ export async function saveSoilAssessmentStep(
 ): Promise<ActionResult<SoilAssessmentDraft>> {
   if (!validId(draftId) || !Number.isInteger(step) || step < 1 || step > 6)
     return rejected(soilSave);
-  // Only the fields the backend accepts for this kind of save.
   const data: SoilAssessmentStepInput = {
-    revision: input.revision,
-    status: input.status,
+    ...(input.expected_updated_at
+      ? { expected_updated_at: input.expected_updated_at }
+      : { revision: input.revision! }),
   };
-  if (input.status === "answered") {
-    data.answer = input.answer;
-    data.reused_previous = input.reused_previous ?? false;
+  for (const key of [
+    "status",
+    "selected_option_ids",
+    "other_type",
+    "skip",
+    "reused_previous",
+    "condition_confirmed",
+    "next_step",
+    "answer",
+  ] as const) {
+    if (input[key] !== undefined) Object.assign(data, { [key]: input[key] });
   }
-  if (input.condition_confirmed !== undefined)
-    data.condition_confirmed = input.condition_confirmed;
-  if (input.next_step !== undefined) data.next_step = input.next_step;
   return soilRun(
     target,
     () =>
@@ -345,10 +384,11 @@ export async function saveSoilAssessmentProgress(
 ): Promise<ActionResult<SoilAssessmentDraft>> {
   if (!validId(draftId)) return rejected(soilSave);
   const data: SoilAssessmentProgressInput = {
-    revision: input.revision,
+    ...(input.expected_updated_at
+      ? { expected_updated_at: input.expected_updated_at }
+      : { revision: input.revision! }),
     current_step: input.current_step,
   };
-  if (input.selection !== undefined) data.selection = input.selection;
   if (input.notes !== undefined) data.notes = input.notes;
   return soilRun(
     target,
@@ -365,10 +405,21 @@ export async function uploadSoilAssessmentPhoto(
 ): Promise<ActionResult<SoilAssessmentDraft>> {
   const photo = form.get("photo");
   const revision = Number(form.get("revision"));
-  if (!validId(draftId) || !(photo instanceof File) || !validId(revision))
+  const timestamp = form.get("expected_updated_at");
+  if (
+    !validId(draftId) ||
+    !(photo instanceof File) ||
+    (!(
+      typeof timestamp === "string" &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(timestamp)
+    ) &&
+      !validId(revision))
+  )
     return rejected(soilSave);
   const data = new FormData();
-  data.append("revision", String(revision));
+  if (typeof timestamp === "string")
+    data.append("expected_updated_at", timestamp);
+  else data.append("revision", String(revision));
   data.append("photo", photo);
   return soilRun(
     target,
@@ -403,13 +454,17 @@ export async function removeSoilAssessmentPhoto(
 export async function finalizeSoilAssessment(
   target: SoilAssessmentTarget,
   draftId: number,
-  revision: number,
+  concurrency: SoilConcurrency,
 ): Promise<ActionResult<SoilAssessmentFinalizeData | SoilAssessmentSaved>> {
-  if (!validId(draftId) || !validId(revision)) return rejected(soilSave);
+  if (!validId(draftId)) return rejected(soilSave);
   return soilRun(
     target,
     () =>
-      accountCropTimelineAPI.finalizeSoilAssessment(target, draftId, revision),
+      accountCropTimelineAPI.finalizeSoilAssessment(
+        target,
+        draftId,
+        concurrency,
+      ),
     soilSave,
   );
 }

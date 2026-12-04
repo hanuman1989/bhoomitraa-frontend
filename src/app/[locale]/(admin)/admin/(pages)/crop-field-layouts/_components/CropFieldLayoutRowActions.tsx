@@ -8,7 +8,7 @@ import { useModal } from "@/hooks/useModal";
 import { Link, useRouter } from "@/i18n/navigation";
 import Tooltip from "@/components/common/Tooltip";
 import { EyeIcon, PencilIcon, TrashBinIcon } from "@/icons";
-import SeedConfirmDialog from "../../seeds/_components/SeedConfirmDialog";
+import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 
 const iconButton =
   "inline-flex size-8 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700";
@@ -92,7 +92,7 @@ export default function CropFieldLayoutRowActions({
         </Tooltip>
       </div>
       {isOpen && (
-        <SeedConfirmDialog
+        <ProductConfirmDialog
           title={t("actions.delete")}
           description={[t("confirmDelete", { name }), failure]
             .filter(Boolean)

@@ -12,7 +12,7 @@ import {
   updateFertilizerStatus,
 } from "@/actions/admin/fertilizers";
 import type { FertilizerListItem } from "@/types/admin/fertilizer";
-import SeedConfirmDialog from "@/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedConfirmDialog";
+import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 
 export default function FertilizerRowActions({
   fertilizer,
@@ -135,7 +135,7 @@ export default function FertilizerRowActions({
         </MenuItems>
       </Menu>
       {isOpen && (
-        <SeedConfirmDialog
+        <ProductConfirmDialog
           title={t(`actions.${operation}`)}
           description={`${t(`confirm.${operation}`, { name })}${failure ? ` ${failure}` : ""}`}
           confirmLabel={t(`actions.${operation}`)}

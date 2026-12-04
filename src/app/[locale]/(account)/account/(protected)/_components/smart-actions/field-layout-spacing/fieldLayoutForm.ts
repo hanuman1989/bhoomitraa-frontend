@@ -33,8 +33,18 @@ export function gridLayouts(
 }
 
 /** Whether the schematic draws solid rows: the layout has no spacing along the row. */
-export function isContinuous(layout: FieldLayoutOption): boolean {
-  return layout.fields.filter((field) => field.type === "number").length < 2;
+export function isContinuous(
+  layout: FieldLayoutOption,
+  values?: LayoutValues,
+): boolean {
+  return (
+    layout.layout_type === "continuous_row" ||
+    !layout.fields.some(
+      (field) =>
+        field.key === "plant_spacing_m" &&
+        (!values || Boolean(values[field.key]?.trim())),
+    )
+  );
 }
 
 /** The fields that apply to these values: one with `required_when` only while it matches. */
@@ -101,7 +111,7 @@ export function valueProblem(
   const canonical = toCanonical(value, field.display_unit);
   if (field.min !== null && canonical < field.min)
     // Distances must only be above zero; their technical minimum is not shown.
-    return field.type === "number" && field.min > 0
+    return field.type === "number" && field.min > 0 && field.min < 1
       ? { key: "positive" }
       : { key: "min", limit: toDisplay(field.min, field.display_unit) };
   if (field.max !== null && canonical > field.max)
@@ -136,7 +146,9 @@ export function previewDistances(
   values: LayoutValues,
 ): string[] {
   return visibleFields(fields, values)
-    .filter((field) => field.type === "number" && values[field.key]?.trim())
+    .filter(
+      (field) => field.canonical_unit === "m" && values[field.key]?.trim(),
+    )
     .slice(0, 2)
     .map((field) =>
       [values[field.key].trim(), field.unit_label].filter(Boolean).join(" "),

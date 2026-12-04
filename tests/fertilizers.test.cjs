@@ -292,6 +292,7 @@ function stepHarness(
     file.startsWith("src/") ? file : root + file,
     {
       ...ui,
+      "@/components/admin/common/ProductImageGallery": "Gallery",
       react: state.react,
       "react-hook-form": {
         Controller: "controller",
@@ -347,8 +348,10 @@ function stepHarness(
           };
         },
       },
-      "@/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedConfirmDialog":
-        { __esModule: true, default: "confirm" },
+      "@/components/admin/common/ProductConfirmDialog": {
+        __esModule: true,
+        default: "confirm",
+      },
       "./SeedConfirmDialog": { __esModule: true, default: "confirm" },
     },
     {
@@ -767,7 +770,7 @@ test("nutrient add/remove uses one field array, confirms populated removals and 
 });
 test("shared translation step handles configured RTL languages, usage fields, legacy preservation and server errors", async () => {
   const file =
-    "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step2Translations.tsx";
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/Step3Translations.tsx";
   const record = {
     ...fertilizer,
     translations: {
@@ -805,41 +808,34 @@ test("shared translation step handles configured RTL languages, usage fields, le
   assert.equal(h.calls[0][0].old, undefined);
   assert.equal(h.fieldErrors[0].name, "translations.ar.usage_instructions");
 });
-test("shared gallery supports optional verified source, new previews, mixed order and local confirmed removal", async () => {
-  const file =
-    "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx";
-  const h = stepHarness(file, {
-    ...fertilizer,
-    verification_status: "verified",
-  });
-  const source = findAll(
-    h.render(),
-    (e) => e.type === "controller" && e.props.name === "source_id",
-  )[0];
-  assert.equal(source.props.rules.validate(""), true);
-  h.drop([new File(["png"], "new.png", { type: "image/png" })]);
-  assert.equal(h.values().gallery.length, 3);
-  const li = findAll(h.render(), (e) => e.type === "li")[2];
-  li.props.onDragStart({ dataTransfer: { setData() {} } });
-  findAll(h.render(), (e) => e.type === "li")[0].props.onDrop({
-    preventDefault() {},
-    stopPropagation() {},
-  });
-  assert.ok(h.values().gallery[0].token.startsWith("new:"));
+test("fertilizer media keeps optional source and complete ordered gallery drafts until Save", async () => {
+  const h = stepHarness(
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/Step4MediaSource.tsx",
+    { ...fertilizer, verification_status: "verified" },
+  );
+  const gallery = () =>
+    findAll(h.render(), (node) => node.type === "Gallery")[0];
+  const file = new File(["png"], "new.png", { type: "image/png" });
+  gallery().props.onChange([
+    { token: "new:x", file, preview: "blob:x" },
+    ...h.values().gallery,
+  ]);
+  assert.equal(h.calls.length, 0);
   await h.submit();
-  assert.ok(h.calls[0][0].image_order[0].startsWith("new:"));
+  assert.equal(h.calls[0][0].source_id, null);
+  assert.equal(h.calls[0][0].image_order[0], "new:x");
   assert.deepEqual(clone(h.calls[0][0].retain_image_ids), [11, 12]);
   assert.equal([...h.calls[0][1].keys()].length, 1);
-  const remove = findAll(
-    h.render(),
-    (e) =>
-      e.type === "button" && e.props["aria-label"]?.startsWith("media.remove"),
-  )[1];
-  remove.props.onClick();
-  assert.equal(h.values().gallery.length, 3);
-  findAll(h.render(), (e) => e.type === "confirm")[0].props.onConfirm();
-  assert.equal(h.values().gallery.length, 2);
+  gallery().props.onChange(
+    h
+      .values()
+      .gallery.filter((item) => !("image" in item && item.image.id === 11)),
+  );
+  assert.equal(h.calls.length, 1);
+  await h.submit();
+  assert.deepEqual(clone(h.calls[1][0].remove_image_ids), [11]);
 });
+
 test("both products use one stepper with four/five steps, completed checks and locked upcoming steps", () => {
   const Stepper = load("src/components/admin/common/ProductWizardSteps.tsx", {
     "@/icons": ui["@/icons"],
@@ -929,8 +925,10 @@ function wizardHarness(record, step, responses, throwNavigation = false) {
       "./Step3Translations": { __esModule: true, default: "translations" },
       "./Step4MediaSource": { __esModule: true, default: "media" },
       "./Step5ReviewSave": { __esModule: true, default: "review" },
-      "@/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedConfirmDialog":
-        { __esModule: true, default: "confirm" },
+      "@/components/admin/common/ProductConfirmDialog": {
+        __esModule: true,
+        default: "confirm",
+      },
     },
     { window: { addEventListener() {}, removeEventListener() {} } },
   ).default;

@@ -188,8 +188,7 @@ const ui = {
   "@/icons": new Proxy({}, { get: (_, key) => key }),
   "@/app/[locale]/(admin)/admin/(pages)/crop-stage-timelines/_components/TimelineRelationSelect":
     mock("relation"),
-  "@/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedConfirmDialog":
-    mock("confirm"),
+  "@/components/admin/common/ProductConfirmDialog": mock("confirm"),
   "@/types/admin/cropYieldBenchmark": domain,
 };
 const regionModule = load(

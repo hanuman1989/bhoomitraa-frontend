@@ -225,6 +225,8 @@ export function useFieldLayout(
   }
 
   function setValue(field: string, value: string) {
+    if (layout?.fields.find((item) => item.key === field)?.editable === false)
+      return;
     setForm((now) => ({ ...now, values: { ...now.values, [field]: value } }));
     setServerErrors((now) => {
       const rest = { ...now };
@@ -235,10 +237,14 @@ export function useFieldLayout(
 
   function reset() {
     if (!layout) return;
-    setForm((now) => ({
-      ...now,
-      values: formValues(layout.fields, layout.configuration),
-    }));
+    setForm((now) => {
+      const values = formValues(layout.fields, layout.configuration);
+      for (const field of layout.fields) {
+        if (field.editable === false)
+          values[field.key] = now.values[field.key] ?? "";
+      }
+      return { ...now, values };
+    });
     setServerErrors({});
   }
 

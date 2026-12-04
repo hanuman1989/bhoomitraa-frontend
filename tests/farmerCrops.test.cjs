@@ -181,6 +181,8 @@ function formDeps(runtime, form) {
               : null,
     },
     "@/icons": new Proxy({}, { get: (_, name) => name }),
+    "../../_components/smart-actions/crop-details/CropDetailsSeed":
+      "SeedDetails",
     "./CropUi": {
       ...Object.fromEntries(
         [
@@ -1583,6 +1585,8 @@ test("review shows only crop information, sowing date, maturity and the crop bou
     "@/hooks/useAreaUnits": () => ({ label: (unit) => unit }),
     "@/lib/areaUnits": { formatArea: (value) => value },
     "@/components/common/maps/FarmBoundaryMap": "BoundaryMap",
+    "../../_components/smart-actions/crop-details/CropDetailsSeed":
+      "SeedDetails",
   }).default;
   const maturity = {
     maturity_status: "available",
@@ -1631,7 +1635,6 @@ test("review shows only crop information, sowing date, maturity and the crop bou
   );
   for (const removed of [
     /expense/i,
-    /seed/i,
     /soil/i,
     /fertilizer/i,
     /yield/i,

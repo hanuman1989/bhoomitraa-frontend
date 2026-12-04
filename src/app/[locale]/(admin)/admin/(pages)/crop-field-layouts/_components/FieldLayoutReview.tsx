@@ -13,6 +13,7 @@ import type {
   CropFieldLayoutSections,
   FieldLayoutStep,
 } from "@/types/admin/cropFieldLayout";
+import { DensityCalculation } from "./SeedDensityCard";
 import FieldLayoutPreview, { ConfigurationSummary } from "./FieldLayoutPreview";
 
 const listPath = "/admin/crop-field-layouts";
@@ -51,9 +52,12 @@ export default function FieldLayoutReview({
     layout_configuration: config,
     translations,
   } = sections;
-  const definition = Array.isArray(config.definition)
+  const rawDefinition = Array.isArray(config.definition)
     ? options.layout_types.find(({ value }) => value === config.layout_type)
     : config.definition;
+  const definition = rawDefinition
+    ? { ...rawDefinition, fields: config.fields ?? rawDefinition.fields }
+    : undefined;
   const obsolete =
     !definition ||
     config.configuration_version !== definition.configuration_version;
@@ -185,6 +189,7 @@ export default function FieldLayoutReview({
                 definition={definition}
                 configuration={config.configuration}
               />
+              <DensityCalculation result={config.density_preview} />
               {config.reference_note && (
                 <dl>
                   <Detail label={t("referenceLabel")}>

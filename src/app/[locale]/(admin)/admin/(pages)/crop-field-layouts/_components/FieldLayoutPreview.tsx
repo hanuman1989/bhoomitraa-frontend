@@ -31,9 +31,8 @@ function useConfigurationValues({
           ? format.number(displayConfigurationNumber(field, value), {
               maximumSignificantDigits: 15,
             })
-          : typeof value === "string" && t.has(`values.${value}`)
-            ? t(`values.${value}`)
-            : value;
+          : (field.choices?.find((choice) => choice.value === value)?.label ??
+            value);
       return {
         key: field.key,
         label: field.label,
@@ -66,7 +65,7 @@ export function ConfigurationSummary(props: LayoutPreviewData) {
         >
           <dt className="text-gray-600 dark:text-gray-300">{label}</dt>
           <dd className="font-medium text-gray-900 dark:text-gray-100">
-            {value ?? "—"}
+            {value ?? t("notSet")}
           </dd>
         </div>
       ))}

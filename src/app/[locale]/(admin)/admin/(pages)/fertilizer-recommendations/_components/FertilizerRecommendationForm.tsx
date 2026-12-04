@@ -22,7 +22,7 @@ import RegionScopeSelector, {
   validDistrictSelection,
 } from "@/components/admin/common/RegionScopeSelector";
 import TimelineRelationSelect from "@/app/[locale]/(admin)/admin/(pages)/crop-stage-timelines/_components/TimelineRelationSelect";
-import SeedConfirmDialog from "@/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedConfirmDialog";
+import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 import {
   PlusIcon,
   TrashBinIcon,
@@ -1085,7 +1085,7 @@ export default function FertilizerRecommendationForm({
         </div>
       </form>
       {removing && (
-        <SeedConfirmDialog
+        <ProductConfirmDialog
           title={t("nutrients.removeTitle")}
           description={t("nutrients.removeConfirm", {
             name:

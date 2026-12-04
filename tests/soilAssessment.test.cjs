@@ -84,12 +84,20 @@ function hooks() {
       if (!slots[i] || changed(slots[i].deps, deps))
         queue.push(() => {
           slots[i]?.cleanup?.();
-          slots[i] = { deps, cleanup: fn() };
+          slots[i] = { deps, fn, cleanup: fn() };
         });
     },
   };
   return {
     react,
+    replayEffects() {
+      for (const slot of slots) {
+        if (slot?.fn) {
+          slot.cleanup?.();
+          slot.cleanup = slot.fn();
+        }
+      }
+    },
     render(fn, props) {
       cursor = 0;
       const tree = fn(props);
@@ -214,7 +222,12 @@ function questions() {
     confirmation: index >= 4 ? "Still the same?" : null,
     other_confirmation: index >= 4 ? "Still the same? (hi)" : null,
     exclusive_codes: field === "soil_problems" ? ["no_problem", "unknown"] : [],
-    options: codes.map((code) => ({
+    options: codes.map((code, optionIndex) => ({
+      id: (index + 1) * 100 + optionIndex + 1,
+      slug: code,
+      assessment_type: field,
+      sort_order: optionIndex,
+      image_url: null,
       code,
       label: code,
       other_label: `${code} (hi)`,
@@ -232,6 +245,9 @@ function draft(overrides = {}, states = {}) {
     id: 5,
     state: "in_progress",
     revision: 1,
+    completed_step:
+      overrides.completed_step ??
+      Math.max(0, (overrides.current_step ?? 1) - 1),
     current_step: 1,
     step_label: "Step 1 of 7",
     started_on_label: "Started on 24 Nov 2026",
@@ -399,7 +415,7 @@ test("opening resumes a draft, shows the saved summary, starts a new assessment,
   // Saved answers, a skipped step, and the checkpointed choice on step 3.
   assert.equal(answerOn(resumed, 1).value, "loamy");
   assert.equal(answerOn(resumed, 2).value, null);
-  assert.equal(answerOn(resumed, 3).value, "dries_quickly");
+  assert.equal(answerOn(resumed, 3).value, null); // Unsaved checkpoint choices are no longer persisted.
 
   const atReview = reduce(null, {
     type: "loaded",
@@ -558,7 +574,7 @@ test("reuse: steps 1–4 select the previous answer, steps 5–6 confirm or chan
 });
 
 /** The real dialog and hook over stubbed server actions. */
-function dialog(responses, payloadValue = payload()) {
+function dialog(responses, payloadValue = payload(), target = activityTarget) {
   const runtime = hooks();
   const calls = [];
   const toasts = [];
@@ -596,6 +612,7 @@ function dialog(responses, payloadValue = payload()) {
     },
     "@/actions/account/farm-crop-timeline": actions,
     "./soilAssessmentWizard": wizard,
+    "@/lib/soilAssessment": load("src/lib/soilAssessment.ts"),
   });
   const Component = load(dialogFile, {
     react: runtime.react,
@@ -616,7 +633,7 @@ function dialog(responses, payloadValue = payload()) {
       "TimelineDialogShell",
   }).default;
   const props = {
-    target: activityTarget,
+    target,
     title: "Soil Assessment",
     icon: "Icon",
     fallbackSubtitle: "For Soil and Field Assessment · Wheat · Mall",
@@ -629,6 +646,7 @@ function dialog(responses, payloadValue = payload()) {
     saved,
     wizard,
     closed: () => closed,
+    replayEffects: runtime.replayEffects,
     render: () => runtime.render(Component, props),
   };
 }
@@ -732,8 +750,7 @@ test("Next saves the answer before moving on; a failure stays on the step, keeps
     1,
     {
       revision: 1,
-      status: "answered",
-      answer: "loamy",
+      selected_option_ids: [101],
       reused_previous: false,
     },
   ]);
@@ -800,7 +817,7 @@ test("Skip saves the step as skipped; a 409 asks to reload and Reload loads the 
     activityTarget,
     5,
     2,
-    { revision: 3, status: "skipped" },
+    { revision: 3, skip: true },
   ]);
   const conflict = footerNotice(tree);
   assert.ok(textOf(conflict).includes("conflict"));
@@ -817,7 +834,7 @@ test("Skip saves the step as skipped; a 409 asks to reload and Reload loads the 
   assert.equal(footerNotice(tree), undefined);
 });
 
-test("Previous checkpoints a changed choice before going back; without changes it only goes back", async () => {
+test("Previous keeps a changed choice locally without writing a checkpoint", async () => {
   const view = dialog({
     getSoilAssessmentSmartAction: [
       ok(
@@ -850,12 +867,7 @@ test("Previous checkpoints a changed choice before going back; without changes i
   await settle();
   tree = view.render();
   assert.equal(content(tree).props.wizard.step, 1);
-  assert.deepEqual(clone(view.calls[1]), [
-    "saveSoilAssessmentProgress",
-    activityTarget,
-    5,
-    { revision: 2, current_step: 2, selection: "red" },
-  ]);
+  assert.equal(view.calls.length, 1);
   // The checkpointed choice is still there when the farmer returns.
   assert.equal(
     view.wizard.answerOn(content(tree).props.wizard, 2).value,
@@ -867,7 +879,7 @@ test("Previous checkpoints a changed choice before going back; without changes i
   await settle();
   tree = view.render();
   assert.equal(content(tree).props.wizard.step, 2);
-  assert.equal(view.calls.length, 2);
+  assert.equal(view.calls.length, 1);
 });
 
 test("Save on Review finalizes once, updates the timeline through onSaved and shows the saved summary", async () => {
@@ -904,7 +916,7 @@ test("Save on Review finalizes once, updates the timeline through onSaved and sh
     "finalizeSoilAssessment",
     activityTarget,
     5,
-    8,
+    { revision: 8 },
   ]);
   assert.equal(view.saved.length, 1);
   assert.equal(view.saved[0].soil_assessment.id, 31);
@@ -967,7 +979,7 @@ test("notes typed on Review are saved before finalizing; a failed save keeps eve
       { revision: 8, current_step: 7, notes: "Hard after rain" },
     ],
     // Finalize sends the revision the notes save returned.
-    ["finalizeSoilAssessment", activityTarget, 5, 9],
+    ["finalizeSoilAssessment", activityTarget, 5, { revision: 9 }],
   ]);
   assert.equal(content(tree).props.wizard.view, "review");
   assert.equal(view.saved.length, 0);
@@ -1005,7 +1017,7 @@ test("photos chosen together upload one after another with the latest revision",
   assert.equal(content(view.render()).props.wizard.draft.revision, 10);
 });
 
-test("closing with an unsaved choice asks first; Save progress & close checkpoints the step, never finalizes", async () => {
+test("closing with an unsaved choice asks first; Save progress & close persists the category without finalizing", async () => {
   const view = dialog({
     getSoilAssessmentSmartAction: [
       ok(
@@ -1018,7 +1030,14 @@ test("closing with an unsaved choice asks first; Save progress & close checkpoin
         }),
       ),
     ],
-    saveSoilAssessmentProgress: [ok(draft({ revision: 3, current_step: 2 }))],
+    saveSoilAssessmentStep: [
+      ok(
+        draft(
+          { revision: 3, current_step: 3 },
+          { soil_texture: "loamy", soil_color: "red" },
+        ),
+      ),
+    ],
   });
   let tree = await opened(view);
   // Nothing changed yet: Close just closes.
@@ -1034,10 +1053,11 @@ test("closing with an unsaved choice asks first; Save progress & close checkpoin
   await confirm.props.onConfirm();
   assert.equal(view.closed(), 2);
   assert.deepEqual(clone(view.calls[1]), [
-    "saveSoilAssessmentProgress",
+    "saveSoilAssessmentStep",
     activityTarget,
     5,
-    { revision: 2, current_step: 2, selection: "red" },
+    2,
+    { revision: 2, selected_option_ids: [206], reused_previous: false },
   ]);
   assert.ok(!names(view.calls).includes("finalizeSoilAssessment"));
   assert.ok(!names(view.calls).includes("discardSoilAssessmentDraft"));
@@ -1265,39 +1285,18 @@ test("the question screen renders every option from the API: 14/12/7/7/8/16 card
   assert.deepEqual(counts, [14, 12, 7, 7, 8, 16]);
 });
 
-test("option pictures are photos from public/, one per option, with icons for Other, Don't Know and missing photos", () => {
+test("reserved choices keep their icons and option image paths are supplied by the API", () => {
   const { soilVisual } = load(shared + "soilAssessmentImages.ts", {
     "@/icons": icons,
   });
-  const photos = [];
-  const counts = Object.entries(registry).map(
-    ([field, codes]) =>
-      codes.filter((code) => {
-        const visual = soilVisual(`${field}_${code}`);
-        if (!("src" in visual)) return false;
-        assert.ok(fs.existsSync("public" + visual.src), visual.src);
-        photos.push(visual.src);
-        return true;
-      }).length,
-  );
-  assert.deepEqual(counts, [12, 10, 6, 7, 8, 13]);
-  assert.equal(new Set(photos).size, photos.length);
-  // Other is the layers card and Don't Know the question mark card.
-  for (const field of ["soil_texture", "soil_color", "soil_problems"])
-    assert.equal(soilVisual(`${field}_other`).icon, "MapLayersIcon", field);
-  for (const field of [
-    "soil_texture",
-    "soil_color",
-    "water_behavior",
-    "soil_problems",
-  ])
-    assert.equal(soilVisual(`${field}_unknown`).icon, "CircleHelpIcon", field);
+  assert.equal(soilVisual("soil_texture_other").icon, "MapLayersIcon");
+  assert.equal(soilVisual("soil_texture_unknown").icon, "CircleHelpIcon");
   assert.equal(soilVisual("soil_problems_no_problem").icon, "CheckCircleIcon");
-  // An option whose photo is not added yet: the alert icon.
-  assert.equal(soilVisual("soil_problems_new_problem").icon, "AlertIcon");
-  // Retired answers on saved assessments still get a picture, not the alert.
-  for (const key of ["soil_color_white_gray", "crop_performance_first_crop"])
-    assert.notEqual(soilVisual(key).icon, "AlertIcon", key);
+  assert.equal(soilVisual("soil_texture_new_option").icon, "AlertIcon");
+  assert.doesNotMatch(
+    fs.readFileSync(shared + "soilAssessmentImages.ts", "utf8"),
+    /soil_texture_loamy|loamy-soil-field/,
+  );
 });
 
 test("an option card shows its whole photo in a 4:3 frame, or the small icon tile, as decorative lazy next/image", () => {
@@ -1306,9 +1305,11 @@ test("an option card shows its whole photo in a 4:3 frame, or the small icon til
   });
   const SoilImage = load(shared + "SoilAssessmentImage.tsx", {
     "next/image": "Image",
+    react: { useState: () => [null, () => {}] },
     "./soilAssessmentImages": images,
   }).default;
   const Card = load(shared + "SoilAssessmentOptionCard.tsx", {
+    "next-intl": { useTranslations: translate },
     "@/icons": icons,
     "./SoilAssessmentImage": "SoilAssessmentImage",
     "./soilAssessmentImages": images,
@@ -1319,6 +1320,7 @@ test("an option card shows its whole photo in a 4:3 frame, or the small icon til
       label: "Loam",
       other_label: "दोमट मिट्टी",
       image: "soil_texture_loamy",
+      image_url: "/images/soil-assessment/soil-types/loamy-soil-field.png",
     },
     multiple: false,
     selected: true,
@@ -1326,7 +1328,10 @@ test("an option card shows its whole photo in a 4:3 frame, or the small icon til
     onToggle() {},
   });
   // The whole card is the radio; the picture fills its width.
-  assert.deepEqual([card.type, card.props["aria-checked"]], ["button", true]);
+  assert.deepEqual(
+    [find(card, "button").type, find(card, "button").props["aria-checked"]],
+    ["button", true],
+  );
   const picture = find(card, "SoilAssessmentImage").props;
   assert.deepEqual([picture.fit, picture.className], ["contain", "size-full"]);
   const pictureFrame = nodes(card).find(
@@ -1365,7 +1370,13 @@ test("an option card shows its whole photo in a 4:3 frame, or the small icon til
   assert.match(image.sizes, /45vw$/);
   // Thumbnails fill their square; icons stay icons.
   assert.equal(
-    find(SoilImage({ imageKey: "soil_color_black" }), "Image").props.className,
+    find(
+      SoilImage({
+        imageKey: "soil_color_black",
+        imageUrl: "/images/soil-assessment/soil-colors/black-soil.png",
+      }),
+      "Image",
+    ).props.className,
     "object-cover",
   );
   assert.equal(
@@ -1495,4 +1506,108 @@ test("the Farm Manager opens the same dialog for the whole farm, with no timelin
   assert.equal(tree.props.onSaved, undefined);
   tree.props.onClose();
   assert.equal(closed, 1);
+});
+
+test("effect replay coalesces initialization without creating an assessment", async () => {
+  const view = dialog({});
+  view.render();
+  view.replayEffects();
+  await settle();
+  assert.equal(
+    view.calls.filter(([name]) => name === "getSoilAssessmentSmartAction")
+      .length,
+    1,
+  );
+  assert.equal(
+    view.calls.some(([name]) => name === "startSoilAssessmentDraft"),
+    false,
+  );
+  assert.ok(content(view.render()).props.wizard);
+});
+
+test("launch activities use the returned shared draft ID and exact timestamp while direct farms keep their own draft", async () => {
+  const timestamp = "2026-12-03T12:00:00.123456Z";
+  for (const target of [
+    { type: "activity", id: 8 },
+    { type: "activity", id: 9 },
+    { type: "farm", id: 6 },
+  ]) {
+    const id = target.type === "activity" ? 45 : 46;
+    const serverDraft = draft({
+      id,
+      expected_updated_at: timestamp,
+      farm_id: 6,
+      crop_id: target.type === "farm" ? null : 3,
+      farm_crop_cycle_id: target.type === "farm" ? null : 101,
+      completed_step: 0,
+    });
+    const view = dialog(
+      {
+        saveSoilAssessmentStep: [
+          ok({ ...serverDraft, completed_step: 1, current_step: 2 }),
+        ],
+      },
+      payload({ state: "draft", draft: serverDraft }),
+      target,
+    );
+    let tree = await opened(view);
+    assert.equal(content(tree).props.wizard.draft.id, id);
+    content(tree).props.actions.select("loamy");
+    tree = view.render();
+    footerButton(tree, "next").props.onClick();
+    await settle();
+    assert.deepEqual(clone(view.calls[1]), [
+      "saveSoilAssessmentStep",
+      target,
+      id,
+      1,
+      {
+        expected_updated_at: timestamp,
+        selected_option_ids: [101],
+        reused_previous: false,
+      },
+    ]);
+    assert.equal(
+      view.calls.some(([name]) => name === "startSoilAssessmentDraft"),
+      false,
+    );
+  }
+});
+
+test("a shared draft created elsewhere is reviewed before the local new answer can overwrite it", async () => {
+  const view = dialog({
+    startSoilAssessmentDraft: [
+      ok(
+        draft(
+          { id: 45, completed_step: 2, current_step: 3 },
+          { soil_texture: "sandy", soil_color: "black" },
+        ),
+      ),
+    ],
+  });
+  let tree = await opened(view);
+  content(tree).props.actions.select("loamy");
+  tree = view.render();
+  footerButton(tree, "next").props.onClick();
+  await settle();
+  tree = view.render();
+  assert.equal(
+    view.calls.some(([name]) => name === "saveSoilAssessmentStep"),
+    false,
+  );
+  assert.equal(
+    view.wizard.answerOn(content(tree).props.wizard, 1).value,
+    "loamy",
+  );
+  assert.ok(textOf(footerNotice(tree)).includes("sharedDraftReady"));
+  footerButton(tree, "next").props.onClick();
+  await settle();
+  assert.equal(
+    view.calls.filter(([name]) => name === "startSoilAssessmentDraft").length,
+    1,
+  );
+  assert.equal(
+    view.calls.some(([name]) => name === "saveSoilAssessmentStep"),
+    false,
+  );
 });

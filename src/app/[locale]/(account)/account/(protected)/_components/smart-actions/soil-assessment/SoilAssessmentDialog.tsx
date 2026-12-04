@@ -133,7 +133,8 @@ export default function SoilAssessmentDialog({
               disabled={
                 working ||
                 wizard.confirming ||
-                !hasAnswer(answerOn(wizard, wizard.step).value)
+                !hasAnswer(answerOn(wizard, wizard.step).value) ||
+                !wizard.payload.questions[wizard.step - 1]?.options.length
               }
               onClick={() => void actions.next()}
               className={`${cropPrimary} ${footerButton}`}
@@ -249,7 +250,14 @@ export default function SoilAssessmentDialog({
           target={target}
           field={historyField}
           questions={wizard.payload.questions}
-          referenceId={wizard.payload.previous?.assessment_id ?? null}
+          referenceId={
+            historyField
+              ? (wizard.payload.previous?.answers[historyField]?.source
+                  ?.assessment_id ??
+                wizard.payload.previous?.assessment_id ??
+                null)
+              : null
+          }
           onClose={() => setHistoryField(undefined)}
         />
       )}

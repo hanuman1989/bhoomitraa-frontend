@@ -37,10 +37,10 @@ const revoke = (items: UploadItem[]) =>
   );
 
 /**
- * The Upload form: the chosen pages (with their previews and upload state),
- * the optional details, and the report the pages go to (`reportId`, set after
- * the first page created it). Local previews are released when pages are
- * removed and when the dialog closes.
+ * The Upload form: the one chosen report file (with its preview and upload
+ * state), the optional details, and the report it goes to (`reportId`, set
+ * once the file created it). Local previews are released when the file is
+ * removed or replaced and when the dialog closes.
  */
 export function useUploadForm() {
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
@@ -55,7 +55,7 @@ export function useUploadForm() {
   }, [items]);
   useEffect(() => () => revoke(itemsRef.current), []);
 
-  /** A fresh form for a new report (`target` null) or for adding pages to `target`. */
+  /** A fresh form for a new report (`target` null) or for attaching a file to `target`. */
   function reset(target: number | null) {
     revoke(items);
     setItems([]);
@@ -65,29 +65,25 @@ export function useUploadForm() {
     setProblem("");
   }
 
-  /** Adds chosen files after checking type, size and the page limit (`saved` pages already on the report). */
-  function add(files: File[], limits: UploadLimits, saved: number) {
-    setProblem("");
-    const accepted: UploadItem[] = [];
-    let count = saved + items.filter((item) => item.status !== "done").length;
-    for (const file of files) {
-      if (count >= limits.max_files) {
-        setProblem(t("fileLimit", { max: limits.max_files }));
-        break;
-      }
-      const reason = fileProblem(file, limits);
-      if (reason) {
-        setProblem(
-          reason === "type"
-            ? t("fileType")
-            : t("fileSize", { max: Math.round(limits.max_file_kb / 1024) }),
-        );
-        continue;
-      }
-      accepted.push(uploadItem(file));
-      count += 1;
+  /**
+   * Chooses the report file after checking its type and size. A report has
+   * one file (a photo or a PDF), so a new choice replaces the one waiting.
+   */
+  function add(files: File[], limits: UploadLimits) {
+    const file = files[0];
+    if (!file) return;
+    const reason = fileProblem(file, limits);
+    if (reason) {
+      setProblem(
+        reason === "type"
+          ? t("fileType")
+          : t("fileSize", { max: Math.round(limits.max_file_kb / 1024) }),
+      );
+      return;
     }
-    setItems((current) => [...current, ...accepted]);
+    setProblem("");
+    revoke(items);
+    setItems([uploadItem(file)]);
   }
 
   function remove(id: string) {

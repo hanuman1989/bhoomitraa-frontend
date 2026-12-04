@@ -12,7 +12,7 @@ import {
   updateFertilizerRecommendationStatus,
 } from "@/actions/admin/fertilizerRecommendations";
 import type { FertilizerRecommendationListItem } from "@/types/admin/fertilizerRecommendation";
-import SeedConfirmDialog from "@/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedConfirmDialog";
+import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 
 export default function FertilizerRecommendationRowActions({
   recommendation,
@@ -147,7 +147,7 @@ export default function FertilizerRecommendationRowActions({
         </MenuItems>
       </Menu>
       {isOpen && (
-        <SeedConfirmDialog
+        <ProductConfirmDialog
           title={t(`actions.${operation}`)}
           description={`${t(`confirm.${operation}`, { name })}${failure ? ` ${failure}` : ""}`}
           confirmLabel={t(`actions.${operation}`)}

@@ -5,6 +5,7 @@ import type {
   FieldLayoutField,
   FieldLayoutOption,
 } from "@/types/account/cropTimeline";
+import { toDisplay } from "./layoutUnits";
 import type { LayoutValues, ValueProblem } from "./fieldLayoutForm";
 
 const control =
@@ -96,6 +97,32 @@ export default function FieldLayoutConfigForm({
               ? field.choices.find((choice) => choice.value === suggested)
                   ?.label
               : [suggested, field.unit_label].filter(Boolean).join(" ");
+          if (field.editable === false) {
+            return (
+              <div
+                key={field.key}
+                className="rounded-xl bg-gray-50 p-3 dark:bg-gray-800"
+              >
+                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  {field.label}
+                </p>
+                <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">
+                  {values[field.key]
+                    ? t("setByBhoomitraa", {
+                        value: [values[field.key], field.unit_label]
+                          .filter(Boolean)
+                          .join(" "),
+                      })
+                    : t("densityNotSet")}
+                </p>
+                {field.help_text && (
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    {field.help_text}
+                  </p>
+                )}
+              </div>
+            );
+          }
           return (
             <div key={field.key}>
               <label
@@ -112,6 +139,19 @@ export default function FieldLayoutConfigForm({
                   {field.label_alt}
                 </span>
               </label>
+              {field.key === "usable_area_pct" && (
+                <input
+                  type="range"
+                  min={field.min ?? 1}
+                  max={field.max ?? 100}
+                  step={field.step ?? 1}
+                  value={values[field.key] ?? field.default ?? 100}
+                  disabled={disabled}
+                  aria-label={field.label}
+                  onChange={(event) => onChange(field.key, event.target.value)}
+                  className="accent-success-600 mt-2 w-full"
+                />
+              )}
               <div className="mt-1 flex">
                 {field.type === "select" ? (
                   <select
@@ -139,7 +179,19 @@ export default function FieldLayoutConfigForm({
                       inputMode={
                         field.type === "integer" ? "numeric" : "decimal"
                       }
-                      step={field.type === "integer" ? 1 : "any"}
+                      step={
+                        field.step ?? (field.type === "integer" ? 1 : "any")
+                      }
+                      min={
+                        field.min === null
+                          ? undefined
+                          : toDisplay(field.min, field.display_unit)
+                      }
+                      max={
+                        field.max === null
+                          ? undefined
+                          : toDisplay(field.max, field.display_unit)
+                      }
                       value={values[field.key] ?? ""}
                       disabled={disabled}
                       aria-invalid={Boolean(error) || undefined}
@@ -157,6 +209,73 @@ export default function FieldLayoutConfigForm({
                   </>
                 )}
               </div>
+              {field.type === "integer" && (
+                <div className="mt-1 flex gap-2">
+                  <button
+                    type="button"
+                    disabled={
+                      disabled ||
+                      Number(
+                        values[field.key] || field.default || field.min || 1,
+                      ) <= Number(field.min ?? 1)
+                    }
+                    aria-label={t("decrease", { label: field.label })}
+                    onClick={() =>
+                      onChange(
+                        field.key,
+                        String(
+                          Math.max(
+                            field.min ?? 1,
+                            Number(
+                              values[field.key] ||
+                                field.default ||
+                                field.min ||
+                                1,
+                            ) - (field.step ?? 1),
+                          ),
+                        ),
+                      )
+                    }
+                    className="min-h-11 min-w-11 rounded-lg border border-gray-300 font-semibold dark:border-gray-600"
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      disabled ||
+                      Number(
+                        values[field.key] || field.default || field.min || 1,
+                      ) >= Number(field.max ?? 65535)
+                    }
+                    aria-label={t("increase", { label: field.label })}
+                    onClick={() =>
+                      onChange(
+                        field.key,
+                        String(
+                          Math.min(
+                            field.max ?? 65535,
+                            Number(
+                              values[field.key] ||
+                                field.default ||
+                                field.min ||
+                                1,
+                            ) + (field.step ?? 1),
+                          ),
+                        ),
+                      )
+                    }
+                    className="min-h-11 min-w-11 rounded-lg border border-gray-300 font-semibold dark:border-gray-600"
+                  >
+                    +
+                  </button>
+                </div>
+              )}
+              {field.help_text && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  {field.help_text}
+                </p>
+              )}
               {error && (
                 <p
                   id={`${id}-error`}

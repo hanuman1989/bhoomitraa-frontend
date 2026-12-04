@@ -21,12 +21,14 @@ export default function FieldLayoutPreview({
   distances,
   state,
   estimate,
+  plantsPerSupport,
 }: {
   layout: FieldLayoutOption | null;
   continuous: boolean;
   distances: string[];
   state: EstimateState;
   estimate: FieldLayoutEstimate | null;
+  plantsPerSupport?: number;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.fieldLayout");
   const waiting = {
@@ -56,6 +58,7 @@ export default function FieldLayoutPreview({
           <div className="bg-warning-25 rounded-xl p-3 dark:bg-gray-800">
             <FieldLayoutSchematic
               group={layout.preview_group}
+              plantsPerSupport={plantsPerSupport}
               continuous={continuous}
               distances={distances}
               label={estimate?.summary_label ?? layout.summary_label}
@@ -86,6 +89,14 @@ export default function FieldLayoutPreview({
               <p className="mt-1 font-semibold text-gray-950 dark:text-white">
                 {estimate?.estimate_label}
               </p>
+              {estimate?.warning_labels?.map((warning) => (
+                <p
+                  key={warning}
+                  className="text-warning-700 dark:text-warning-300 mt-2 text-sm"
+                >
+                  {warning}
+                </p>
+              ))}
               {estimate?.estimate_note && (
                 <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                   {estimate.estimate_note}

@@ -7,7 +7,6 @@ import type {
   FertilizerNutrientPayload,
   Fertilizer,
 } from "@/types/admin/fertilizer";
-import type { CropSeedRate } from "@/types/admin/cropSeedRate";
 
 export interface RecommendationOption {
   value: string;
@@ -28,7 +27,7 @@ export interface RecommendationNutrientPayload {
   nutrient_code: FertilizerNutrientPayload["nutrient_code"];
   recommended_quantity: string;
   unit_code: Fertilizer["default_unit_code"];
-  area_unit_code: CropSeedRate["area_unit_code"];
+  area_unit_code: "ha" | "acre";
 }
 export interface RecommendationNutrient extends RecommendationNutrientPayload {
   id: number;

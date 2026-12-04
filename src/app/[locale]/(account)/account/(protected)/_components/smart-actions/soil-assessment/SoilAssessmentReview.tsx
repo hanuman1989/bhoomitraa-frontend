@@ -89,6 +89,12 @@ export default function SoilAssessmentReview({
               {code ? (
                 <SoilAssessmentImage
                   imageKey={`${question.field}_${code}`}
+                  imageUrl={
+                    answer?.options?.find((option) => option.slug === code)
+                      ?.image_url ??
+                    question.options.find((option) => option.code === code)
+                      ?.image_url
+                  }
                   className="size-12"
                 />
               ) : (

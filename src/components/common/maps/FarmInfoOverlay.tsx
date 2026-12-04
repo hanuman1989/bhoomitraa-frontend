@@ -30,6 +30,7 @@ interface Props {
   onClose: () => void;
   onAction?: (action: FarmInfoAction, id: number) => void;
   children?: ReactNode;
+  presentation?: "anchored" | "irrigation";
 }
 
 /** One supported OverlayView host. React stays in the dashboard's provider tree. */
@@ -47,10 +48,18 @@ export default function FarmInfoOverlay({
   onClose,
   onAction,
   children,
+  presentation = "anchored",
 }: Props) {
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const overlayRef = useRef<MapsOverlay | null>(null);
-  const settings = useRef({ anchor, open, blocked, viewport, panelHeight });
+  const settings = useRef({
+    anchor,
+    open,
+    blocked,
+    viewport,
+    panelHeight,
+    presentation,
+  });
   const reveal = useRef(false);
   const previousFocus = useRef<HTMLElement | null>(null);
   const enabled = Boolean(farm && anchor);
@@ -74,6 +83,7 @@ export default function FarmInfoOverlay({
         rtl: rtl ?? document.documentElement.dir === "rtl",
       },
       panelHeight,
+      presentation,
     };
     // Explicit selection/focus permits one minimal reveal pan. A locale snapshot
     // starts with request=0 and preserves its restored viewport.
@@ -90,6 +100,7 @@ export default function FarmInfoOverlay({
     sidebarWidth,
     rtl,
     panelHeight,
+    presentation,
   ]);
 
   useEffect(() => {
@@ -149,6 +160,7 @@ export default function FarmInfoOverlay({
         height,
         reveal.current,
         headerHeight + 48,
+        current.presentation,
       );
       if (!layout) {
         host.hidden = true;
@@ -164,6 +176,8 @@ export default function FarmInfoOverlay({
       }
       const x = layout.x - pixel.x,
         y = layout.y - pixel.y;
+      pointer.hidden = layout.side === "docked";
+      dot.hidden = layout.side === "docked";
       host.style.left = `${divPixel.x}px`;
       host.style.top = `${divPixel.y}px`;
       host.style.width = `${layout.width}px`;

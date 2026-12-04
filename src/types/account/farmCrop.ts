@@ -59,7 +59,19 @@ export interface CropMapRecord {
   cultivated_area: string | null;
   area_unit: string | null;
 }
+/** Actual planting material recorded on a crop; never filled by density estimates. */
+export interface CropSeed {
+  id: number | null;
+  name: string | null;
+  source: string | null;
+  source_label: string | null;
+  quantity: string | null;
+  quantity_unit: string | null;
+  quantity_unit_label: string | null;
+  notes: string | null;
+}
 export interface CropCycle {
+  seed: CropSeed;
   id: number;
   status: CropStatus;
   revision: number;

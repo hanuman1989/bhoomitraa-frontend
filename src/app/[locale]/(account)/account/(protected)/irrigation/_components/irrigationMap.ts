@@ -1,7 +1,9 @@
 import type {
   Coordinates,
+  IrrigationAsset,
   IrrigationGeometry,
   IrrigationMapFeature,
+  IrrigationOptions,
   IrrigationPipelineType,
   IrrigationSourceType,
   IrrigationStatus,
@@ -17,12 +19,17 @@ export interface IrrigationLayers {
   sources: boolean;
   pipelines: boolean;
 }
-export type IrrigationMapAction = "details" | "edit";
+export type IrrigationMapAction = "details" | "edit" | "locate" | "retry";
 /** Published by the Irrigation Manager while it is open; the shell draws it on the dashboard map. */
 export interface IrrigationMapModel {
   /** Mapped assets matching the current filters, independent of list pagination. */
   features: readonly IrrigationMapFeature[];
   selectedId: string | null;
+  /** Marker clicks open the infobox; list selections can keep their details panel. */
+  popupOpen?: boolean;
+  selectedAsset?: IrrigationAsset | null;
+  detailsStatus?: "loading" | "ready" | "error";
+  options?: IrrigationOptions | null;
   view: IrrigationView;
   onSelect: (id: string | null) => void;
   onAction: (action: IrrigationMapAction, id: string) => void;
@@ -268,18 +275,16 @@ export const pipelinePatterns: Record<IrrigationPipelineType, PipelinePattern> =
     portable: "dotted",
     other: "dashDot",
   };
-/** Marker glyphs; the same drawings as the src/icons irrigation icons (24×24, stroked). */
-const sourceGlyphs: Record<IrrigationSourceType, string> = {
-  borewell: "M12 3v12M8 3h8M9 7h6M8.5 18a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0",
-  open_well: "M5 8a7 3 0 1 0 14 0a7 3 0 1 0-14 0M5 8v9a7 3 0 0 0 14 0V8",
-  canal: "M2 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0",
-  pond: "M3 15a9 4 0 1 0 18 0a9 4 0 1 0-18 0M12 3c-2 3-3 5-3 6.5a3 3 0 0 0 6 0C15 8 14 6 12 3z",
-  tank: "M6 4h12v9H6zM8 13l-2 7M16 13l2 7M6 8h12",
-  river: "M3 5c5 1 3 6 8 7s3 6 9 7M8 4c4 1 3 5 7 6s3 5 6 6",
-  reservoir: "M3 20h18M5 20V9l14-4v15M8 13h8M8 16h8",
-  rainwater_collection:
-    "M7 13a4 4 0 0 1 .6-8 5 5 0 0 1 9.4 1.5A3.3 3.3 0 0 1 17 13zM9 16v3M13 16v4M17 16v3",
-  other: "M12 3c-3 4-6 7.5-6 11a6 6 0 0 0 12 0c0-3.5-3-7-6-11z",
+const sourcePinImages: Record<IrrigationSourceType, string> = {
+  borewell: "/images/irrigation/map-pins/borewell.png",
+  open_well: "/images/irrigation/map-pins/open_well.png",
+  canal: "/images/irrigation/map-pins/canal.png",
+  pond: "/images/irrigation/map-pins/pond.png",
+  tank: "/images/irrigation/map-pins/water_tank.png",
+  river: "/images/irrigation/map-pins/river.png",
+  reservoir: "/images/irrigation/map-pins/reservoir.png",
+  rainwater_collection: "/images/irrigation/map-pins/rainwater_collection.png",
+  other: "/images/irrigation/map-pins/other.png",
 };
 const PIN = "M0 0C-3-8-14-13-14-24a14 14 0 1 1 28 0C14-13 3-8 0 0z";
 const svgIcon = (svg: string, scale = 1) => ({
@@ -289,32 +294,19 @@ const svgIcon = (svg: string, scale = 1) => ({
   anchorX: Math.round(24 * scale),
   anchorY: Math.round(48 * scale),
 });
-/**
- * A blue pin with the source type's glyph and a status dot. Inactive pins are
- * faded, and every pin fades while another location is being edited.
- */
+/** Source types use their individual map-pin artwork; selection enlarges the pin. */
 export function sourceMarkerIcon(
   type: IrrigationSourceType,
-  status: IrrigationStatus,
   selected: boolean,
-  faded = false,
 ) {
-  const fill = selected
-    ? IRRIGATION_COLORS.waterSelected
-    : IRRIGATION_COLORS.water;
-  const opacity = faded ? 0.35 : status === "inactive" ? 0.5 : 1;
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="50" viewBox="-24 -48 48 50">` +
-    `<g opacity="${opacity}">` +
-    (selected
-      ? `<circle cy="-24" r="22" fill="${IRRIGATION_COLORS.water}" fill-opacity=".22"/>`
-      : "") +
-    `<path d="${PIN}" fill="${fill}" stroke="#fff" stroke-width="2"/>` +
-    `<circle cy="-24" r="10.5" fill="#fff"/>` +
-    `<g transform="translate(-7 -31) scale(.583)" fill="none" stroke="${fill}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${sourceGlyphs[type] ?? sourceGlyphs.other}"/></g>` +
-    `<circle cx="11" cy="-36" r="4.5" fill="${IRRIGATION_STATUS_COLORS[status]}" stroke="#fff" stroke-width="1.5"/>` +
-    `</g></svg>`;
-  return svgIcon(svg, selected ? 1.2 : 1);
+  const scale = selected ? 1.2 : 1;
+  return {
+    url: sourcePinImages[type],
+    width: Math.round(48 * scale),
+    height: Math.round(50 * scale),
+    anchorX: Math.round(24 * scale),
+    anchorY: Math.round(48 * scale),
+  };
 }
 /** The unsaved marker while picking a location: an orange pin that can be dragged. */
 export function draftMarkerIcon() {

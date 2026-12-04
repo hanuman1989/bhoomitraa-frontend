@@ -35,6 +35,11 @@ export default function SoilAssessmentConditionConfirm({
         {code && (
           <SoilAssessmentImage
             imageKey={`${question.field}_${code}`}
+            imageUrl={
+              previous?.options?.find((option) => option.slug === code)
+                ?.image_url ??
+              question.options.find((option) => option.code === code)?.image_url
+            }
             className="size-14"
           />
         )}

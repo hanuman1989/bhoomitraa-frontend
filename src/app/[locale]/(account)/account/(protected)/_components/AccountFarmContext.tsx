@@ -25,7 +25,10 @@ export interface AccountFarmWorkspace {
   status: "loading" | "ready" | "error";
   selectedFarmId: number | null;
   selectFarm: (id: number) => void;
-  openFarm: (farm?: Farm) => void;
+  /** Opens Add Farm, or Edit Farm for `farm` at `step` (0 information, 1 location, 2 boundary). */
+  openFarm: (farm?: Farm, options?: { step?: number }) => void;
+  /** Opens the one Farm Details dialog, from the map infobox or the Farm Manager. */
+  openFarmDetails: (id: number) => void;
   refresh: () => void;
   revision: number;
   crops: {
@@ -51,8 +54,9 @@ export interface AccountFarmWorkspace {
     assets: readonly IrrigationMapFeature[];
     /** Reloads `assets` after an asset is added, changed or deleted. */
     refresh: () => void;
-    /** An asset tapped on another page's map, for the Irrigation Manager to open. */
+    /** An explicit infobox action for the Irrigation Manager to open. */
     requestedId: string | null;
+    requestedAction?: "details" | "edit";
     clearRequest: () => void;
     /** The Irrigation Manager publishes what the map shows; null removes it. */
     publish: (model: IrrigationMapModel | null) => void;

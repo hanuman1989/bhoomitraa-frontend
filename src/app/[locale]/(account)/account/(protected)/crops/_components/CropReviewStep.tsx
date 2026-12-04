@@ -1,4 +1,5 @@
 "use client";
+import CropDetailsSeed from "../../_components/smart-actions/crop-details/CropDetailsSeed";
 import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslations, useLocale } from "next-intl";
@@ -152,6 +153,7 @@ export default function CropReviewStep({
           )}
         </CropSection>
       </div>
+      <CropDetailsSeed seed={crop.seed} />
       {Object.keys(crop.validation_issues).length > 0 && onFinalize && (
         <CropNotice error>
           {Object.values(crop.validation_issues).flat().join(" ")}

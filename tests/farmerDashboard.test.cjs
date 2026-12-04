@@ -43,6 +43,8 @@ function load(file, dependencies = {}, globals = {}) {
       if (name === "../crops/_components/CropWizardDialog") return "CropDialog";
       if (name === "../crops/_components/CropDetailsDialog")
         return "CropDetails";
+      if (name === "../farms/_components/farmDetails/FarmDetailsDialog")
+        return "FarmDetails";
       if (name === "../crop-timeline/_components/CropTimelineDialog")
         return "CropTimelineDialog";
       if (name === "../crops/_components/CropDeleteConfirm")
@@ -1723,6 +1725,7 @@ function shellHarness({
   loadWorkspace,
   loadSummary,
   loadIrrigation,
+  loadIrrigationAsset,
 } = {}) {
   const runtime = hooks();
   const sessionStorage = storage();
@@ -1760,9 +1763,11 @@ function shellHarness({
       "@/hooks/useUserAuth": {
         useUserAuth: () => auth,
       },
-      ...(loadIrrigation && {
+      ...((loadIrrigation || loadIrrigationAsset) && {
         "@/actions/account/irrigation": {
-          getIrrigationWorkspace: loadIrrigation,
+          getIrrigationWorkspace: loadIrrigation ?? (async () => ({})),
+          getIrrigationAsset:
+            loadIrrigationAsset ?? (async () => ({ success: false })),
         },
       }),
       "@/i18n/navigation": {
@@ -3116,7 +3121,7 @@ test("irrigation layers draw on the dashboard map when passed; location editing 
   assert.equal(farmStyle().visible, false);
   assert.equal(farmStyle().clickable, true);
 
-  // Map view: the selected asset gets the shared popup, anchored on the asset.
+  // Marker selections show an anchored popup in Combined and Map views.
   const popup = () =>
     nodes(tree).find(
       (node) =>
@@ -3126,6 +3131,12 @@ test("irrigation layers draw on the dashboard map when passed; location editing 
   h.props.irrigation = {
     ...h.props.irrigation,
     model: { ...model, selectedId: "7" },
+  };
+  tree = h.render();
+  assert.equal(popup().props.open, true);
+  h.props.irrigation = {
+    ...h.props.irrigation,
+    model: { ...model, selectedId: "7", popupOpen: false },
   };
   tree = h.render();
   assert.equal(popup().props.open, false);
@@ -3212,7 +3223,7 @@ test("starting a boundary or changing route closes an open map action group; zoo
   h.runtime.cleanup();
 });
 
-test("every page's map shows all irrigation assets with their layer toggles; a tapped asset opens in the Irrigation Manager", async () => {
+test("every page's map opens the irrigation infobox in place; only Details navigates to the manager", async () => {
   const requests = [];
   let fail = false;
   const borewell = {
@@ -3229,8 +3240,19 @@ test("every page's map shows all irrigation assets with their layer toggles; a t
     },
   };
   const h = shellHarness({
+    loadIrrigationAsset: async (id) => ({
+      success: true,
+      data: { id, name: "Main Borewell", depth_meters: "60.00" },
+    }),
     loadIrrigation: async (filters, parts) => {
       requests.push([clone(filters), [...parts]]);
+      if (parts.includes("options"))
+        return {
+          options: {
+            success: true,
+            data: { source_types: [{ key: "borewell", supports_depth: true }] },
+          },
+        };
       return fail
         ? { map: { success: false, message: "failed" } }
         : {
@@ -3272,12 +3294,30 @@ test("every page's map shows all irrigation assets with their layer toggles; a t
   assert.equal(get("Map").props.irrigation.layers.farms, true);
   assert.equal(get("Map").props.selectedFarmId, 1);
 
-  // A tap opens the Irrigation Manager, which receives the asset to select.
+  // A marker tap stays on the current map and loads the actual asset details.
   h.routes.length = 0;
   get("Map").props.irrigation.model.onSelect("7");
   tree = h.render();
+  assert.deepEqual(h.routes, []);
+  assert.equal(context().requestedId, null);
+  assert.equal(get("Map").props.irrigation.model.selectedId, "7");
+  assert.equal(get("Map").props.irrigation.model.detailsStatus, "loading");
+  await tick();
+  tree = h.render();
+  assert.equal(
+    get("Map").props.irrigation.model.selectedAsset.depth_meters,
+    "60.00",
+  );
+  assert.equal(get("Map").props.irrigation.model.detailsStatus, "ready");
+  assert.equal(
+    get("Map").props.irrigation.model.options.source_types[0].supports_depth,
+    true,
+  );
+  get("Map").props.irrigation.model.onAction("details", "7");
+  tree = h.render();
   assert.deepEqual(h.routes, ["/account/irrigation"]);
   assert.equal(context().requestedId, "7");
+  assert.equal(context().requestedAction, "details");
   assert.equal(get("Map").props.selectedFarmId, null);
   tree = h.visit("/account/irrigation");
   assert.equal(context().requestedId, "7");
@@ -3320,7 +3360,7 @@ test("every page's map shows all irrigation assets with their layer toggles; a t
   h.render();
   await tick();
   tree = h.render();
-  assert.equal(requests.length, 2);
+  assert.equal(requests.filter(([, parts]) => parts.includes("map")).length, 2);
   assert.deepEqual(get("Map").props.irrigation.model.features, [borewell]);
   h.runtime.cleanup();
 
@@ -3349,4 +3389,91 @@ test("every page's map shows all irrigation assets with their layer toggles; a t
   assert.deepEqual(failing.notices.at(-1), ["error", "errors.loadFailed"]);
   assert.equal(attempts.length, 2);
   failing.runtime.cleanup();
+});
+
+test("irrigation infobox ignores stale lookups, retries failures, closes, locates and hands Edit to the manager", async () => {
+  const sources = ["7", "8"].map((id) => ({
+    type: "Feature",
+    id,
+    geometry: { type: "Point", coordinates: [75.8 + Number(id) / 100, 26.9] },
+    properties: {
+      name: `Well ${id}`,
+      asset_type: "source",
+      source_type: "open_well",
+      status: "operational",
+      type_label: "Open Well",
+      status_label: "Operational",
+    },
+  }));
+  const pending = [];
+  const options = {
+    source_types: [{ key: "open_well", supports_depth: true }],
+  };
+  const h = shellHarness({
+    loadIrrigation: async (_filters, parts) =>
+      parts.includes("options")
+        ? { options: { success: true, data: options } }
+        : {
+            map: {
+              success: true,
+              data: { type: "FeatureCollection", features: sources },
+            },
+          },
+    loadIrrigationAsset: (id) =>
+      new Promise((resolve) => pending.push({ id, resolve })),
+  });
+  h.render();
+  await tick();
+  let tree = h.render();
+  const get = (type) => nodes(tree).find((node) => node.type === type);
+  const model = () => get("Map").props.irrigation.model;
+  model().onSelect("7");
+  tree = h.render();
+  model().onSelect("8");
+  tree = h.render();
+  assert.deepEqual(
+    pending.map((request) => request.id),
+    ["7", "8"],
+  );
+  pending[1].resolve({ success: false, message: "Unavailable" });
+  await tick();
+  tree = h.render();
+  assert.equal(model().selectedId, "8");
+  assert.equal(model().detailsStatus, "error");
+  model().onAction("retry", "8");
+  tree = h.render();
+  assert.equal(model().detailsStatus, "loading");
+  const asset = { id: "8", name: "Current well", depth_meters: "100.00" };
+  pending[2].resolve({ success: true, data: asset });
+  await tick();
+  tree = h.render();
+  assert.equal(model().selectedAsset, asset);
+  pending[0].resolve({ success: true, data: { id: "7", name: "Older well" } });
+  await tick();
+  tree = h.render();
+  assert.equal(model().selectedAsset, asset);
+  assert.equal(model().options, options);
+  assert.deepEqual(h.routes, []);
+
+  const fits = [];
+  get("Map").props.ref.current = {
+    fit: (positions) => fits.push(clone(positions)),
+  };
+  model().onAction("locate", "8");
+  assert.deepEqual(fits, [[{ lat: 26.9, lng: 75.88 }]]);
+  assert.deepEqual(h.routes, []);
+  model().onSelect(null);
+  tree = h.render();
+  assert.equal(model().selectedId, null);
+  assert.equal(model().selectedAsset, undefined);
+  model().onSelect("8");
+  tree = h.render();
+  model().onAction("edit", "8");
+  tree = h.render();
+  assert.deepEqual(h.routes, ["/account/irrigation"]);
+  const context = get("FarmWorkspace").props.value.irrigation;
+  assert.equal(context.requestedId, "8");
+  assert.equal(context.requestedAction, "edit");
+  assert.equal(model().selectedId, null);
+  h.runtime.cleanup();
 });

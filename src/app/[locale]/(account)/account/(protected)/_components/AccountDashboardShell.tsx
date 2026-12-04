@@ -35,7 +35,10 @@ import type {
   CropStatus,
 } from "@/types/account/farmCrop";
 import { getCropMap } from "@/actions/account/farm-crops";
-import { getIrrigationWorkspace } from "@/actions/account/irrigation";
+import {
+  getIrrigationAsset,
+  getIrrigationWorkspace,
+} from "@/actions/account/irrigation";
 import type { CropInfoAction } from "@/components/common/maps/CropInfoWindow";
 import type { FarmInfoAction } from "@/components/common/maps/FarmInfoWindow";
 import CropWizardDialog from "../crops/_components/CropWizardDialog";
@@ -44,6 +47,7 @@ import CropTimelineDialog from "../crop-timeline/_components/CropTimelineDialog"
 import CropDeleteConfirm from "../crops/_components/CropDeleteConfirm";
 import { AccountFarmContext } from "./AccountFarmContext";
 import AddFarmDialog from "../farms/_components/AddFarmDialog";
+import FarmDetailsDialog from "../farms/_components/farmDetails/FarmDetailsDialog";
 import BoundaryConfirmDialog from "@/components/common/maps/BoundaryConfirmDialog";
 import type { FarmSatelliteSources } from "@/components/common/maps/farmStaticMap";
 import DashboardMap from "./DashboardMap";
@@ -79,8 +83,10 @@ import type {
 } from "./dashboardTypes";
 import type {
   IrrigationAssetType,
+  IrrigationAsset,
   IrrigationGeometry,
   IrrigationMapFeature,
+  IrrigationOptions,
 } from "@/types/account/irrigation";
 import {
   defaultIrrigationLayers,
@@ -91,6 +97,7 @@ import {
   type IrrigationEditorRequest,
   type IrrigationLayers,
   type IrrigationMapModel,
+  type IrrigationMapAction,
 } from "../irrigation/_components/irrigationMap";
 
 const emptyFarms: readonly DashboardFarm[] = [];
@@ -99,8 +106,6 @@ const emptyFarms: readonly DashboardFarm[] = [];
 const FAB_TOP_WITH_ZOOM = 156;
 const FAB_TOP = 64;
 const noIrrigationAssets: readonly IrrigationMapFeature[] = [];
-// Outside the Irrigation Manager no asset is selected, so its popup never opens.
-const noIrrigationAction = () => {};
 const getViewport = () => ({
   height: window.visualViewport?.height ?? window.innerHeight,
   width: window.innerWidth,
@@ -195,10 +200,39 @@ export default function AccountDashboardShell({
     () => setIrrigationRevision((value) => value + 1),
     [],
   );
-  // An asset tapped on another page's map, which the Irrigation Manager opens.
-  const [irrigationRequest, setIrrigationRequest] = useState<string | null>(
-    null,
-  );
+  // Only explicit Details/Edit actions navigate away from the map infobox.
+  const [irrigationRequest, setIrrigationRequest] = useState<{
+    id: string;
+    action: "details" | "edit";
+  } | null>(null);
+  const [irrigationPopup, setIrrigationPopup] = useState<{
+    id: string;
+    ownerId: number;
+    pathname: string;
+  } | null>(null);
+  const [irrigationPopupRevision, setIrrigationPopupRevision] = useState(0);
+  const [irrigationPopupResult, setIrrigationPopupResult] = useState<{
+    id: string;
+    ownerId: number;
+    locale: string;
+    asset: IrrigationAsset | null;
+    options: IrrigationOptions | null;
+    status: "ready" | "error";
+  } | null>(null);
+  const irrigationPopupId =
+    irrigationPopup &&
+    irrigationPopup.ownerId === user?.id &&
+    irrigationPopup.pathname === pathname &&
+    route.activeModule !== "irrigation" &&
+    dashboardAssets.some((feature) => feature.id === irrigationPopup?.id)
+      ? irrigationPopup.id
+      : null;
+  const popupDetails =
+    irrigationPopupResult?.id === irrigationPopupId &&
+    irrigationPopupResult?.ownerId === user?.id &&
+    irrigationPopupResult?.locale === locale
+      ? irrigationPopupResult
+      : null;
   const clearIrrigationRequest = useCallback(
     () => setIrrigationRequest(null),
     [],
@@ -249,13 +283,23 @@ export default function AccountDashboardShell({
     farm?: Farm;
     boundary?: BoundaryDraft;
     fromDraft?: boolean;
+    startStep?: number;
   } | null>(null);
+  const [farmDetails, setFarmDetails] = useState<{ id: number } | null>(null);
+  const openFarmDetails = useCallback(
+    (id: number) => setFarmDetails({ id }),
+    [],
+  );
   const draw = useBoundaryDraw(user?.id);
   const drawActive = draw.mode !== "idle";
   const [confirmClear, setConfirmClear] = useState(false);
   const panelCollapsedForDraw = useRef(false);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
-  const openFarm = useCallback((farm?: Farm) => setFarmDialog({ farm }), []);
+  const openFarm = useCallback(
+    (farm?: Farm, options: { step?: number } = {}) =>
+      setFarmDialog({ farm, startStep: options.step }),
+    [],
+  );
   const [cropRevision, setCropRevision] = useState(0);
   const refreshCrops = useCallback(
     () => setCropRevision((value) => value + 1),
@@ -350,6 +394,44 @@ export default function AccountDashboardShell({
       active = false;
     };
   }, [user?.id, irrigationRevision, locale]);
+  useEffect(() => {
+    if (!irrigationPopupId || !user?.id) return;
+    const id = irrigationPopupId;
+    const ownerId = user.id;
+    let active = true;
+    startTransition(async () => {
+      const [result, workspace] = await Promise.all([
+        getIrrigationAsset(id).catch(() => null),
+        getIrrigationWorkspace({}, ["options"]).catch(() => null),
+      ]);
+      if (!active) return;
+      setIrrigationPopupResult({
+        id,
+        ownerId,
+        locale,
+        asset: result?.success ? (result.data ?? null) : null,
+        options: workspace?.options?.success
+          ? (workspace.options.data ?? null)
+          : null,
+        status: result?.success && result.data ? "ready" : "error",
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    irrigationPopupId,
+    user?.id,
+    locale,
+    irrigationRevision,
+    irrigationPopupRevision,
+  ]);
+  useEffect(() => {
+    startTransition(() => {
+      setIrrigationPopup(null);
+      setIrrigationPopupResult(null);
+    });
+  }, [pathname, user?.id]);
   // A tap whose navigation was overtaken by another route must not open later.
   useEffect(() => {
     if (route.activeModule !== "irrigation")
@@ -559,6 +641,7 @@ export default function AccountDashboardShell({
   }, []);
   const selectFarm = useCallback(
     (id: number) => {
+      setIrrigationPopup(null);
       setSelectedCrop(null);
       showFarmLayer();
       dispatch({ type: "select-farm", id });
@@ -574,6 +657,7 @@ export default function AccountDashboardShell({
   );
   const selectCrop = useCallback(
     (record: CropCycle | CropMapRecord) => {
+      setIrrigationPopup(null);
       const known = cropMap.records.find((crop) => crop.id === record.id);
       const selected: CropMapRecord =
         "crop_name" in record
@@ -613,26 +697,66 @@ export default function AccountDashboardShell({
     },
     [cropMap.records, selectCrop],
   );
-  // Like a farm or crop, a tapped asset opens in its manager, selected.
-  const openIrrigationAsset = useCallback(
+  const selectIrrigationAsset = useCallback(
     (id: string | null) => {
-      if (!id) return;
+      if (!id || !user?.id) {
+        setIrrigationPopup(null);
+        return;
+      }
       setSelectedCrop(null);
       dispatch({ type: "select-farm", id: null });
-      setIrrigationRequest(id);
-      navigate("irrigation");
+      setIrrigationPopup({ id, ownerId: user.id, pathname });
     },
-    [navigate],
+    [user, pathname],
+  );
+  const locateIrrigation = useCallback(
+    (assetType: IrrigationAssetType, geometry: IrrigationGeometry) => {
+      const layer = assetType === "source" ? "sources" : "pipelines";
+      if (!irrigationLayers[layer])
+        setIrrigationLayers({ ...irrigationLayers, [layer]: true });
+      const positions = geometryPositions(geometry);
+      // Wait for a view change to resize the panel, so the asset isn't behind it.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => map.current?.fit(positions)),
+      );
+    },
+    [irrigationLayers, setIrrigationLayers],
+  );
+  const irrigationPopupAction = useCallback(
+    (action: IrrigationMapAction, id: string) => {
+      if (action === "retry") {
+        setIrrigationPopupResult(null);
+        setIrrigationPopupRevision((value) => value + 1);
+      } else if (action === "locate") {
+        const feature = dashboardAssets.find((item) => item.id === id);
+        if (feature)
+          locateIrrigation(feature.properties.asset_type, feature.geometry);
+      } else {
+        setIrrigationPopup(null);
+        setIrrigationRequest({ id, action });
+        navigate("irrigation");
+      }
+    },
+    [dashboardAssets, navigate, locateIrrigation],
   );
   const dashboardIrrigation = useMemo<IrrigationMapModel>(
     () => ({
       features: dashboardAssets,
-      selectedId: null,
+      selectedId: irrigationPopupId,
+      selectedAsset: popupDetails?.asset,
+      detailsStatus: popupDetails?.status ?? "loading",
+      options: popupDetails?.options,
       view: "combined",
-      onSelect: openIrrigationAsset,
-      onAction: noIrrigationAction,
+      onSelect: selectIrrigationAsset,
+      onAction: irrigationPopupAction,
     }),
-    [dashboardAssets, openIrrigationAsset],
+    [
+      dashboardAssets,
+      irrigationPopupId,
+      popupDetails,
+      selectIrrigationAsset,
+      irrigationPopupAction,
+    ],
   );
   const farmAction = useCallback(
     (action: FarmInfoAction, id: number) => {
@@ -643,9 +767,9 @@ export default function AccountDashboardShell({
       } else if (action === "edit-farm") {
         const farm = workspace.farms.find((f) => f.id === id);
         if (farm) openFarm(farm);
-      } else if (action === "farm-details") selectFarm(id);
+      } else if (action === "farm-details") openFarmDetails(id);
     },
-    [openCrop, router, workspace.farms, openFarm, selectFarm],
+    [openCrop, router, workspace.farms, openFarm, openFarmDetails],
   );
   const cropAction = useCallback(
     (action: CropInfoAction, id: number) => {
@@ -709,6 +833,7 @@ export default function AccountDashboardShell({
       !state.fabGroup &&
       !state.sidebarOpen &&
       !farmDialog &&
+      !farmDetails &&
       !confirmClear,
     { complete: completeDraw, undo: undoDraw, clear: clearDraw },
   );
@@ -779,19 +904,6 @@ export default function AccountDashboardShell({
     });
     return true;
   }
-  function locateIrrigation(
-    assetType: IrrigationAssetType,
-    geometry: IrrigationGeometry,
-  ) {
-    const layer = assetType === "source" ? "sources" : "pipelines";
-    if (!irrigationLayers[layer])
-      setIrrigationLayers({ ...irrigationLayers, [layer]: true });
-    const positions = geometryPositions(geometry);
-    // Wait for a view change to resize the panel, so the asset isn't behind it.
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => map.current?.fit(positions)),
-    );
-  }
   function fitIrrigation() {
     const positions = (irrigationMap?.features ?? dashboardAssets)
       .filter(
@@ -831,6 +943,7 @@ export default function AccountDashboardShell({
         selectedFarmId: state.selectedFarmId,
         selectFarm,
         openFarm,
+        openFarmDetails,
         refresh,
         revision,
         crops: {
@@ -848,7 +961,8 @@ export default function AccountDashboardShell({
         irrigation: {
           assets: dashboardAssets,
           refresh: refreshIrrigation,
-          requestedId: irrigationRequest,
+          requestedId: irrigationRequest?.id ?? null,
+          requestedAction: irrigationRequest?.action,
           clearRequest: clearIrrigationRequest,
           publish: setIrrigationModel,
           mapStatus: mapReady ? "ready" : mapFailed ? "error" : "loading",
@@ -879,6 +993,7 @@ export default function AccountDashboardShell({
               sidebarWidth={state.sidebarOpen ? sidebarWidth : 0}
               automaticViewportBlocked={
                 Boolean(farmDialog) ||
+                Boolean(farmDetails) ||
                 Boolean(cropDialog) ||
                 Boolean(cropDetails) ||
                 Boolean(cropTimeline) ||
@@ -1072,6 +1187,7 @@ export default function AccountDashboardShell({
             profile={user?.farmer_profile ?? null}
             farm={farmDialog.farm}
             initialBoundary={farmDialog.boundary}
+            startStep={farmDialog.startStep}
             onClose={() => setFarmDialog(null)}
             onSaved={(farm) => {
               if (farmDialog.fromDraft) leaveDraw();
@@ -1103,6 +1219,13 @@ export default function AccountDashboardShell({
               };
               requestAnimationFrame(() => map.current?.focus(selected));
             }}
+          />
+        )}
+        {farmDetails && (
+          <FarmDetailsDialog
+            key={farmDetails.id}
+            id={farmDetails.id}
+            onClose={() => setFarmDetails(null)}
           />
         )}
         {confirmClear && (

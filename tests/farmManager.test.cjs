@@ -743,7 +743,7 @@ test("thumbnails reuse workspace geometry by farm ID only when the row omits it,
   result = preview({ ...props, farms: [{ ...row, id: 99 }] });
   assert.equal(result.boundary, undefined);
 });
-test("the farm menu offers Soil Assessment between Edit Farm and the status change, and opens it for the whole farm", () => {
+test("the farm menu offers View Farm Details first and Soil Assessment between Edit Farm and the status change", () => {
   const Component = load(feature + "FarmList.tsx", {
     "next-intl": intl,
     "@headlessui/react": Object.fromEntries(
@@ -764,11 +764,13 @@ test("the farm menu offers Soil Assessment between Edit Farm and the status chan
     is_active: true,
   };
   const opened = [];
+  const details = [];
   const tree = Component({
     farms: [farm],
     selectedId: null,
     busyId: null,
     onSelect() {},
+    onDetails: (id) => details.push(id),
     onEdit() {},
     onSoilAssessment: (value) => opened.push(value.id),
     onStatus() {},
@@ -777,10 +779,12 @@ test("the farm menu offers Soil Assessment between Edit Farm and the status chan
     .filter((node) => node.type === "MenuItem")
     .map((item) => nodes(item).find((node) => node.type === "button"));
   assert.deepEqual(
-    items.map((button) => button.props.children),
-    ["editFarm", "soilAssessment", "deactivateFarm"],
+    items.map((button) => [button.props.children].flat().at(-1)),
+    ["open", "editFarm", "soilAssessment", "deactivateFarm"],
   );
-  items[1].props.onClick();
+  items[0].props.onClick();
+  assert.deepEqual(details, [4]);
+  items[2].props.onClick();
   assert.deepEqual(opened, [4]);
 
   const manager = fs.readFileSync(feature + "FarmManager.tsx", "utf8");
@@ -1122,6 +1126,7 @@ function wizardHarness({
   boundary = farm?.boundary,
   saveResult,
   trigger,
+  startStep,
   unitMetadata = areaFixture.metadata,
 } = {}) {
   const runtime = hooks(),
@@ -1219,6 +1224,7 @@ function wizardHarness({
   }).default;
   const props = {
     farm,
+    startStep,
     profile: profile ?? {
       state_id: 1,
       district_id: 2,
@@ -1446,6 +1452,19 @@ test("edit opens every step for direct navigation, including Review without an o
   assert.equal(h.calls.length, 1);
   assert.equal(h.calls[0][2], savedFarm.id);
   assert.equal(h.calls[0][0].boundary, null);
+});
+
+test("Edit Farm opens at the step Farm Details asks for; Add Farm always starts at step 1", () => {
+  for (const step of [0, 1, 2]) {
+    const h = wizardHarness({ farm: savedFarm, startStep: step });
+    assert.equal(h.get("Stepper").props.step, step);
+    assert.equal(h.get("Stepper").props.reached, 3);
+    // The boundary step is mounted only once it is visited.
+    assert.equal(Boolean(h.get("Boundary")), step === 2);
+  }
+  const add = wizardHarness({ startStep: 2 });
+  assert.equal(add.get("Stepper").props.step, 0);
+  assert.equal(add.get("Boundary"), undefined);
 });
 
 test("edit step jumps preserve a saved boundary and unsaved form changes", async () => {

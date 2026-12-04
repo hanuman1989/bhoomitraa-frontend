@@ -1,3 +1,7 @@
+import type {
+  SoilAssessmentType,
+  SoilConcurrency,
+} from "@/types/soilAssessment";
 import "server-only";
 import { apiRequest } from "@/lib/api/request";
 import type { ApiResponse, PaginatedResponse } from "@/types/api";
@@ -117,6 +121,11 @@ export const accountCropTimelineAPI = {
       `/account/crop-activity-notes/${noteId}`,
       { audience: "web", method: "DELETE" },
     ),
+  soilAssessmentTypes: () =>
+    apiRequest<ApiResponse<SoilAssessmentType[]>>(
+      "/account/soil-assessment-types",
+      { audience: "web" },
+    ),
   soilAssessment: (target: SoilAssessmentTarget) =>
     apiRequest<ApiResponse<SoilAssessmentSmartAction>>(soil(target), {
       audience: "web",
@@ -166,11 +175,11 @@ export const accountCropTimelineAPI = {
   finalizeSoilAssessment: (
     target: SoilAssessmentTarget,
     draftId: number,
-    revision: number,
+    concurrency: SoilConcurrency,
   ) =>
     apiRequest<ApiResponse<SoilAssessmentFinalizeData | SoilAssessmentSaved>>(
       `${soilDraft(target, draftId)}/finalize`,
-      { audience: "web", method: "POST", data: { revision } },
+      { audience: "web", method: "POST", data: concurrency },
     ),
   discardSoilAssessmentDraft: (target: SoilAssessmentTarget, draftId: number) =>
     apiRequest<ApiResponse<SoilAssessmentSmartAction>>(

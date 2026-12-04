@@ -1,5 +1,6 @@
 "use client";
 import type { CropDetailsSmartAction } from "@/types/account/cropTimeline";
+import CropDetailsSeed from "./CropDetailsSeed";
 import CropDetailsHero from "./CropDetailsHero";
 import CropDetailsDates from "./CropDetailsDates";
 import CropDetailsProgress from "./CropDetailsProgress";
@@ -25,6 +26,7 @@ export default function CropDetailsContent({
         season={details.season}
         farm={details.farm}
       />
+      <CropDetailsSeed seed={details.seed} />
       <CropDetailsDates dates={details.dates} />
       <CropDetailsProgress
         stage={details.stage}

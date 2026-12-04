@@ -1,0 +1,5096 @@
+{
+  "status": "Frontend implementation completed for the verified backend contract; see completion report for remaining global checks and manual validation.",
+  "sources": [
+    "AGENTS.md",
+    "SMART_ACTIONS.md",
+    "docs/seeds-changes/claude-code-prompt-seed-refactor-layout-density-frontend.md",
+    "docs/seeds-changes/seed-refactor-layout-density-api-handoff.md",
+    "../documents/swoing method and field layout/claude-code-prompt-field-layout-frontend.md",
+    "../bhoomitraa-backend/SMART_ACTIONS.md",
+    "../bhoomitraa-backend/docs/seeds-changes/seed-management-final-database-structure.md"
+  ],
+  "deleteFiles": [
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/create/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/error.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/loading.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/[id]/edit/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/[id]/not-found.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/[id]/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateDetails.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateEditor.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateForm.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateHeader.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRatesContent.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRatesFilters.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRatesList.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/create/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/error.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/loading.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/[id]/edit/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/[id]/not-found.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/[id]/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/[id]/report/route.ts",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotDetails.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotEditor.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotHeader.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsContent.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsFilters.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsList.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/create/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/error.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/loading.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/[id]/edit/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/[id]/not-found.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/[id]/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceDetails.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceEditor.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceForm.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceHeader.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPricesContent.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPricesFilters.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPricesList.tsx",
+    "src/actions/admin/cropSeedRates.ts",
+    "src/lib/apis/admin/cropSeedRates.ts",
+    "src/types/admin/cropSeedRate.ts",
+    "src/actions/admin/seedLots.ts",
+    "src/lib/apis/admin/seedLots.ts",
+    "src/types/admin/seedLot.ts",
+    "src/actions/admin/seedPrices.ts",
+    "src/lib/apis/admin/seedPrices.ts",
+    "src/types/admin/seedPrice.ts",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/[id]/step/[step]/page.tsx"
+  ],
+  "sharedMoves": [
+    {
+      "from": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedConfirmDialog.tsx",
+      "to": "src/components/admin/common/ProductConfirmDialog.tsx",
+      "reason": "Used by seeds, fertilizers, sowing methods, layout masters, yield benchmarks and fertilizer recommendations."
+    },
+    {
+      "from": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step2Translations.tsx",
+      "to": "src/components/admin/common/ProductTranslationsForm.tsx",
+      "reason": "The fertilizer translation step imports this implementation; preserve its usage_instructions contract."
+    },
+    {
+      "from": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "to": "src/components/admin/common/ProductImageGallery.tsx",
+      "reason": "Extract gallery UI before retiring the seed media/source wizard; retain fertilizer-specific verification and publication in fertilizer Step4MediaSource."
+    }
+  ],
+  "changeFiles": [
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/create/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/error.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/loading.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/[id]/edit/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/[id]/not-found.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/[id]/page.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedEditor.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedForm.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedHeader.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsContent.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsFilters.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsList.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/ConfigurationStep.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/FieldLayoutReview.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/FieldLayoutPreview.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/FieldLayoutForm.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/FieldLayoutEditor.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/configuration.ts",
+    "src/app/[locale]/(account)/account/(protected)/_components/smart-actions/field-layout-spacing/FieldLayoutConfigForm.tsx",
+    "src/app/[locale]/(account)/account/(protected)/_components/smart-actions/field-layout-spacing/FieldLayoutContent.tsx",
+    "src/app/[locale]/(account)/account/(protected)/_components/smart-actions/field-layout-spacing/FieldLayoutPreview.tsx",
+    "src/app/[locale]/(account)/account/(protected)/_components/smart-actions/field-layout-spacing/FieldLayoutSchematic.tsx",
+    "src/app/[locale]/(account)/account/(protected)/_components/smart-actions/field-layout-spacing/fieldLayoutForm.ts",
+    "src/app/[locale]/(account)/account/(protected)/_components/smart-actions/field-layout-spacing/layoutUnits.ts",
+    "src/app/[locale]/(account)/account/(protected)/crop-timeline/_components/smart-actions/field-layout-spacing/useFieldLayout.ts",
+    "src/app/[locale]/(account)/account/(protected)/crop-timeline/_components/smart-actions/field-layout-spacing/FieldLayoutSmartActionDialog.tsx",
+    "src/app/[locale]/(account)/account/(protected)/_components/smart-actions/crop-details/CropDetailsContent.tsx",
+    "src/app/[locale]/(account)/account/(protected)/crops/_components/CropDetailsDialog.tsx",
+    "src/app/[locale]/(account)/account/(protected)/crops/_components/CropReviewStep.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/CropFieldLayoutRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-yield-benchmarks/_components/CropYieldBenchmarkRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizer-recommendations/_components/FertilizerRecommendationForm.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizer-recommendations/_components/FertilizerRecommendationRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/FertilizerForm.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/FertilizerRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/Step2NutrientComposition.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/Step3Translations.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/Step4MediaSource.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/sowing-methods/_components/MethodImagesStep.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/sowing-methods/_components/MethodRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/sowing-methods/_components/SowingMethodForm.tsx",
+    "src/types/admin/fertilizer.ts",
+    "src/types/admin/cropYieldBenchmark.ts",
+    "src/types/admin/fertilizerRecommendation.ts",
+    "src/types/admin/cropStageTimeline.ts",
+    "src/lib/apis/admin/cropStageTimelines.ts",
+    "src/types/admin/seed.ts",
+    "src/lib/apis/admin/seeds.ts",
+    "src/actions/admin/seeds.ts",
+    "src/types/admin/cropFieldLayout.ts",
+    "src/lib/apis/admin/cropFieldLayouts.ts",
+    "src/actions/admin/cropFieldLayouts.ts",
+    "src/types/account/farmCrop.ts",
+    "src/types/account/cropTimeline.ts",
+    "src/layout/AppSidebar.tsx",
+    "src/messages/en.json",
+    "src/messages/hi.json",
+    "tests/seeds.test.cjs",
+    "tests/cropFieldLayouts.test.cjs",
+    "tests/fieldLayout.test.cjs",
+    "tests/farmerCrops.test.cjs",
+    "tests/farmerCropTimeline.test.cjs",
+    "tests/cropStageTimelines.test.cjs",
+    "tests/fertilizers.test.cjs",
+    "tests/fertilizerRecommendations.test.cjs",
+    "tests/cropYieldBenchmarks.test.cjs"
+  ],
+  "addFiles": [
+    "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedDetails.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/SeedDensityCard.tsx",
+    "src/app/[locale]/(account)/account/(protected)/_components/smart-actions/crop-details/CropDetailsSeed.tsx",
+    "src/components/admin/common/ProductConfirmDialog.tsx",
+    "src/components/admin/common/ProductTranslationsForm.tsx",
+    "src/components/admin/common/ProductImageGallery.tsx"
+  ],
+  "sharedConsumers": [
+    "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/CropFieldLayoutRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/FieldLayoutForm.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/crop-yield-benchmarks/_components/CropYieldBenchmarkRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizer-recommendations/_components/FertilizerRecommendationForm.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizer-recommendations/_components/FertilizerRecommendationRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/FertilizerForm.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/FertilizerRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/Step2NutrientComposition.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/Step3Translations.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/Step4MediaSource.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/sowing-methods/_components/MethodImagesStep.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/sowing-methods/_components/MethodRowActions.tsx",
+    "src/app/[locale]/(admin)/admin/(pages)/sowing-methods/_components/SowingMethodForm.tsx"
+  ],
+  "sourceReferences": [
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateDetails.tsx",
+      "line": 6,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateDetails.tsx",
+      "line": 13,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateDetails.tsx",
+      "line": 89,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateEditor.tsx",
+      "line": 13,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateEditor.tsx",
+      "line": 30,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateForm.tsx",
+      "line": 30,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateForm.tsx",
+      "line": 50,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRateForm.tsx",
+      "line": 64,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-seed-rates/_components/CropSeedRatesList.tsx",
+      "line": 132,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotDetails.tsx",
+      "line": 6,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotDetails.tsx",
+      "line": 13,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotDetails.tsx",
+      "line": 41,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotDetails.tsx",
+      "line": 43,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotDetails.tsx",
+      "line": 48,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotDetails.tsx",
+      "line": 81,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotDetails.tsx",
+      "line": 83,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotDetails.tsx",
+      "line": 84,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotDetails.tsx",
+      "line": 225,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotDetails.tsx",
+      "line": 226,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotEditor.tsx",
+      "line": 8,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotEditor.tsx",
+      "line": 24,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 24,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 27,
+      "terms": [
+        "LotSeedProduct"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 44,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 57,
+      "terms": [
+        "LotSeedProduct"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 76,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 87,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 228,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 229,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 244,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 246,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 273,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 367,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 374,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 375,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 386,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 661,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 668,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 670,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 682,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 688,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 698,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 801,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotForm.tsx",
+      "line": 802,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotRowActions.tsx",
+      "line": 19,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotRowActions.tsx",
+      "line": 28,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotRowActions.tsx",
+      "line": 135,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsContent.tsx",
+      "line": 39,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsContent.tsx",
+      "line": 41,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsFilters.tsx",
+      "line": 25,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsFilters.tsx",
+      "line": 102,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsFilters.tsx",
+      "line": 104,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsList.tsx",
+      "line": 66,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsList.tsx",
+      "line": 108,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsList.tsx",
+      "line": 110,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsList.tsx",
+      "line": 133,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsList.tsx",
+      "line": 204,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsList.tsx",
+      "line": 206,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-lots/_components/SeedLotsList.tsx",
+      "line": 211,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceDetails.tsx",
+      "line": 6,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceDetails.tsx",
+      "line": 13,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceDetails.tsx",
+      "line": 194,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceDetails.tsx",
+      "line": 195,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceDetails.tsx",
+      "line": 197,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceDetails.tsx",
+      "line": 198,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceDetails.tsx",
+      "line": 203,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceDetails.tsx",
+      "line": 204,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceEditor.tsx",
+      "line": 13,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceEditor.tsx",
+      "line": 30,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceForm.tsx",
+      "line": 24,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceForm.tsx",
+      "line": 45,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceForm.tsx",
+      "line": 632,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceForm.tsx",
+      "line": 633,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceForm.tsx",
+      "line": 635,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceForm.tsx",
+      "line": 636,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceForm.tsx",
+      "line": 641,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPriceForm.tsx",
+      "line": 643,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seed-prices/_components/SeedPricesList.tsx",
+      "line": 114,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/actions/admin/cropSeedRates.ts",
+      "line": 10,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/actions/admin/cropSeedRates.ts",
+      "line": 23,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/actions/admin/cropSeedRates.ts",
+      "line": 24,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/actions/admin/cropSeedRates.ts",
+      "line": 36,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/actions/admin/cropSeedRates.ts",
+      "line": 78,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/actions/admin/cropSeedRates.ts",
+      "line": 84,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/actions/admin/cropSeedRates.ts",
+      "line": 94,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropSeedRates.ts",
+      "line": 5,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropSeedRates.ts",
+      "line": 15,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropSeedRates.ts",
+      "line": 17,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropSeedRates.ts",
+      "line": 19,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropSeedRates.ts",
+      "line": 24,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/types/admin/cropSeedRate.ts",
+      "line": 56,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/types/admin/cropSeedRate.ts",
+      "line": 61,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 13,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 24,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 25,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 38,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 48,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 49,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 54,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 55,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 78,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 90,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 91,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 118,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 124,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 132,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 138,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedLots.ts",
+      "line": 148,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seedLots.ts",
+      "line": 5,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seedLots.ts",
+      "line": 15,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seedLots.ts",
+      "line": 17,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seedLots.ts",
+      "line": 20,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seedLots.ts",
+      "line": 26,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seedLots.ts",
+      "line": 30,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seedLots.ts",
+      "line": 31,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seedLots.ts",
+      "line": 33,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 13,
+      "terms": [
+        "LotSeedProduct"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 17,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 20,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 28,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 32,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 44,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 50,
+      "terms": [
+        "LotSeedProduct"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 56,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 59,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 72,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 77,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 79,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 83,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedLot.ts",
+      "line": 87,
+      "terms": [
+        "SeedLot"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedPrices.ts",
+      "line": 9,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedPrices.ts",
+      "line": 20,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedPrices.ts",
+      "line": 21,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedPrices.ts",
+      "line": 33,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedPrices.ts",
+      "line": 67,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedPrices.ts",
+      "line": 73,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seedPrices.ts",
+      "line": 83,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seedPrices.ts",
+      "line": 5,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seedPrices.ts",
+      "line": 14,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seedPrices.ts",
+      "line": 16,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seedPrices.ts",
+      "line": 18,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seedPrices.ts",
+      "line": 23,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedPrice.ts",
+      "line": 20,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedPrice.ts",
+      "line": 33,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedPrice.ts",
+      "line": 34,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedPrice.ts",
+      "line": 67,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/types/admin/seedPrice.ts",
+      "line": 72,
+      "terms": [
+        "SeedPrice"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 22,
+      "terms": [
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 46,
+      "terms": [
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 66,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 70,
+      "terms": [
+        "seed_type"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 71,
+      "terms": [
+        "propagation_method"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 72,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 75,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 76,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 78,
+      "terms": [
+        "purity_reference_pct"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 79,
+      "terms": [
+        "seeds_per_gram"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 80,
+      "terms": [
+        "is_f1_hybrid"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 81,
+      "terms": [
+        "is_organic"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 82,
+      "terms": [
+        "is_pelleted"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 89,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 129,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 132,
+      "terms": [
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 133,
+      "terms": [
+        "seed_type"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 134,
+      "terms": [
+        "seed_type",
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 136,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 137,
+      "terms": [
+        "seed_class",
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 139,
+      "terms": [
+        "propagation_method"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 140,
+      "terms": [
+        "SeedBasicPayload",
+        "propagation_method"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 142,
+      "terms": [
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 144,
+      "terms": [
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 145,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 146,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 147,
+      "terms": [
+        "SeedBasicPayload",
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 151,
+      "terms": [
+        "purity_reference_pct"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 152,
+      "terms": [
+        "seeds_per_gram"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 153,
+      "terms": [
+        "is_f1_hybrid"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 154,
+      "terms": [
+        "is_organic"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 155,
+      "terms": [
+        "is_pelleted"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 278,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 280,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 286,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 287,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 288,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 289,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 290,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 292,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 293,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 368,
+      "terms": [
+        "seed_type"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 376,
+      "terms": [
+        "seed_type"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 378,
+      "terms": [
+        "seed_type"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 389,
+      "terms": [
+        "seed_type"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 394,
+      "terms": [
+        "propagation_method"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 401,
+      "terms": [
+        "propagation_method"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 402,
+      "terms": [
+        "propagation_method"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 417,
+      "terms": [
+        "propagation_method"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 422,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 430,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 432,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 443,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 498,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 501,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 506,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 514,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 516,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 524,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 529,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 536,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 537,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 550,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 595,
+      "terms": [
+        "purity_reference_pct"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 598,
+      "terms": [
+        "purity_reference_pct"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 606,
+      "terms": [
+        "purity_reference_pct"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 608,
+      "terms": [
+        "purity_reference_pct"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 612,
+      "terms": [
+        "purity_reference_pct"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 617,
+      "terms": [
+        "seeds_per_gram"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 620,
+      "terms": [
+        "seeds_per_gram"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 629,
+      "terms": [
+        "seeds_per_gram"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 631,
+      "terms": [
+        "seeds_per_gram"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 635,
+      "terms": [
+        "seeds_per_gram"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 641,
+      "terms": [
+        "is_f1_hybrid"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 649,
+      "terms": [
+        "is_f1_hybrid"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 669,
+      "terms": [
+        "is_f1_hybrid"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 675,
+      "terms": [
+        "is_organic"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 683,
+      "terms": [
+        "is_organic"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 703,
+      "terms": [
+        "is_organic"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 709,
+      "terms": [
+        "is_pelleted"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 717,
+      "terms": [
+        "is_pelleted"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step1BasicDetails.tsx",
+      "line": 737,
+      "terms": [
+        "is_pelleted"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 11,
+      "terms": [
+        "SeedStep"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 28,
+      "terms": [
+        "SeedStep"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 40,
+      "terms": [
+        "SeedStep"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 63,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 92,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 93,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 108,
+      "terms": [
+        "seed_type"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 110,
+      "terms": [
+        "seed_type"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 114,
+      "terms": [
+        "propagation_method"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 116,
+      "terms": [
+        "propagation_method"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 117,
+      "terms": [
+        "propagation_method"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 122,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 124,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 136,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 137,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 140,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 142,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 143,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 152,
+      "terms": [
+        "purity_reference_pct"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 153,
+      "terms": [
+        "purity_reference_pct"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 156,
+      "terms": [
+        "seeds_per_gram"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 157,
+      "terms": [
+        "seeds_per_gram"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 160,
+      "terms": [
+        "is_f1_hybrid"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 163,
+      "terms": [
+        "is_f1_hybrid"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 165,
+      "terms": [
+        "is_f1_hybrid"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 172,
+      "terms": [
+        "is_organic"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 175,
+      "terms": [
+        "is_organic"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 177,
+      "terms": [
+        "is_organic"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 184,
+      "terms": [
+        "is_pelleted"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 187,
+      "terms": [
+        "is_pelleted"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 189,
+      "terms": [
+        "is_pelleted"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 238,
+      "terms": [
+        "planting_instructions"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 300,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 304,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 306,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 311,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 318,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 319,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 324,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 325,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step4ReviewSave.tsx",
+      "line": 363,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedEditor.tsx",
+      "line": 12,
+      "terms": [
+        "SeedStep"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedEditor.tsx",
+      "line": 49,
+      "terms": [
+        "completed_step"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedEditor.tsx",
+      "line": 74,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedEditor.tsx",
+      "line": 99,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedEditor.tsx",
+      "line": 107,
+      "terms": [
+        "SeedStep"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedForm.tsx",
+      "line": 17,
+      "terms": [
+        "SeedStep"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedForm.tsx",
+      "line": 37,
+      "terms": [
+        "SeedStep"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedForm.tsx",
+      "line": 71,
+      "terms": [
+        "SeedStep"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedForm.tsx",
+      "line": 106,
+      "terms": [
+        "completed_step"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedForm.tsx",
+      "line": 113,
+      "terms": [
+        "completed_step"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedForm.tsx",
+      "line": 135,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedForm.tsx",
+      "line": 221,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedRowActions.tsx",
+      "line": 90,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedRowActions.tsx",
+      "line": 94,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedRowActions.tsx",
+      "line": 101,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsContent.tsx",
+      "line": 44,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsContent.tsx",
+      "line": 46,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsContent.tsx",
+      "line": 48,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsContent.tsx",
+      "line": 49,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsContent.tsx",
+      "line": 51,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsFilters.tsx",
+      "line": 28,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsFilters.tsx",
+      "line": 29,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsFilters.tsx",
+      "line": 151,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsFilters.tsx",
+      "line": 153,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsFilters.tsx",
+      "line": 163,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsFilters.tsx",
+      "line": 165,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsList.tsx",
+      "line": 64,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsList.tsx",
+      "line": 105,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsList.tsx",
+      "line": 146,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsList.tsx",
+      "line": 148,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsList.tsx",
+      "line": 153,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/SeedsList.tsx",
+      "line": 161,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/FieldLayoutForm.tsx",
+      "line": 96,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/FieldLayoutForm.tsx",
+      "line": 120,
+      "terms": [
+        "completed_step"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/FieldLayoutForm.tsx",
+      "line": 347,
+      "terms": [
+        "completed_step"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/FieldLayoutForm.tsx",
+      "line": 427,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/FieldLayoutEditor.tsx",
+      "line": 40,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/crop-field-layouts/_components/FieldLayoutEditor.tsx",
+      "line": 88,
+      "terms": [
+        "completed_step"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/FertilizerForm.tsx",
+      "line": 108,
+      "terms": [
+        "completed_step"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/FertilizerForm.tsx",
+      "line": 115,
+      "terms": [
+        "completed_step"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/FertilizerForm.tsx",
+      "line": 138,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/FertilizerForm.tsx",
+      "line": 232,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/FertilizerRowActions.tsx",
+      "line": 96,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/FertilizerRowActions.tsx",
+      "line": 100,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/FertilizerRowActions.tsx",
+      "line": 107,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/fertilizer.ts",
+      "line": 5,
+      "terms": [
+        "SeedMediaPayload"
+      ]
+    },
+    {
+      "file": "src/types/admin/fertilizer.ts",
+      "line": 83,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/fertilizer.ts",
+      "line": 85,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/types/admin/fertilizer.ts",
+      "line": 86,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/fertilizer.ts",
+      "line": 99,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/types/admin/fertilizer.ts",
+      "line": 100,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/types/admin/fertilizer.ts",
+      "line": 103,
+      "terms": [
+        "completed_step"
+      ]
+    },
+    {
+      "file": "src/types/admin/fertilizer.ts",
+      "line": 126,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/types/admin/fertilizer.ts",
+      "line": 127,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/types/admin/fertilizer.ts",
+      "line": 145,
+      "terms": [
+        "SeedMediaPayload"
+      ]
+    },
+    {
+      "file": "src/types/admin/fertilizer.ts",
+      "line": 150,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/cropYieldBenchmark.ts",
+      "line": 3,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/types/admin/cropYieldBenchmark.ts",
+      "line": 47,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/types/admin/fertilizerRecommendation.ts",
+      "line": 10,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/types/admin/fertilizerRecommendation.ts",
+      "line": 31,
+      "terms": [
+        "CropSeedRate"
+      ]
+    },
+    {
+      "file": "src/types/admin/cropStageTimeline.ts",
+      "line": 94,
+      "terms": [
+        "LotSeedProduct"
+      ]
+    },
+    {
+      "file": "src/types/admin/cropStageTimeline.ts",
+      "line": 99,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/types/admin/cropStageTimeline.ts",
+      "line": 100,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropStageTimelines.ts",
+      "line": 37,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropStageTimelines.ts",
+      "line": 40,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropStageTimelines.ts",
+      "line": 48,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropStageTimelines.ts",
+      "line": 49,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropStageTimelines.ts",
+      "line": 151,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropStageTimelines.ts",
+      "line": 172,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropStageTimelines.ts",
+      "line": 173,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropStageTimelines.ts",
+      "line": 287,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/cropStageTimelines.ts",
+      "line": 296,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 57,
+      "terms": [
+        "SeedStep"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 67,
+      "terms": [
+        "planting_instructions"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 79,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 83,
+      "terms": [
+        "seed_type"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 84,
+      "terms": [
+        "propagation_method"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 85,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 88,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 89,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 90,
+      "terms": [
+        "seeds_per_gram"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 92,
+      "terms": [
+        "purity_reference_pct"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 93,
+      "terms": [
+        "is_f1_hybrid"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 94,
+      "terms": [
+        "is_organic"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 95,
+      "terms": [
+        "is_pelleted"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 106,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 108,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 109,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 110,
+      "terms": [
+        "completed_step",
+        "SeedStep"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 111,
+      "terms": [
+        "SeedStep"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 119,
+      "terms": [
+        "planting_instructions"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 125,
+      "terms": [
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 130,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 134,
+      "terms": [
+        "seed_type"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 135,
+      "terms": [
+        "propagation_method"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 136,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 139,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 140,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 141,
+      "terms": [
+        "seeds_per_gram"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 143,
+      "terms": [
+        "purity_reference_pct"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 144,
+      "terms": [
+        "is_f1_hybrid"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 145,
+      "terms": [
+        "is_organic"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 146,
+      "terms": [
+        "is_pelleted"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 149,
+      "terms": [
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 150,
+      "terms": [
+        "is_f1_hybrid",
+        "is_organic",
+        "is_pelleted"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 157,
+      "terms": [
+        "planting_instructions"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 160,
+      "terms": [
+        "SeedMediaPayload"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 162,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 173,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 183,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/seed.ts",
+      "line": 184,
+      "terms": [
+        "setup_status"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seeds.ts",
+      "line": 7,
+      "terms": [
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seeds.ts",
+      "line": 17,
+      "terms": [
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/lib/apis/admin/seeds.ts",
+      "line": 22,
+      "terms": [
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 12,
+      "terms": [
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 13,
+      "terms": [
+        "SeedMediaPayload"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 37,
+      "terms": [
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 51,
+      "terms": [
+        "SeedBasicPayload"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 56,
+      "terms": [
+        "sku"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 60,
+      "terms": [
+        "seed_type"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 61,
+      "terms": [
+        "propagation_method"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 62,
+      "terms": [
+        "seed_class"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 65,
+      "terms": [
+        "reference_pack_quantity"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 66,
+      "terms": [
+        "reference_pack_unit_code"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 67,
+      "terms": [
+        "seeds_per_gram"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 69,
+      "terms": [
+        "purity_reference_pct"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 70,
+      "terms": [
+        "is_f1_hybrid"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 71,
+      "terms": [
+        "is_organic"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 72,
+      "terms": [
+        "is_pelleted"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 101,
+      "terms": [
+        "planting_instructions"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 102,
+      "terms": [
+        "planting_instructions"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 108,
+      "terms": [
+        "planting_instructions"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 118,
+      "terms": [
+        "SeedMediaPayload"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 129,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 148,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/actions/admin/seeds.ts",
+      "line": 180,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/types/admin/cropFieldLayout.ts",
+      "line": 47,
+      "terms": [
+        "completed_step"
+      ]
+    },
+    {
+      "file": "src/types/admin/cropFieldLayout.ts",
+      "line": 51,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/types/admin/cropFieldLayout.ts",
+      "line": 86,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/types/account/farmCrop.ts",
+      "line": 66,
+      "terms": [
+        "completed_step"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step2Translations.tsx",
+      "line": 11,
+      "terms": [
+        "planting_instructions"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step2Translations.tsx",
+      "line": 26,
+      "terms": [
+        "planting_instructions"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step2Translations.tsx",
+      "line": 34,
+      "terms": [
+        "planting_instructions"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 25,
+      "terms": [
+        "SeedMediaPayload"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 51,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 52,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 63,
+      "terms": [
+        "SeedMediaPayload"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 84,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 85,
+      "terms": [
+        "requested_is_active"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 90,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 186,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 200,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 399,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 411,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 419,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 421,
+      "terms": [
+        "verification_status"
+      ]
+    },
+    {
+      "file": "src/app/[locale]/(admin)/admin/(pages)/seeds/_components/Step3MediaSource.tsx",
+      "line": 439,
+      "terms": [
+        "verification_status"
+      ]
+    }
+  ],
+  "messages": {
+    "en": {
+      "remove": [
+        "sidebar.items.seedLots",
+        "sidebar.items.seedPrices",
+        "sidebar.items.cropSeedRates",
+        "cropSeedRates.title",
+        "cropSeedRates.description",
+        "cropSeedRates.home",
+        "cropSeedRates.seedsManager",
+        "cropSeedRates.add",
+        "cropSeedRates.count",
+        "cropSeedRates.recordId",
+        "cropSeedRates.cropId",
+        "cropSeedRates.varietyId",
+        "cropSeedRates.seasonId",
+        "cropSeedRates.districtId",
+        "cropSeedRates.rateName",
+        "cropSeedRates.notAvailable",
+        "cropSeedRates.active",
+        "cropSeedRates.inactive",
+        "cropSeedRates.cancel",
+        "cropSeedRates.saving",
+        "cropSeedRates.loading",
+        "cropSeedRates.retry",
+        "cropSeedRates.back",
+        "cropSeedRates.notFound",
+        "cropSeedRates.empty",
+        "cropSeedRates.emptyFiltered",
+        "cropSeedRates.showing",
+        "cropSeedRates.actionsFor",
+        "cropSeedRates.skuValue",
+        "cropSeedRates.general",
+        "cropSeedRates.allVarieties",
+        "cropSeedRates.allSeasons",
+        "cropSeedRates.notRestricted",
+        "cropSeedRates.perArea",
+        "cropSeedRates.rateValue",
+        "cropSeedRates.rangeValue",
+        "cropSeedRates.minimumValue",
+        "cropSeedRates.maximumValue",
+        "cropSeedRates.spacingValue",
+        "cropSeedRates.fields.crop_id",
+        "cropSeedRates.fields.crop_variety_id",
+        "cropSeedRates.fields.seed_id",
+        "cropSeedRates.fields.season_id",
+        "cropSeedRates.fields.material_type",
+        "cropSeedRates.fields.sowing_method",
+        "cropSeedRates.fields.irrigation_condition",
+        "cropSeedRates.fields.rate_basis",
+        "cropSeedRates.fields.area_unit_code",
+        "cropSeedRates.fields.rate_unit_code",
+        "cropSeedRates.fields.rate_min",
+        "cropSeedRates.fields.rate_recommended",
+        "cropSeedRates.fields.rate_max",
+        "cropSeedRates.fields.spacing_row_cm",
+        "cropSeedRates.fields.spacing_plant_cm",
+        "cropSeedRates.fields.notes",
+        "cropSeedRates.fields.source_id",
+        "cropSeedRates.fields.region_scope",
+        "cropSeedRates.fields.is_active",
+        "cropSeedRates.fields.status",
+        "cropSeedRates.fields.created_at",
+        "cropSeedRates.columns.number",
+        "cropSeedRates.columns.crop",
+        "cropSeedRates.columns.seed_id",
+        "cropSeedRates.columns.season_id",
+        "cropSeedRates.columns.material_type",
+        "cropSeedRates.columns.rate_recommended",
+        "cropSeedRates.columns.range",
+        "cropSeedRates.columns.region_scope",
+        "cropSeedRates.columns.source_id",
+        "cropSeedRates.columns.status",
+        "cropSeedRates.columns.actions",
+        "cropSeedRates.filters.label",
+        "cropSeedRates.filters.keyword",
+        "cropSeedRates.filters.placeholder",
+        "cropSeedRates.filters.allCrops",
+        "cropSeedRates.filters.allMaterials",
+        "cropSeedRates.filters.allScopes",
+        "cropSeedRates.filters.allStatuses",
+        "cropSeedRates.filters.apply",
+        "cropSeedRates.filters.reset",
+        "cropSeedRates.sowing.broadcasting",
+        "cropSeedRates.sowing.line_sowing",
+        "cropSeedRates.sowing.drilling",
+        "cropSeedRates.sowing.transplanting",
+        "cropSeedRates.sowing.dibbling",
+        "cropSeedRates.irrigation.irrigated",
+        "cropSeedRates.irrigation.rainfed",
+        "cropSeedRates.scopes.all",
+        "cropSeedRates.scopes.specific",
+        "cropSeedRates.units.g",
+        "cropSeedRates.units.kg",
+        "cropSeedRates.units.piece",
+        "cropSeedRates.units.plant",
+        "cropSeedRates.areaCodes.ha",
+        "cropSeedRates.areaCodes.acre",
+        "cropSeedRates.areaUnits.ha",
+        "cropSeedRates.areaUnits.acre",
+        "cropSeedRates.form.createTitle",
+        "cropSeedRates.form.createDescription",
+        "cropSeedRates.form.editTitle",
+        "cropSeedRates.form.editDescription",
+        "cropSeedRates.form.viewTitle",
+        "cropSeedRates.form.viewDescription",
+        "cropSeedRates.form.cropDetails",
+        "cropSeedRates.form.cropDescription",
+        "cropSeedRates.form.cultivation",
+        "cropSeedRates.form.cultivationDescription",
+        "cropSeedRates.form.recommendation",
+        "cropSeedRates.form.recommendationDescription",
+        "cropSeedRates.form.notesDescription",
+        "cropSeedRates.form.publication",
+        "cropSeedRates.form.regions",
+        "cropSeedRates.form.allRegionsHelp",
+        "cropSeedRates.form.selectCrop",
+        "cropSeedRates.form.selectVariety",
+        "cropSeedRates.form.selectSeed",
+        "cropSeedRates.form.selectSeason",
+        "cropSeedRates.form.selectMaterial",
+        "cropSeedRates.form.selectSowing",
+        "cropSeedRates.form.selectIrrigation",
+        "cropSeedRates.form.selectArea",
+        "cropSeedRates.form.selectUnit",
+        "cropSeedRates.form.selectSource",
+        "cropSeedRates.form.minPlaceholder",
+        "cropSeedRates.form.recommendedPlaceholder",
+        "cropSeedRates.form.maxPlaceholder",
+        "cropSeedRates.form.rowPlaceholder",
+        "cropSeedRates.form.plantPlaceholder",
+        "cropSeedRates.form.notesPlaceholder",
+        "cropSeedRates.form.characterCount",
+        "cropSeedRates.form.seedHelp",
+        "cropSeedRates.form.activeHelp",
+        "cropSeedRates.form.reviewHelp",
+        "cropSeedRates.form.locked",
+        "cropSeedRates.form.save",
+        "cropSeedRates.form.update",
+        "cropSeedRates.validation.required",
+        "cropSeedRates.validation.selection",
+        "cropSeedRates.validation.seed",
+        "cropSeedRates.validation.material",
+        "cropSeedRates.validation.unit",
+        "cropSeedRates.validation.recommended",
+        "cropSeedRates.validation.bound",
+        "cropSeedRates.validation.spacing",
+        "cropSeedRates.validation.minimum",
+        "cropSeedRates.validation.maximum",
+        "cropSeedRates.validation.max",
+        "cropSeedRates.actions.view",
+        "cropSeedRates.actions.edit",
+        "cropSeedRates.actions.activate",
+        "cropSeedRates.actions.deactivate",
+        "cropSeedRates.actions.delete",
+        "cropSeedRates.confirm.activate",
+        "cropSeedRates.confirm.deactivate",
+        "cropSeedRates.confirm.delete",
+        "cropSeedRates.feedback.loadFailed",
+        "cropSeedRates.feedback.failed",
+        "cropSeedRates.feedback.saved",
+        "cropSeedRates.feedback.deleted",
+        "cropSeedRates.feedback.invalid",
+        "cropSeedRates.feedback.reviewRequired",
+        "seedPrices.title",
+        "seedPrices.description",
+        "seedPrices.home",
+        "seedPrices.seedsManager",
+        "seedPrices.add",
+        "seedPrices.count",
+        "seedPrices.recordId",
+        "seedPrices.districtId",
+        "seedPrices.priceName",
+        "seedPrices.notAvailable",
+        "seedPrices.active",
+        "seedPrices.inactive",
+        "seedPrices.cancel",
+        "seedPrices.saving",
+        "seedPrices.loading",
+        "seedPrices.retry",
+        "seedPrices.back",
+        "seedPrices.clearDate",
+        "seedPrices.notFound",
+        "seedPrices.empty",
+        "seedPrices.emptyFiltered",
+        "seedPrices.showing",
+        "seedPrices.actionsFor",
+        "seedPrices.skuValue",
+        "seedPrices.packageValue",
+        "seedPrices.periodRange",
+        "seedPrices.periodFrom",
+        "seedPrices.openEnded",
+        "seedPrices.fields.seed_id",
+        "seedPrices.fields.package_quantity",
+        "seedPrices.fields.package_unit_code",
+        "seedPrices.fields.package_price",
+        "seedPrices.fields.currency_code",
+        "seedPrices.fields.price_type",
+        "seedPrices.fields.seller_name",
+        "seedPrices.fields.source_id",
+        "seedPrices.fields.effective_from",
+        "seedPrices.fields.effective_to",
+        "seedPrices.fields.region_scope",
+        "seedPrices.fields.is_active",
+        "seedPrices.fields.status",
+        "seedPrices.fields.crop",
+        "seedPrices.fields.variety",
+        "seedPrices.fields.sku",
+        "seedPrices.fields.referencePack",
+        "seedPrices.fields.last_verified_at",
+        "seedPrices.fields.created_at",
+        "seedPrices.fields.updated_at",
+        "seedPrices.columns.number",
+        "seedPrices.columns.seed_id",
+        "seedPrices.columns.package",
+        "seedPrices.columns.price_type",
+        "seedPrices.columns.package_price",
+        "seedPrices.columns.region_scope",
+        "seedPrices.columns.period",
+        "seedPrices.columns.source_id",
+        "seedPrices.columns.status",
+        "seedPrices.columns.actions",
+        "seedPrices.filters.label",
+        "seedPrices.filters.keyword",
+        "seedPrices.filters.placeholder",
+        "seedPrices.filters.allSeeds",
+        "seedPrices.filters.allTypes",
+        "seedPrices.filters.allScopes",
+        "seedPrices.filters.allStatuses",
+        "seedPrices.filters.apply",
+        "seedPrices.filters.reset",
+        "seedPrices.types.mrp",
+        "seedPrices.types.retail",
+        "seedPrices.types.wholesale",
+        "seedPrices.types.indicative",
+        "seedPrices.scopes.all",
+        "seedPrices.scopes.specific",
+        "seedPrices.units.g",
+        "seedPrices.units.kg",
+        "seedPrices.units.piece",
+        "seedPrices.units.plant",
+        "seedPrices.form.createTitle",
+        "seedPrices.form.createDescription",
+        "seedPrices.form.editTitle",
+        "seedPrices.form.editDescription",
+        "seedPrices.form.viewTitle",
+        "seedPrices.form.viewDescription",
+        "seedPrices.form.pricing",
+        "seedPrices.form.pricingDescription",
+        "seedPrices.form.validity",
+        "seedPrices.form.validityDescription",
+        "seedPrices.form.source",
+        "seedPrices.form.sourceHelp",
+        "seedPrices.form.selectSeed",
+        "seedPrices.form.selectUnit",
+        "seedPrices.form.selectType",
+        "seedPrices.form.selectSource",
+        "seedPrices.form.noSource",
+        "seedPrices.form.pricePlaceholder",
+        "seedPrices.form.quantityPlaceholder",
+        "seedPrices.form.sellerPlaceholder",
+        "seedPrices.form.selectDate",
+        "seedPrices.form.priceHelp",
+        "seedPrices.form.inr",
+        "seedPrices.form.activeHelp",
+        "seedPrices.form.reviewHelp",
+        "seedPrices.form.locked",
+        "seedPrices.form.previewTitle",
+        "seedPrices.form.previewEmpty",
+        "seedPrices.form.regions",
+        "seedPrices.form.allRegionsHelp",
+        "seedPrices.form.save",
+        "seedPrices.form.update",
+        "seedPrices.validation.required",
+        "seedPrices.validation.selection",
+        "seedPrices.validation.unit",
+        "seedPrices.validation.currency",
+        "seedPrices.validation.quantity",
+        "seedPrices.validation.price",
+        "seedPrices.validation.date",
+        "seedPrices.validation.period",
+        "seedPrices.validation.max",
+        "seedPrices.actions.view",
+        "seedPrices.actions.edit",
+        "seedPrices.actions.activate",
+        "seedPrices.actions.deactivate",
+        "seedPrices.actions.delete",
+        "seedPrices.confirm.activate",
+        "seedPrices.confirm.deactivate",
+        "seedPrices.confirm.delete",
+        "seedPrices.feedback.loadFailed",
+        "seedPrices.feedback.failed",
+        "seedPrices.feedback.saved",
+        "seedPrices.feedback.deleted",
+        "seedPrices.feedback.invalid",
+        "seedPrices.feedback.reviewRequired",
+        "seedLots.title",
+        "seedLots.description",
+        "seedLots.home",
+        "seedLots.seedsManager",
+        "seedLots.add",
+        "seedLots.count",
+        "seedLots.notAvailable",
+        "seedLots.recordId",
+        "seedLots.active",
+        "seedLots.inactive",
+        "seedLots.optional",
+        "seedLots.clear",
+        "seedLots.cancel",
+        "seedLots.saving",
+        "seedLots.loading",
+        "seedLots.retry",
+        "seedLots.back",
+        "seedLots.notFound",
+        "seedLots.empty",
+        "seedLots.emptyFiltered",
+        "seedLots.showing",
+        "seedLots.actionsFor",
+        "seedLots.tested",
+        "seedLots.skuValue",
+        "seedLots.germinationValue",
+        "seedLots.purityValue",
+        "seedLots.percentageValue",
+        "seedLots.validTill",
+        "seedLots.verifierName",
+        "seedLots.fields.seed_id",
+        "seedLots.fields.lot_number",
+        "seedLots.fields.seed_class",
+        "seedLots.fields.seed_treatment_status",
+        "seedLots.fields.production_date",
+        "seedLots.fields.test_date",
+        "seedLots.fields.valid_until",
+        "seedLots.fields.germination_percentage",
+        "seedLots.fields.physical_purity_percentage",
+        "seedLots.fields.genetic_purity_percentage",
+        "seedLots.fields.certification_number",
+        "seedLots.fields.certification_body",
+        "seedLots.fields.verification_status",
+        "seedLots.fields.verified_by",
+        "seedLots.fields.verified_at",
+        "seedLots.fields.notes",
+        "seedLots.fields.is_active",
+        "seedLots.fields.validity",
+        "seedLots.fields.crop",
+        "seedLots.fields.variety",
+        "seedLots.fields.sku",
+        "seedLots.columns.number",
+        "seedLots.columns.lot_number",
+        "seedLots.columns.seed_id",
+        "seedLots.columns.quality",
+        "seedLots.columns.certification",
+        "seedLots.columns.validity",
+        "seedLots.columns.verification_status",
+        "seedLots.columns.status",
+        "seedLots.columns.actions",
+        "seedLots.filters.label",
+        "seedLots.filters.keyword",
+        "seedLots.filters.placeholder",
+        "seedLots.filters.allSeeds",
+        "seedLots.filters.allVerification",
+        "seedLots.filters.allStatuses",
+        "seedLots.filters.apply",
+        "seedLots.filters.reset",
+        "seedLots.verification.pending",
+        "seedLots.verification.verified",
+        "seedLots.verification.rejected",
+        "seedLots.verification.outdated",
+        "seedLots.validity.all",
+        "seedLots.validity.valid",
+        "seedLots.validity.expiring_soon",
+        "seedLots.validity.expired",
+        "seedLots.validity.no_expiry",
+        "seedLots.classes.breeder",
+        "seedLots.classes.foundation",
+        "seedLots.classes.certified",
+        "seedLots.classes.truthfully_labelled",
+        "seedLots.classes.other",
+        "seedLots.treatments.treated",
+        "seedLots.treatments.untreated",
+        "seedLots.treatments.unknown",
+        "seedLots.form.createTitle",
+        "seedLots.form.createDescription",
+        "seedLots.form.editTitle",
+        "seedLots.form.editDescription",
+        "seedLots.form.viewTitle",
+        "seedLots.form.viewDescription",
+        "seedLots.form.basic",
+        "seedLots.form.quality",
+        "seedLots.form.qualityDescription",
+        "seedLots.form.qualityHelp",
+        "seedLots.form.certification",
+        "seedLots.form.publication",
+        "seedLots.form.previewTitle",
+        "seedLots.form.previewEmpty",
+        "seedLots.form.guidelines",
+        "seedLots.form.selectSeed",
+        "seedLots.form.lotPlaceholder",
+        "seedLots.form.selectDate",
+        "seedLots.form.germinationPlaceholder",
+        "seedLots.form.physicalPlaceholder",
+        "seedLots.form.geneticPlaceholder",
+        "seedLots.form.certificatePlaceholder",
+        "seedLots.form.bodyPlaceholder",
+        "seedLots.form.afterVerification",
+        "seedLots.form.notesPlaceholder",
+        "seedLots.form.characterCount",
+        "seedLots.form.activeHelp",
+        "seedLots.form.reviewHelp",
+        "seedLots.form.permissionHelp",
+        "seedLots.form.guideProduct",
+        "seedLots.form.guideNumber",
+        "seedLots.form.guideQuality",
+        "seedLots.form.guideReport",
+        "seedLots.form.guideVerification",
+        "seedLots.form.save",
+        "seedLots.form.update",
+        "seedLots.report.title",
+        "seedLots.report.description",
+        "seedLots.report.browse",
+        "seedLots.report.allowed",
+        "seedLots.report.size",
+        "seedLots.report.discard",
+        "seedLots.report.download",
+        "seedLots.report.remove",
+        "seedLots.report.removeTitle",
+        "seedLots.report.removeConfirm",
+        "seedLots.report.removalPending",
+        "seedLots.report.undo",
+        "seedLots.report.empty",
+        "seedLots.validation.required",
+        "seedLots.validation.selection",
+        "seedLots.validation.max",
+        "seedLots.validation.date",
+        "seedLots.validation.testOrder",
+        "seedLots.validation.expiryOrder",
+        "seedLots.validation.percentage",
+        "seedLots.actions.view",
+        "seedLots.actions.edit",
+        "seedLots.actions.activate",
+        "seedLots.actions.deactivate",
+        "seedLots.actions.delete",
+        "seedLots.actions.verifyAs",
+        "seedLots.confirm.activate",
+        "seedLots.confirm.deactivate",
+        "seedLots.confirm.delete",
+        "seedLots.confirm.verification",
+        "seedLots.feedback.loadFailed",
+        "seedLots.feedback.failed",
+        "seedLots.feedback.saved",
+        "seedLots.feedback.deleted",
+        "seedLots.feedback.invalid",
+        "seedLots.feedback.reviewRequired",
+        "seedLots.feedback.invalidReport"
+      ],
+      "auditAndReplace": [
+        "cropFieldLayouts.title",
+        "cropFieldLayouts.description",
+        "cropFieldLayouts.listTitle",
+        "cropFieldLayouts.listDescription",
+        "cropFieldLayouts.add",
+        "cropFieldLayouts.loading",
+        "cropFieldLayouts.loadFailed",
+        "cropFieldLayouts.empty",
+        "cropFieldLayouts.emptyFiltered",
+        "cropFieldLayouts.showing",
+        "cropFieldLayouts.allCrops",
+        "cropFieldLayouts.notRestricted",
+        "cropFieldLayouts.draft",
+        "cropFieldLayouts.active",
+        "cropFieldLayouts.inactive",
+        "cropFieldLayouts.notAvailable",
+        "cropFieldLayouts.recordId",
+        "cropFieldLayouts.confirmDelete",
+        "cropFieldLayouts.deleted",
+        "cropFieldLayouts.deleteFailed",
+        "cropFieldLayouts.home",
+        "cropFieldLayouts.createTitle",
+        "cropFieldLayouts.editTitle",
+        "cropFieldLayouts.wizardDescription",
+        "cropFieldLayouts.stepLabel",
+        "cropFieldLayouts.step1",
+        "cropFieldLayouts.step2",
+        "cropFieldLayouts.step3",
+        "cropFieldLayouts.step4",
+        "cropFieldLayouts.saveFailed",
+        "cropFieldLayouts.saved",
+        "cropFieldLayouts.saving",
+        "cropFieldLayouts.save",
+        "cropFieldLayouts.update",
+        "cropFieldLayouts.previous",
+        "cropFieldLayouts.next",
+        "cropFieldLayouts.cancel",
+        "cropFieldLayouts.leaveTitle",
+        "cropFieldLayouts.leaveDescription",
+        "cropFieldLayouts.leave",
+        "cropFieldLayouts.pendingEdit",
+        "cropFieldLayouts.reviewIncomplete",
+        "cropFieldLayouts.configurationVersionChanged",
+        "cropFieldLayouts.fixStep",
+        "cropFieldLayouts.languageMismatch",
+        "cropFieldLayouts.editSection",
+        "cropFieldLayouts.requestedStatus",
+        "cropFieldLayouts.referenceLabel",
+        "cropFieldLayouts.noTranslations",
+        "cropFieldLayouts.back",
+        "cropFieldLayouts.actions.view",
+        "cropFieldLayouts.actions.edit",
+        "cropFieldLayouts.actions.resume",
+        "cropFieldLayouts.actions.delete",
+        "cropFieldLayouts.columns.layout",
+        "cropFieldLayouts.columns.crops",
+        "cropFieldLayouts.columns.sowingMethod",
+        "cropFieldLayouts.columns.layoutType",
+        "cropFieldLayouts.columns.farmingType",
+        "cropFieldLayouts.columns.growingSystem",
+        "cropFieldLayouts.columns.status",
+        "cropFieldLayouts.columns.updatedOn",
+        "cropFieldLayouts.columns.actions",
+        "cropFieldLayouts.filters.title",
+        "cropFieldLayouts.filters.crop",
+        "cropFieldLayouts.filters.method",
+        "cropFieldLayouts.filters.layoutType",
+        "cropFieldLayouts.filters.farmingType",
+        "cropFieldLayouts.filters.allCrops",
+        "cropFieldLayouts.filters.allMethods",
+        "cropFieldLayouts.filters.allLayouts",
+        "cropFieldLayouts.filters.allFarmingTypes",
+        "cropFieldLayouts.filters.search",
+        "cropFieldLayouts.filters.searchPlaceholder",
+        "cropFieldLayouts.filters.apply",
+        "cropFieldLayouts.filters.reset",
+        "cropFieldLayouts.filters.loadMethodsFailed",
+        "cropFieldLayouts.filters.searchMethods",
+        "cropFieldLayouts.basic.title",
+        "cropFieldLayouts.basic.additionalSettings",
+        "cropFieldLayouts.basic.cropApplicability",
+        "cropFieldLayouts.basic.allCrops",
+        "cropFieldLayouts.basic.allCropsHelp",
+        "cropFieldLayouts.basic.specificCrops",
+        "cropFieldLayouts.basic.specificCropsHelp",
+        "cropFieldLayouts.basic.selectCrops",
+        "cropFieldLayouts.basic.searchCrops",
+        "cropFieldLayouts.basic.cropVariety",
+        "cropFieldLayouts.basic.allVarieties",
+        "cropFieldLayouts.basic.searchVarieties",
+        "cropFieldLayouts.basic.sowingMethod",
+        "cropFieldLayouts.basic.searchSowingMethods",
+        "cropFieldLayouts.basic.notRestricted",
+        "cropFieldLayouts.basic.farmingType",
+        "cropFieldLayouts.basic.growingSystem",
+        "cropFieldLayouts.basic.layoutType",
+        "cropFieldLayouts.basic.layoutTypeHelp",
+        "cropFieldLayouts.basic.sortOrder",
+        "cropFieldLayouts.basic.activeStatus",
+        "cropFieldLayouts.basic.statusHelp",
+        "cropFieldLayouts.basic.active",
+        "cropFieldLayouts.basic.inactive",
+        "cropFieldLayouts.basic.invalidOption",
+        "cropFieldLayouts.basic.invalidCropCount",
+        "cropFieldLayouts.basic.invalidSortOrder",
+        "cropFieldLayouts.translations.title",
+        "cropFieldLayouts.translations.help",
+        "cropFieldLayouts.translations.language",
+        "cropFieldLayouts.translations.name",
+        "cropFieldLayouts.translations.description",
+        "cropFieldLayouts.translations.importantConsiderations",
+        "cropFieldLayouts.translations.unavailable",
+        "cropFieldLayouts.translations.placeholder",
+        "cropFieldLayouts.translations.required",
+        "cropFieldLayouts.translations.max",
+        "cropFieldLayouts.configuration.title",
+        "cropFieldLayouts.configuration.description",
+        "cropFieldLayouts.configuration.layoutType",
+        "cropFieldLayouts.configuration.noSpacing",
+        "cropFieldLayouts.configuration.unavailable",
+        "cropFieldLayouts.configuration.preview",
+        "cropFieldLayouts.configuration.previewUnavailable",
+        "cropFieldLayouts.configuration.schematicNote",
+        "cropFieldLayouts.configuration.summary",
+        "cropFieldLayouts.configuration.referenceNote",
+        "cropFieldLayouts.configuration.referencePlaceholder",
+        "cropFieldLayouts.configuration.referenceHelp",
+        "cropFieldLayouts.configuration.counter",
+        "cropFieldLayouts.configuration.measure",
+        "cropFieldLayouts.configuration.values.individual_plants",
+        "cropFieldLayouts.configuration.values.continuous_row",
+        "cropFieldLayouts.configuration.values.bag",
+        "cropFieldLayouts.configuration.values.tray",
+        "cropFieldLayouts.configuration.values.block",
+        "cropFieldLayouts.configuration.validation.required",
+        "cropFieldLayouts.configuration.validation.invalid",
+        "cropFieldLayouts.configuration.validation.rowsDoNotFit",
+        "cropFieldLayouts.configuration.validation.referenceMax",
+        "seeds.title",
+        "seeds.description",
+        "seeds.home",
+        "seeds.listTitle",
+        "seeds.add",
+        "seeds.edit",
+        "seeds.back",
+        "seeds.cancel",
+        "seeds.saving",
+        "seeds.loading",
+        "seeds.retry",
+        "seeds.notFound",
+        "seeds.notAvailable",
+        "seeds.optional",
+        "seeds.selectUnit",
+        "seeds.active",
+        "seeds.inactive",
+        "seeds.unknown",
+        "seeds.yes",
+        "seeds.no",
+        "seeds.setUnknown",
+        "seeds.recordId",
+        "seeds.skuValue",
+        "seeds.count",
+        "seeds.results",
+        "seeds.actionsFor",
+        "seeds.empty",
+        "seeds.emptyFiltered",
+        "seeds.fields.number",
+        "seeds.fields.product",
+        "seeds.fields.crop_id",
+        "seeds.fields.crop_variety_id",
+        "seeds.fields.name",
+        "seeds.fields.slug",
+        "seeds.fields.sku",
+        "seeds.fields.brand_name",
+        "seeds.fields.producer_name",
+        "seeds.fields.material_type",
+        "seeds.fields.seed_type",
+        "seeds.fields.propagation_method",
+        "seeds.fields.seed_class",
+        "seeds.fields.treatment_status",
+        "seeds.fields.default_unit_code",
+        "seeds.fields.reference_pack_quantity",
+        "seeds.fields.reference_pack_unit_code",
+        "seeds.fields.germination_reference_pct",
+        "seeds.fields.purity_reference_pct",
+        "seeds.fields.seeds_per_gram",
+        "seeds.fields.is_f1_hybrid",
+        "seeds.fields.is_organic",
+        "seeds.fields.is_pelleted",
+        "seeds.fields.source_id",
+        "seeds.fields.verification_status",
+        "seeds.fields.is_active",
+        "seeds.fields.setup_status",
+        "seeds.fields.brandProducer",
+        "seeds.fields.actions",
+        "seeds.fields.completed_step",
+        "seeds.fields.images",
+        "seeds.filters.label",
+        "seeds.filters.keyword",
+        "seeds.filters.placeholder",
+        "seeds.filters.allCrops",
+        "seeds.filters.allVarieties",
+        "seeds.filters.allMaterials",
+        "seeds.filters.allStatuses",
+        "seeds.filters.allVerification",
+        "seeds.filters.allSetup",
+        "seeds.filters.apply",
+        "seeds.filters.reset",
+        "seeds.wizard.createTitle",
+        "seeds.wizard.createDescription",
+        "seeds.wizard.editTitle",
+        "seeds.wizard.editDescription",
+        "seeds.wizard.viewTitle",
+        "seeds.wizard.viewDescription",
+        "seeds.wizard.stepsLabel",
+        "seeds.wizard.step1",
+        "seeds.wizard.step2",
+        "seeds.wizard.step3",
+        "seeds.wizard.step4",
+        "seeds.wizard.previous",
+        "seeds.wizard.next",
+        "seeds.wizard.save",
+        "seeds.wizard.draftHelp",
+        "seeds.wizard.reverification",
+        "seeds.basic.title",
+        "seeds.basic.description",
+        "seeds.classification.title",
+        "seeds.classification.description",
+        "seeds.quality.title",
+        "seeds.quality.description",
+        "seeds.quality.nonSeed",
+        "seeds.placeholders.name",
+        "seeds.placeholders.slug",
+        "seeds.placeholders.sku",
+        "seeds.placeholders.brand",
+        "seeds.placeholders.producer",
+        "seeds.placeholders.quantity",
+        "seeds.placeholders.germination",
+        "seeds.placeholders.purity",
+        "seeds.placeholders.seedsPerGram",
+        "seeds.materials.seed",
+        "seeds.materials.seedling",
+        "seeds.materials.grafted_plant",
+        "seeds.materials.rooted_cutting",
+        "seeds.materials.tissue_culture_plant",
+        "seeds.materials.tuber",
+        "seeds.materials.bulb",
+        "seeds.materials.clove",
+        "seeds.materials.rhizome",
+        "seeds.materials.sett",
+        "seeds.materials.sucker",
+        "seeds.materials.runner",
+        "seeds.materials.corm",
+        "seeds.materials.vine_cutting",
+        "seeds.materials.other",
+        "seeds.seedTypes.improved",
+        "seeds.seedTypes.hybrid",
+        "seeds.seedTypes.open_pollinated",
+        "seeds.seedTypes.local",
+        "seeds.seedTypes.other",
+        "seeds.propagation.seed",
+        "seeds.propagation.cutting",
+        "seeds.propagation.grafting",
+        "seeds.propagation.budding",
+        "seeds.propagation.tissue_culture",
+        "seeds.propagation.division",
+        "seeds.propagation.vegetative",
+        "seeds.propagation.other",
+        "seeds.classes.breeder",
+        "seeds.classes.foundation",
+        "seeds.classes.certified",
+        "seeds.classes.truthfully_labelled",
+        "seeds.classes.other",
+        "seeds.treatments.treated",
+        "seeds.treatments.untreated",
+        "seeds.treatments.unknown",
+        "seeds.units.g",
+        "seeds.units.kg",
+        "seeds.units.piece",
+        "seeds.units.plant",
+        "seeds.verification.pending",
+        "seeds.verification.verified",
+        "seeds.verification.rejected",
+        "seeds.verification.outdated",
+        "seeds.setup.draft",
+        "seeds.setup.completed",
+        "seeds.translations.title",
+        "seeds.translations.description",
+        "seeds.translations.name",
+        "seeds.translations.descriptionLabel",
+        "seeds.translations.instructions",
+        "seeds.translations.namePlaceholder",
+        "seeds.translations.descriptionPlaceholder",
+        "seeds.translations.instructionsPlaceholder",
+        "seeds.translations.legacy",
+        "seeds.translations.guidelines",
+        "seeds.translations.guideNames",
+        "seeds.translations.guideOptional",
+        "seeds.translations.guideConsistency",
+        "seeds.translations.requiredCount",
+        "seeds.media.title",
+        "seeds.media.description",
+        "seeds.media.browse",
+        "seeds.media.drop",
+        "seeds.media.gallery",
+        "seeds.media.imageAlt",
+        "seeds.media.remove",
+        "seeds.media.earlier",
+        "seeds.media.later",
+        "seeds.media.primary",
+        "seeds.media.guidelines",
+        "seeds.media.primaryHelp",
+        "seeds.media.orderHelp",
+        "seeds.media.limits",
+        "seeds.media.stagedRemoval",
+        "seeds.media.verificationTitle",
+        "seeds.media.sourceHelp",
+        "seeds.media.permissionHelp",
+        "seeds.media.publication",
+        "seeds.media.activeHelp",
+        "seeds.media.empty",
+        "seeds.review.requestedStatus",
+        "seeds.review.ready",
+        "seeds.review.notReady",
+        "seeds.review.translationCount",
+        "seeds.review.imageCount",
+        "seeds.actions.view",
+        "seeds.actions.edit",
+        "seeds.actions.resume",
+        "seeds.actions.activate",
+        "seeds.actions.deactivate",
+        "seeds.actions.delete",
+        "seeds.confirm.leaveTitle",
+        "seeds.confirm.leave",
+        "seeds.confirm.leaveAction",
+        "seeds.confirm.imageTitle",
+        "seeds.confirm.image",
+        "seeds.confirm.remove",
+        "seeds.confirm.delete",
+        "seeds.confirm.activate",
+        "seeds.confirm.deactivate",
+        "seeds.validation.required",
+        "seeds.validation.selection",
+        "seeds.validation.max",
+        "seeds.validation.slug",
+        "seeds.validation.unit",
+        "seeds.validation.pack",
+        "seeds.validation.decimal",
+        "seeds.validation.name",
+        "seeds.validation.source",
+        "seeds.feedback.invalid",
+        "seeds.feedback.failed",
+        "seeds.feedback.saved",
+        "seeds.feedback.deleted",
+        "seeds.feedback.loadFailed",
+        "seeds.feedback.reviewRequired",
+        "seeds.feedback.invalidImage",
+        "seeds.feedback.imageCount",
+        "farmerCropTimeline.smartActions.fieldLayout.loadFailed",
+        "farmerCropTimeline.smartActions.fieldLayout.previewFailed",
+        "farmerCropTimeline.smartActions.fieldLayout.saveFailed",
+        "farmerCropTimeline.smartActions.fieldLayout.question",
+        "farmerCropTimeline.smartActions.fieldLayout.questionOther",
+        "farmerCropTimeline.smartActions.fieldLayout.methodBar",
+        "farmerCropTimeline.smartActions.fieldLayout.methodPair",
+        "farmerCropTimeline.smartActions.fieldLayout.methodRetired",
+        "farmerCropTimeline.smartActions.fieldLayout.change",
+        "farmerCropTimeline.smartActions.fieldLayout.requiredTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.requiredTitleOther",
+        "farmerCropTimeline.smartActions.fieldLayout.requiredText",
+        "farmerCropTimeline.smartActions.fieldLayout.benefits.filtered",
+        "farmerCropTimeline.smartActions.fieldLayout.benefits.filteredOther",
+        "farmerCropTimeline.smartActions.fieldLayout.benefits.spacing",
+        "farmerCropTimeline.smartActions.fieldLayout.benefits.spacingOther",
+        "farmerCropTimeline.smartActions.fieldLayout.benefits.accurate",
+        "farmerCropTimeline.smartActions.fieldLayout.benefits.accurateOther",
+        "farmerCropTimeline.smartActions.fieldLayout.openSowingMethod",
+        "farmerCropTimeline.smartActions.fieldLayout.noSowingAction",
+        "farmerCropTimeline.smartActions.fieldLayout.afterSaving",
+        "farmerCropTimeline.smartActions.fieldLayout.afterSavingOther",
+        "farmerCropTimeline.smartActions.fieldLayout.nextTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.nextLayouts",
+        "farmerCropTimeline.smartActions.fieldLayout.nextPreview",
+        "farmerCropTimeline.smartActions.fieldLayout.nextSummary",
+        "farmerCropTimeline.smartActions.fieldLayout.nextLocked",
+        "farmerCropTimeline.smartActions.fieldLayout.moreLayouts",
+        "farmerCropTimeline.smartActions.fieldLayout.viewAll",
+        "farmerCropTimeline.smartActions.fieldLayout.moreTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.moreSubtitle",
+        "farmerCropTimeline.smartActions.fieldLayout.search",
+        "farmerCropTimeline.smartActions.fieldLayout.noMatch",
+        "farmerCropTimeline.smartActions.fieldLayout.cancel",
+        "farmerCropTimeline.smartActions.fieldLayout.selectLayout",
+        "farmerCropTimeline.smartActions.fieldLayout.configTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.configHint",
+        "farmerCropTimeline.smartActions.fieldLayout.chooseLayout",
+        "farmerCropTimeline.smartActions.fieldLayout.noSpacing",
+        "farmerCropTimeline.smartActions.fieldLayout.recommended",
+        "farmerCropTimeline.smartActions.fieldLayout.reset",
+        "farmerCropTimeline.smartActions.fieldLayout.recommendedForMethod",
+        "farmerCropTimeline.smartActions.fieldLayout.errors.required",
+        "farmerCropTimeline.smartActions.fieldLayout.errors.number",
+        "farmerCropTimeline.smartActions.fieldLayout.errors.whole",
+        "farmerCropTimeline.smartActions.fieldLayout.errors.positive",
+        "farmerCropTimeline.smartActions.fieldLayout.errors.min",
+        "farmerCropTimeline.smartActions.fieldLayout.errors.max",
+        "farmerCropTimeline.smartActions.fieldLayout.previewTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.notToScale",
+        "farmerCropTimeline.smartActions.fieldLayout.summaryTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.updating",
+        "farmerCropTimeline.smartActions.fieldLayout.fixValues",
+        "farmerCropTimeline.smartActions.fieldLayout.manualSchematic",
+        "farmerCropTimeline.smartActions.fieldLayout.reviewNeeded",
+        "farmerCropTimeline.smartActions.fieldLayout.templateChanged",
+        "farmerCropTimeline.smartActions.fieldLayout.noPlan",
+        "farmerCropTimeline.smartActions.fieldLayout.notes",
+        "farmerCropTimeline.smartActions.fieldLayout.notesPlaceholder",
+        "farmerCropTimeline.smartActions.fieldLayout.save",
+        "farmerCropTimeline.smartActions.fieldLayout.saving",
+        "farmerCropTimeline.smartActions.fieldLayout.savedToast",
+        "farmerCropTimeline.smartActions.fieldLayout.conflict",
+        "farmerCropTimeline.smartActions.fieldLayout.reload",
+        "farmerCropTimeline.smartActions.fieldLayout.tryAgain",
+        "farmerCropTimeline.smartActions.fieldLayout.closeTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.closeDescription",
+        "farmerCropTimeline.smartActions.fieldLayout.saveAndClose",
+        "farmerCropTimeline.smartActions.fieldLayout.closeWithoutSaving",
+        "farmerCropTimeline.smartActions.fieldLayout.switchTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.switchDescription",
+        "farmerCropTimeline.smartActions.fieldLayout.switchConfirm"
+      ],
+      "addToExistingNamespaces": [
+        "farmerCrops",
+        "farmerCropTimeline.smartActions.cropDetails"
+      ],
+      "preserveOtherModules": "Verification, SKU, packaging, source and publication keys outside seed-only namespaces remain when their modules use them."
+    },
+    "hi": {
+      "remove": [
+        "sidebar.items.seedLots",
+        "sidebar.items.seedPrices",
+        "sidebar.items.cropSeedRates",
+        "cropSeedRates.title",
+        "cropSeedRates.description",
+        "cropSeedRates.home",
+        "cropSeedRates.seedsManager",
+        "cropSeedRates.add",
+        "cropSeedRates.count",
+        "cropSeedRates.recordId",
+        "cropSeedRates.cropId",
+        "cropSeedRates.varietyId",
+        "cropSeedRates.seasonId",
+        "cropSeedRates.districtId",
+        "cropSeedRates.rateName",
+        "cropSeedRates.notAvailable",
+        "cropSeedRates.active",
+        "cropSeedRates.inactive",
+        "cropSeedRates.cancel",
+        "cropSeedRates.saving",
+        "cropSeedRates.loading",
+        "cropSeedRates.retry",
+        "cropSeedRates.back",
+        "cropSeedRates.notFound",
+        "cropSeedRates.empty",
+        "cropSeedRates.emptyFiltered",
+        "cropSeedRates.showing",
+        "cropSeedRates.actionsFor",
+        "cropSeedRates.skuValue",
+        "cropSeedRates.general",
+        "cropSeedRates.allVarieties",
+        "cropSeedRates.allSeasons",
+        "cropSeedRates.notRestricted",
+        "cropSeedRates.perArea",
+        "cropSeedRates.rateValue",
+        "cropSeedRates.rangeValue",
+        "cropSeedRates.minimumValue",
+        "cropSeedRates.maximumValue",
+        "cropSeedRates.spacingValue",
+        "cropSeedRates.fields.crop_id",
+        "cropSeedRates.fields.crop_variety_id",
+        "cropSeedRates.fields.seed_id",
+        "cropSeedRates.fields.season_id",
+        "cropSeedRates.fields.material_type",
+        "cropSeedRates.fields.sowing_method",
+        "cropSeedRates.fields.irrigation_condition",
+        "cropSeedRates.fields.rate_basis",
+        "cropSeedRates.fields.area_unit_code",
+        "cropSeedRates.fields.rate_unit_code",
+        "cropSeedRates.fields.rate_min",
+        "cropSeedRates.fields.rate_recommended",
+        "cropSeedRates.fields.rate_max",
+        "cropSeedRates.fields.spacing_row_cm",
+        "cropSeedRates.fields.spacing_plant_cm",
+        "cropSeedRates.fields.notes",
+        "cropSeedRates.fields.source_id",
+        "cropSeedRates.fields.region_scope",
+        "cropSeedRates.fields.is_active",
+        "cropSeedRates.fields.status",
+        "cropSeedRates.fields.created_at",
+        "cropSeedRates.columns.number",
+        "cropSeedRates.columns.crop",
+        "cropSeedRates.columns.seed_id",
+        "cropSeedRates.columns.season_id",
+        "cropSeedRates.columns.material_type",
+        "cropSeedRates.columns.rate_recommended",
+        "cropSeedRates.columns.range",
+        "cropSeedRates.columns.region_scope",
+        "cropSeedRates.columns.source_id",
+        "cropSeedRates.columns.status",
+        "cropSeedRates.columns.actions",
+        "cropSeedRates.filters.label",
+        "cropSeedRates.filters.keyword",
+        "cropSeedRates.filters.placeholder",
+        "cropSeedRates.filters.allCrops",
+        "cropSeedRates.filters.allMaterials",
+        "cropSeedRates.filters.allScopes",
+        "cropSeedRates.filters.allStatuses",
+        "cropSeedRates.filters.apply",
+        "cropSeedRates.filters.reset",
+        "cropSeedRates.sowing.broadcasting",
+        "cropSeedRates.sowing.line_sowing",
+        "cropSeedRates.sowing.drilling",
+        "cropSeedRates.sowing.transplanting",
+        "cropSeedRates.sowing.dibbling",
+        "cropSeedRates.irrigation.irrigated",
+        "cropSeedRates.irrigation.rainfed",
+        "cropSeedRates.scopes.all",
+        "cropSeedRates.scopes.specific",
+        "cropSeedRates.units.g",
+        "cropSeedRates.units.kg",
+        "cropSeedRates.units.piece",
+        "cropSeedRates.units.plant",
+        "cropSeedRates.areaCodes.ha",
+        "cropSeedRates.areaCodes.acre",
+        "cropSeedRates.areaUnits.ha",
+        "cropSeedRates.areaUnits.acre",
+        "cropSeedRates.form.createTitle",
+        "cropSeedRates.form.createDescription",
+        "cropSeedRates.form.editTitle",
+        "cropSeedRates.form.editDescription",
+        "cropSeedRates.form.viewTitle",
+        "cropSeedRates.form.viewDescription",
+        "cropSeedRates.form.cropDetails",
+        "cropSeedRates.form.cropDescription",
+        "cropSeedRates.form.cultivation",
+        "cropSeedRates.form.cultivationDescription",
+        "cropSeedRates.form.recommendation",
+        "cropSeedRates.form.recommendationDescription",
+        "cropSeedRates.form.notesDescription",
+        "cropSeedRates.form.publication",
+        "cropSeedRates.form.regions",
+        "cropSeedRates.form.allRegionsHelp",
+        "cropSeedRates.form.selectCrop",
+        "cropSeedRates.form.selectVariety",
+        "cropSeedRates.form.selectSeed",
+        "cropSeedRates.form.selectSeason",
+        "cropSeedRates.form.selectMaterial",
+        "cropSeedRates.form.selectSowing",
+        "cropSeedRates.form.selectIrrigation",
+        "cropSeedRates.form.selectArea",
+        "cropSeedRates.form.selectUnit",
+        "cropSeedRates.form.selectSource",
+        "cropSeedRates.form.minPlaceholder",
+        "cropSeedRates.form.recommendedPlaceholder",
+        "cropSeedRates.form.maxPlaceholder",
+        "cropSeedRates.form.rowPlaceholder",
+        "cropSeedRates.form.plantPlaceholder",
+        "cropSeedRates.form.notesPlaceholder",
+        "cropSeedRates.form.characterCount",
+        "cropSeedRates.form.seedHelp",
+        "cropSeedRates.form.activeHelp",
+        "cropSeedRates.form.reviewHelp",
+        "cropSeedRates.form.locked",
+        "cropSeedRates.form.save",
+        "cropSeedRates.form.update",
+        "cropSeedRates.validation.required",
+        "cropSeedRates.validation.selection",
+        "cropSeedRates.validation.seed",
+        "cropSeedRates.validation.material",
+        "cropSeedRates.validation.unit",
+        "cropSeedRates.validation.recommended",
+        "cropSeedRates.validation.bound",
+        "cropSeedRates.validation.spacing",
+        "cropSeedRates.validation.minimum",
+        "cropSeedRates.validation.maximum",
+        "cropSeedRates.validation.max",
+        "cropSeedRates.actions.view",
+        "cropSeedRates.actions.edit",
+        "cropSeedRates.actions.activate",
+        "cropSeedRates.actions.deactivate",
+        "cropSeedRates.actions.delete",
+        "cropSeedRates.confirm.activate",
+        "cropSeedRates.confirm.deactivate",
+        "cropSeedRates.confirm.delete",
+        "cropSeedRates.feedback.loadFailed",
+        "cropSeedRates.feedback.failed",
+        "cropSeedRates.feedback.saved",
+        "cropSeedRates.feedback.deleted",
+        "cropSeedRates.feedback.invalid",
+        "cropSeedRates.feedback.reviewRequired",
+        "seedPrices.title",
+        "seedPrices.description",
+        "seedPrices.home",
+        "seedPrices.seedsManager",
+        "seedPrices.add",
+        "seedPrices.count",
+        "seedPrices.recordId",
+        "seedPrices.districtId",
+        "seedPrices.priceName",
+        "seedPrices.notAvailable",
+        "seedPrices.active",
+        "seedPrices.inactive",
+        "seedPrices.cancel",
+        "seedPrices.saving",
+        "seedPrices.loading",
+        "seedPrices.retry",
+        "seedPrices.back",
+        "seedPrices.clearDate",
+        "seedPrices.notFound",
+        "seedPrices.empty",
+        "seedPrices.emptyFiltered",
+        "seedPrices.showing",
+        "seedPrices.actionsFor",
+        "seedPrices.skuValue",
+        "seedPrices.packageValue",
+        "seedPrices.periodRange",
+        "seedPrices.periodFrom",
+        "seedPrices.openEnded",
+        "seedPrices.fields.seed_id",
+        "seedPrices.fields.package_quantity",
+        "seedPrices.fields.package_unit_code",
+        "seedPrices.fields.package_price",
+        "seedPrices.fields.currency_code",
+        "seedPrices.fields.price_type",
+        "seedPrices.fields.seller_name",
+        "seedPrices.fields.source_id",
+        "seedPrices.fields.effective_from",
+        "seedPrices.fields.effective_to",
+        "seedPrices.fields.region_scope",
+        "seedPrices.fields.is_active",
+        "seedPrices.fields.status",
+        "seedPrices.fields.crop",
+        "seedPrices.fields.variety",
+        "seedPrices.fields.sku",
+        "seedPrices.fields.referencePack",
+        "seedPrices.fields.last_verified_at",
+        "seedPrices.fields.created_at",
+        "seedPrices.fields.updated_at",
+        "seedPrices.columns.number",
+        "seedPrices.columns.seed_id",
+        "seedPrices.columns.package",
+        "seedPrices.columns.price_type",
+        "seedPrices.columns.package_price",
+        "seedPrices.columns.region_scope",
+        "seedPrices.columns.period",
+        "seedPrices.columns.source_id",
+        "seedPrices.columns.status",
+        "seedPrices.columns.actions",
+        "seedPrices.filters.label",
+        "seedPrices.filters.keyword",
+        "seedPrices.filters.placeholder",
+        "seedPrices.filters.allSeeds",
+        "seedPrices.filters.allTypes",
+        "seedPrices.filters.allScopes",
+        "seedPrices.filters.allStatuses",
+        "seedPrices.filters.apply",
+        "seedPrices.filters.reset",
+        "seedPrices.types.mrp",
+        "seedPrices.types.retail",
+        "seedPrices.types.wholesale",
+        "seedPrices.types.indicative",
+        "seedPrices.scopes.all",
+        "seedPrices.scopes.specific",
+        "seedPrices.units.g",
+        "seedPrices.units.kg",
+        "seedPrices.units.piece",
+        "seedPrices.units.plant",
+        "seedPrices.form.createTitle",
+        "seedPrices.form.createDescription",
+        "seedPrices.form.editTitle",
+        "seedPrices.form.editDescription",
+        "seedPrices.form.viewTitle",
+        "seedPrices.form.viewDescription",
+        "seedPrices.form.pricing",
+        "seedPrices.form.pricingDescription",
+        "seedPrices.form.validity",
+        "seedPrices.form.validityDescription",
+        "seedPrices.form.source",
+        "seedPrices.form.sourceHelp",
+        "seedPrices.form.selectSeed",
+        "seedPrices.form.selectUnit",
+        "seedPrices.form.selectType",
+        "seedPrices.form.selectSource",
+        "seedPrices.form.noSource",
+        "seedPrices.form.pricePlaceholder",
+        "seedPrices.form.quantityPlaceholder",
+        "seedPrices.form.sellerPlaceholder",
+        "seedPrices.form.selectDate",
+        "seedPrices.form.priceHelp",
+        "seedPrices.form.inr",
+        "seedPrices.form.activeHelp",
+        "seedPrices.form.reviewHelp",
+        "seedPrices.form.locked",
+        "seedPrices.form.previewTitle",
+        "seedPrices.form.previewEmpty",
+        "seedPrices.form.regions",
+        "seedPrices.form.allRegionsHelp",
+        "seedPrices.form.save",
+        "seedPrices.form.update",
+        "seedPrices.validation.required",
+        "seedPrices.validation.selection",
+        "seedPrices.validation.unit",
+        "seedPrices.validation.currency",
+        "seedPrices.validation.quantity",
+        "seedPrices.validation.price",
+        "seedPrices.validation.date",
+        "seedPrices.validation.period",
+        "seedPrices.validation.max",
+        "seedPrices.actions.view",
+        "seedPrices.actions.edit",
+        "seedPrices.actions.activate",
+        "seedPrices.actions.deactivate",
+        "seedPrices.actions.delete",
+        "seedPrices.confirm.activate",
+        "seedPrices.confirm.deactivate",
+        "seedPrices.confirm.delete",
+        "seedPrices.feedback.loadFailed",
+        "seedPrices.feedback.failed",
+        "seedPrices.feedback.saved",
+        "seedPrices.feedback.deleted",
+        "seedPrices.feedback.invalid",
+        "seedPrices.feedback.reviewRequired",
+        "seedLots.title",
+        "seedLots.description",
+        "seedLots.home",
+        "seedLots.seedsManager",
+        "seedLots.add",
+        "seedLots.count",
+        "seedLots.notAvailable",
+        "seedLots.recordId",
+        "seedLots.active",
+        "seedLots.inactive",
+        "seedLots.optional",
+        "seedLots.clear",
+        "seedLots.cancel",
+        "seedLots.saving",
+        "seedLots.loading",
+        "seedLots.retry",
+        "seedLots.back",
+        "seedLots.notFound",
+        "seedLots.empty",
+        "seedLots.emptyFiltered",
+        "seedLots.showing",
+        "seedLots.actionsFor",
+        "seedLots.tested",
+        "seedLots.skuValue",
+        "seedLots.germinationValue",
+        "seedLots.purityValue",
+        "seedLots.percentageValue",
+        "seedLots.validTill",
+        "seedLots.verifierName",
+        "seedLots.fields.seed_id",
+        "seedLots.fields.lot_number",
+        "seedLots.fields.seed_class",
+        "seedLots.fields.seed_treatment_status",
+        "seedLots.fields.production_date",
+        "seedLots.fields.test_date",
+        "seedLots.fields.valid_until",
+        "seedLots.fields.germination_percentage",
+        "seedLots.fields.physical_purity_percentage",
+        "seedLots.fields.genetic_purity_percentage",
+        "seedLots.fields.certification_number",
+        "seedLots.fields.certification_body",
+        "seedLots.fields.verification_status",
+        "seedLots.fields.verified_by",
+        "seedLots.fields.verified_at",
+        "seedLots.fields.notes",
+        "seedLots.fields.is_active",
+        "seedLots.fields.validity",
+        "seedLots.fields.crop",
+        "seedLots.fields.variety",
+        "seedLots.fields.sku",
+        "seedLots.columns.number",
+        "seedLots.columns.lot_number",
+        "seedLots.columns.seed_id",
+        "seedLots.columns.quality",
+        "seedLots.columns.certification",
+        "seedLots.columns.validity",
+        "seedLots.columns.verification_status",
+        "seedLots.columns.status",
+        "seedLots.columns.actions",
+        "seedLots.filters.label",
+        "seedLots.filters.keyword",
+        "seedLots.filters.placeholder",
+        "seedLots.filters.allSeeds",
+        "seedLots.filters.allVerification",
+        "seedLots.filters.allStatuses",
+        "seedLots.filters.apply",
+        "seedLots.filters.reset",
+        "seedLots.verification.pending",
+        "seedLots.verification.verified",
+        "seedLots.verification.rejected",
+        "seedLots.verification.outdated",
+        "seedLots.validity.all",
+        "seedLots.validity.valid",
+        "seedLots.validity.expiring_soon",
+        "seedLots.validity.expired",
+        "seedLots.validity.no_expiry",
+        "seedLots.classes.breeder",
+        "seedLots.classes.foundation",
+        "seedLots.classes.certified",
+        "seedLots.classes.truthfully_labelled",
+        "seedLots.classes.other",
+        "seedLots.treatments.treated",
+        "seedLots.treatments.untreated",
+        "seedLots.treatments.unknown",
+        "seedLots.form.createTitle",
+        "seedLots.form.createDescription",
+        "seedLots.form.editTitle",
+        "seedLots.form.editDescription",
+        "seedLots.form.viewTitle",
+        "seedLots.form.viewDescription",
+        "seedLots.form.basic",
+        "seedLots.form.quality",
+        "seedLots.form.qualityDescription",
+        "seedLots.form.qualityHelp",
+        "seedLots.form.certification",
+        "seedLots.form.publication",
+        "seedLots.form.previewTitle",
+        "seedLots.form.previewEmpty",
+        "seedLots.form.guidelines",
+        "seedLots.form.selectSeed",
+        "seedLots.form.lotPlaceholder",
+        "seedLots.form.selectDate",
+        "seedLots.form.germinationPlaceholder",
+        "seedLots.form.physicalPlaceholder",
+        "seedLots.form.geneticPlaceholder",
+        "seedLots.form.certificatePlaceholder",
+        "seedLots.form.bodyPlaceholder",
+        "seedLots.form.afterVerification",
+        "seedLots.form.notesPlaceholder",
+        "seedLots.form.characterCount",
+        "seedLots.form.activeHelp",
+        "seedLots.form.reviewHelp",
+        "seedLots.form.permissionHelp",
+        "seedLots.form.guideProduct",
+        "seedLots.form.guideNumber",
+        "seedLots.form.guideQuality",
+        "seedLots.form.guideReport",
+        "seedLots.form.guideVerification",
+        "seedLots.form.save",
+        "seedLots.form.update",
+        "seedLots.report.title",
+        "seedLots.report.description",
+        "seedLots.report.browse",
+        "seedLots.report.allowed",
+        "seedLots.report.size",
+        "seedLots.report.discard",
+        "seedLots.report.download",
+        "seedLots.report.remove",
+        "seedLots.report.removeTitle",
+        "seedLots.report.removeConfirm",
+        "seedLots.report.removalPending",
+        "seedLots.report.undo",
+        "seedLots.report.empty",
+        "seedLots.validation.required",
+        "seedLots.validation.selection",
+        "seedLots.validation.max",
+        "seedLots.validation.date",
+        "seedLots.validation.testOrder",
+        "seedLots.validation.expiryOrder",
+        "seedLots.validation.percentage",
+        "seedLots.actions.view",
+        "seedLots.actions.edit",
+        "seedLots.actions.activate",
+        "seedLots.actions.deactivate",
+        "seedLots.actions.delete",
+        "seedLots.actions.verifyAs",
+        "seedLots.confirm.activate",
+        "seedLots.confirm.deactivate",
+        "seedLots.confirm.delete",
+        "seedLots.confirm.verification",
+        "seedLots.feedback.loadFailed",
+        "seedLots.feedback.failed",
+        "seedLots.feedback.saved",
+        "seedLots.feedback.deleted",
+        "seedLots.feedback.invalid",
+        "seedLots.feedback.reviewRequired",
+        "seedLots.feedback.invalidReport"
+      ],
+      "auditAndReplace": [
+        "cropFieldLayouts.title",
+        "cropFieldLayouts.description",
+        "cropFieldLayouts.listTitle",
+        "cropFieldLayouts.listDescription",
+        "cropFieldLayouts.add",
+        "cropFieldLayouts.loading",
+        "cropFieldLayouts.loadFailed",
+        "cropFieldLayouts.empty",
+        "cropFieldLayouts.emptyFiltered",
+        "cropFieldLayouts.showing",
+        "cropFieldLayouts.allCrops",
+        "cropFieldLayouts.notRestricted",
+        "cropFieldLayouts.draft",
+        "cropFieldLayouts.active",
+        "cropFieldLayouts.inactive",
+        "cropFieldLayouts.notAvailable",
+        "cropFieldLayouts.recordId",
+        "cropFieldLayouts.confirmDelete",
+        "cropFieldLayouts.deleted",
+        "cropFieldLayouts.deleteFailed",
+        "cropFieldLayouts.home",
+        "cropFieldLayouts.createTitle",
+        "cropFieldLayouts.editTitle",
+        "cropFieldLayouts.wizardDescription",
+        "cropFieldLayouts.stepLabel",
+        "cropFieldLayouts.step1",
+        "cropFieldLayouts.step2",
+        "cropFieldLayouts.step3",
+        "cropFieldLayouts.step4",
+        "cropFieldLayouts.saveFailed",
+        "cropFieldLayouts.saved",
+        "cropFieldLayouts.saving",
+        "cropFieldLayouts.save",
+        "cropFieldLayouts.update",
+        "cropFieldLayouts.previous",
+        "cropFieldLayouts.next",
+        "cropFieldLayouts.cancel",
+        "cropFieldLayouts.leaveTitle",
+        "cropFieldLayouts.leaveDescription",
+        "cropFieldLayouts.leave",
+        "cropFieldLayouts.pendingEdit",
+        "cropFieldLayouts.reviewIncomplete",
+        "cropFieldLayouts.configurationVersionChanged",
+        "cropFieldLayouts.fixStep",
+        "cropFieldLayouts.languageMismatch",
+        "cropFieldLayouts.editSection",
+        "cropFieldLayouts.requestedStatus",
+        "cropFieldLayouts.referenceLabel",
+        "cropFieldLayouts.noTranslations",
+        "cropFieldLayouts.back",
+        "cropFieldLayouts.actions.view",
+        "cropFieldLayouts.actions.edit",
+        "cropFieldLayouts.actions.resume",
+        "cropFieldLayouts.actions.delete",
+        "cropFieldLayouts.columns.layout",
+        "cropFieldLayouts.columns.crops",
+        "cropFieldLayouts.columns.sowingMethod",
+        "cropFieldLayouts.columns.layoutType",
+        "cropFieldLayouts.columns.farmingType",
+        "cropFieldLayouts.columns.growingSystem",
+        "cropFieldLayouts.columns.status",
+        "cropFieldLayouts.columns.updatedOn",
+        "cropFieldLayouts.columns.actions",
+        "cropFieldLayouts.filters.title",
+        "cropFieldLayouts.filters.crop",
+        "cropFieldLayouts.filters.method",
+        "cropFieldLayouts.filters.layoutType",
+        "cropFieldLayouts.filters.farmingType",
+        "cropFieldLayouts.filters.allCrops",
+        "cropFieldLayouts.filters.allMethods",
+        "cropFieldLayouts.filters.allLayouts",
+        "cropFieldLayouts.filters.allFarmingTypes",
+        "cropFieldLayouts.filters.search",
+        "cropFieldLayouts.filters.searchPlaceholder",
+        "cropFieldLayouts.filters.apply",
+        "cropFieldLayouts.filters.reset",
+        "cropFieldLayouts.filters.loadMethodsFailed",
+        "cropFieldLayouts.filters.searchMethods",
+        "cropFieldLayouts.basic.title",
+        "cropFieldLayouts.basic.additionalSettings",
+        "cropFieldLayouts.basic.cropApplicability",
+        "cropFieldLayouts.basic.allCrops",
+        "cropFieldLayouts.basic.allCropsHelp",
+        "cropFieldLayouts.basic.specificCrops",
+        "cropFieldLayouts.basic.specificCropsHelp",
+        "cropFieldLayouts.basic.selectCrops",
+        "cropFieldLayouts.basic.searchCrops",
+        "cropFieldLayouts.basic.cropVariety",
+        "cropFieldLayouts.basic.allVarieties",
+        "cropFieldLayouts.basic.searchVarieties",
+        "cropFieldLayouts.basic.sowingMethod",
+        "cropFieldLayouts.basic.searchSowingMethods",
+        "cropFieldLayouts.basic.notRestricted",
+        "cropFieldLayouts.basic.farmingType",
+        "cropFieldLayouts.basic.growingSystem",
+        "cropFieldLayouts.basic.layoutType",
+        "cropFieldLayouts.basic.layoutTypeHelp",
+        "cropFieldLayouts.basic.sortOrder",
+        "cropFieldLayouts.basic.activeStatus",
+        "cropFieldLayouts.basic.statusHelp",
+        "cropFieldLayouts.basic.active",
+        "cropFieldLayouts.basic.inactive",
+        "cropFieldLayouts.basic.invalidOption",
+        "cropFieldLayouts.basic.invalidCropCount",
+        "cropFieldLayouts.basic.invalidSortOrder",
+        "cropFieldLayouts.translations.title",
+        "cropFieldLayouts.translations.help",
+        "cropFieldLayouts.translations.language",
+        "cropFieldLayouts.translations.name",
+        "cropFieldLayouts.translations.description",
+        "cropFieldLayouts.translations.importantConsiderations",
+        "cropFieldLayouts.translations.unavailable",
+        "cropFieldLayouts.translations.placeholder",
+        "cropFieldLayouts.translations.required",
+        "cropFieldLayouts.translations.max",
+        "cropFieldLayouts.configuration.title",
+        "cropFieldLayouts.configuration.description",
+        "cropFieldLayouts.configuration.layoutType",
+        "cropFieldLayouts.configuration.noSpacing",
+        "cropFieldLayouts.configuration.unavailable",
+        "cropFieldLayouts.configuration.preview",
+        "cropFieldLayouts.configuration.previewUnavailable",
+        "cropFieldLayouts.configuration.schematicNote",
+        "cropFieldLayouts.configuration.summary",
+        "cropFieldLayouts.configuration.referenceNote",
+        "cropFieldLayouts.configuration.referencePlaceholder",
+        "cropFieldLayouts.configuration.referenceHelp",
+        "cropFieldLayouts.configuration.counter",
+        "cropFieldLayouts.configuration.measure",
+        "cropFieldLayouts.configuration.values.individual_plants",
+        "cropFieldLayouts.configuration.values.continuous_row",
+        "cropFieldLayouts.configuration.values.bag",
+        "cropFieldLayouts.configuration.values.tray",
+        "cropFieldLayouts.configuration.values.block",
+        "cropFieldLayouts.configuration.validation.required",
+        "cropFieldLayouts.configuration.validation.invalid",
+        "cropFieldLayouts.configuration.validation.rowsDoNotFit",
+        "cropFieldLayouts.configuration.validation.referenceMax",
+        "seeds.title",
+        "seeds.description",
+        "seeds.home",
+        "seeds.listTitle",
+        "seeds.add",
+        "seeds.edit",
+        "seeds.back",
+        "seeds.cancel",
+        "seeds.saving",
+        "seeds.loading",
+        "seeds.retry",
+        "seeds.notFound",
+        "seeds.notAvailable",
+        "seeds.optional",
+        "seeds.selectUnit",
+        "seeds.active",
+        "seeds.inactive",
+        "seeds.unknown",
+        "seeds.yes",
+        "seeds.no",
+        "seeds.setUnknown",
+        "seeds.recordId",
+        "seeds.skuValue",
+        "seeds.count",
+        "seeds.results",
+        "seeds.actionsFor",
+        "seeds.empty",
+        "seeds.emptyFiltered",
+        "seeds.fields.number",
+        "seeds.fields.product",
+        "seeds.fields.crop_id",
+        "seeds.fields.crop_variety_id",
+        "seeds.fields.name",
+        "seeds.fields.slug",
+        "seeds.fields.sku",
+        "seeds.fields.brand_name",
+        "seeds.fields.producer_name",
+        "seeds.fields.material_type",
+        "seeds.fields.seed_type",
+        "seeds.fields.propagation_method",
+        "seeds.fields.seed_class",
+        "seeds.fields.treatment_status",
+        "seeds.fields.default_unit_code",
+        "seeds.fields.reference_pack_quantity",
+        "seeds.fields.reference_pack_unit_code",
+        "seeds.fields.germination_reference_pct",
+        "seeds.fields.purity_reference_pct",
+        "seeds.fields.seeds_per_gram",
+        "seeds.fields.is_f1_hybrid",
+        "seeds.fields.is_organic",
+        "seeds.fields.is_pelleted",
+        "seeds.fields.source_id",
+        "seeds.fields.verification_status",
+        "seeds.fields.is_active",
+        "seeds.fields.setup_status",
+        "seeds.fields.brandProducer",
+        "seeds.fields.actions",
+        "seeds.fields.completed_step",
+        "seeds.fields.images",
+        "seeds.filters.label",
+        "seeds.filters.keyword",
+        "seeds.filters.placeholder",
+        "seeds.filters.allCrops",
+        "seeds.filters.allVarieties",
+        "seeds.filters.allMaterials",
+        "seeds.filters.allStatuses",
+        "seeds.filters.allVerification",
+        "seeds.filters.allSetup",
+        "seeds.filters.apply",
+        "seeds.filters.reset",
+        "seeds.wizard.createTitle",
+        "seeds.wizard.createDescription",
+        "seeds.wizard.editTitle",
+        "seeds.wizard.editDescription",
+        "seeds.wizard.viewTitle",
+        "seeds.wizard.viewDescription",
+        "seeds.wizard.stepsLabel",
+        "seeds.wizard.step1",
+        "seeds.wizard.step2",
+        "seeds.wizard.step3",
+        "seeds.wizard.step4",
+        "seeds.wizard.previous",
+        "seeds.wizard.next",
+        "seeds.wizard.save",
+        "seeds.wizard.draftHelp",
+        "seeds.wizard.reverification",
+        "seeds.basic.title",
+        "seeds.basic.description",
+        "seeds.classification.title",
+        "seeds.classification.description",
+        "seeds.quality.title",
+        "seeds.quality.description",
+        "seeds.quality.nonSeed",
+        "seeds.placeholders.name",
+        "seeds.placeholders.slug",
+        "seeds.placeholders.sku",
+        "seeds.placeholders.brand",
+        "seeds.placeholders.producer",
+        "seeds.placeholders.quantity",
+        "seeds.placeholders.germination",
+        "seeds.placeholders.purity",
+        "seeds.placeholders.seedsPerGram",
+        "seeds.materials.seed",
+        "seeds.materials.seedling",
+        "seeds.materials.grafted_plant",
+        "seeds.materials.rooted_cutting",
+        "seeds.materials.tissue_culture_plant",
+        "seeds.materials.tuber",
+        "seeds.materials.bulb",
+        "seeds.materials.clove",
+        "seeds.materials.rhizome",
+        "seeds.materials.sett",
+        "seeds.materials.sucker",
+        "seeds.materials.runner",
+        "seeds.materials.corm",
+        "seeds.materials.vine_cutting",
+        "seeds.materials.other",
+        "seeds.seedTypes.improved",
+        "seeds.seedTypes.hybrid",
+        "seeds.seedTypes.open_pollinated",
+        "seeds.seedTypes.local",
+        "seeds.seedTypes.other",
+        "seeds.propagation.seed",
+        "seeds.propagation.cutting",
+        "seeds.propagation.grafting",
+        "seeds.propagation.budding",
+        "seeds.propagation.tissue_culture",
+        "seeds.propagation.division",
+        "seeds.propagation.vegetative",
+        "seeds.propagation.other",
+        "seeds.classes.breeder",
+        "seeds.classes.foundation",
+        "seeds.classes.certified",
+        "seeds.classes.truthfully_labelled",
+        "seeds.classes.other",
+        "seeds.treatments.treated",
+        "seeds.treatments.untreated",
+        "seeds.treatments.unknown",
+        "seeds.units.g",
+        "seeds.units.kg",
+        "seeds.units.piece",
+        "seeds.units.plant",
+        "seeds.verification.pending",
+        "seeds.verification.verified",
+        "seeds.verification.rejected",
+        "seeds.verification.outdated",
+        "seeds.setup.draft",
+        "seeds.setup.completed",
+        "seeds.translations.title",
+        "seeds.translations.description",
+        "seeds.translations.name",
+        "seeds.translations.descriptionLabel",
+        "seeds.translations.instructions",
+        "seeds.translations.namePlaceholder",
+        "seeds.translations.descriptionPlaceholder",
+        "seeds.translations.instructionsPlaceholder",
+        "seeds.translations.legacy",
+        "seeds.translations.guidelines",
+        "seeds.translations.guideNames",
+        "seeds.translations.guideOptional",
+        "seeds.translations.guideConsistency",
+        "seeds.translations.requiredCount",
+        "seeds.media.title",
+        "seeds.media.description",
+        "seeds.media.browse",
+        "seeds.media.drop",
+        "seeds.media.gallery",
+        "seeds.media.imageAlt",
+        "seeds.media.remove",
+        "seeds.media.earlier",
+        "seeds.media.later",
+        "seeds.media.primary",
+        "seeds.media.guidelines",
+        "seeds.media.primaryHelp",
+        "seeds.media.orderHelp",
+        "seeds.media.limits",
+        "seeds.media.stagedRemoval",
+        "seeds.media.verificationTitle",
+        "seeds.media.sourceHelp",
+        "seeds.media.permissionHelp",
+        "seeds.media.publication",
+        "seeds.media.activeHelp",
+        "seeds.media.empty",
+        "seeds.review.requestedStatus",
+        "seeds.review.ready",
+        "seeds.review.notReady",
+        "seeds.review.translationCount",
+        "seeds.review.imageCount",
+        "seeds.actions.view",
+        "seeds.actions.edit",
+        "seeds.actions.resume",
+        "seeds.actions.activate",
+        "seeds.actions.deactivate",
+        "seeds.actions.delete",
+        "seeds.confirm.leaveTitle",
+        "seeds.confirm.leave",
+        "seeds.confirm.leaveAction",
+        "seeds.confirm.imageTitle",
+        "seeds.confirm.image",
+        "seeds.confirm.remove",
+        "seeds.confirm.delete",
+        "seeds.confirm.activate",
+        "seeds.confirm.deactivate",
+        "seeds.validation.required",
+        "seeds.validation.selection",
+        "seeds.validation.max",
+        "seeds.validation.slug",
+        "seeds.validation.unit",
+        "seeds.validation.pack",
+        "seeds.validation.decimal",
+        "seeds.validation.name",
+        "seeds.validation.source",
+        "seeds.feedback.invalid",
+        "seeds.feedback.failed",
+        "seeds.feedback.saved",
+        "seeds.feedback.deleted",
+        "seeds.feedback.loadFailed",
+        "seeds.feedback.reviewRequired",
+        "seeds.feedback.invalidImage",
+        "seeds.feedback.imageCount",
+        "farmerCropTimeline.smartActions.fieldLayout.loadFailed",
+        "farmerCropTimeline.smartActions.fieldLayout.previewFailed",
+        "farmerCropTimeline.smartActions.fieldLayout.saveFailed",
+        "farmerCropTimeline.smartActions.fieldLayout.question",
+        "farmerCropTimeline.smartActions.fieldLayout.questionOther",
+        "farmerCropTimeline.smartActions.fieldLayout.methodBar",
+        "farmerCropTimeline.smartActions.fieldLayout.methodPair",
+        "farmerCropTimeline.smartActions.fieldLayout.methodRetired",
+        "farmerCropTimeline.smartActions.fieldLayout.change",
+        "farmerCropTimeline.smartActions.fieldLayout.requiredTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.requiredTitleOther",
+        "farmerCropTimeline.smartActions.fieldLayout.requiredText",
+        "farmerCropTimeline.smartActions.fieldLayout.benefits.filtered",
+        "farmerCropTimeline.smartActions.fieldLayout.benefits.filteredOther",
+        "farmerCropTimeline.smartActions.fieldLayout.benefits.spacing",
+        "farmerCropTimeline.smartActions.fieldLayout.benefits.spacingOther",
+        "farmerCropTimeline.smartActions.fieldLayout.benefits.accurate",
+        "farmerCropTimeline.smartActions.fieldLayout.benefits.accurateOther",
+        "farmerCropTimeline.smartActions.fieldLayout.openSowingMethod",
+        "farmerCropTimeline.smartActions.fieldLayout.noSowingAction",
+        "farmerCropTimeline.smartActions.fieldLayout.afterSaving",
+        "farmerCropTimeline.smartActions.fieldLayout.afterSavingOther",
+        "farmerCropTimeline.smartActions.fieldLayout.nextTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.nextLayouts",
+        "farmerCropTimeline.smartActions.fieldLayout.nextPreview",
+        "farmerCropTimeline.smartActions.fieldLayout.nextSummary",
+        "farmerCropTimeline.smartActions.fieldLayout.nextLocked",
+        "farmerCropTimeline.smartActions.fieldLayout.moreLayouts",
+        "farmerCropTimeline.smartActions.fieldLayout.viewAll",
+        "farmerCropTimeline.smartActions.fieldLayout.moreTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.moreSubtitle",
+        "farmerCropTimeline.smartActions.fieldLayout.search",
+        "farmerCropTimeline.smartActions.fieldLayout.noMatch",
+        "farmerCropTimeline.smartActions.fieldLayout.cancel",
+        "farmerCropTimeline.smartActions.fieldLayout.selectLayout",
+        "farmerCropTimeline.smartActions.fieldLayout.configTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.configHint",
+        "farmerCropTimeline.smartActions.fieldLayout.chooseLayout",
+        "farmerCropTimeline.smartActions.fieldLayout.noSpacing",
+        "farmerCropTimeline.smartActions.fieldLayout.recommended",
+        "farmerCropTimeline.smartActions.fieldLayout.reset",
+        "farmerCropTimeline.smartActions.fieldLayout.recommendedForMethod",
+        "farmerCropTimeline.smartActions.fieldLayout.errors.required",
+        "farmerCropTimeline.smartActions.fieldLayout.errors.number",
+        "farmerCropTimeline.smartActions.fieldLayout.errors.whole",
+        "farmerCropTimeline.smartActions.fieldLayout.errors.positive",
+        "farmerCropTimeline.smartActions.fieldLayout.errors.min",
+        "farmerCropTimeline.smartActions.fieldLayout.errors.max",
+        "farmerCropTimeline.smartActions.fieldLayout.previewTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.notToScale",
+        "farmerCropTimeline.smartActions.fieldLayout.summaryTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.updating",
+        "farmerCropTimeline.smartActions.fieldLayout.fixValues",
+        "farmerCropTimeline.smartActions.fieldLayout.manualSchematic",
+        "farmerCropTimeline.smartActions.fieldLayout.reviewNeeded",
+        "farmerCropTimeline.smartActions.fieldLayout.templateChanged",
+        "farmerCropTimeline.smartActions.fieldLayout.noPlan",
+        "farmerCropTimeline.smartActions.fieldLayout.notes",
+        "farmerCropTimeline.smartActions.fieldLayout.notesPlaceholder",
+        "farmerCropTimeline.smartActions.fieldLayout.save",
+        "farmerCropTimeline.smartActions.fieldLayout.saving",
+        "farmerCropTimeline.smartActions.fieldLayout.savedToast",
+        "farmerCropTimeline.smartActions.fieldLayout.conflict",
+        "farmerCropTimeline.smartActions.fieldLayout.reload",
+        "farmerCropTimeline.smartActions.fieldLayout.tryAgain",
+        "farmerCropTimeline.smartActions.fieldLayout.closeTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.closeDescription",
+        "farmerCropTimeline.smartActions.fieldLayout.saveAndClose",
+        "farmerCropTimeline.smartActions.fieldLayout.closeWithoutSaving",
+        "farmerCropTimeline.smartActions.fieldLayout.switchTitle",
+        "farmerCropTimeline.smartActions.fieldLayout.switchDescription",
+        "farmerCropTimeline.smartActions.fieldLayout.switchConfirm"
+      ],
+      "addToExistingNamespaces": [
+        "farmerCrops",
+        "farmerCropTimeline.smartActions.cropDetails"
+      ],
+      "preserveOtherModules": "Verification, SKU, packaging, source and publication keys outside seed-only namespaces remain when their modules use them."
+    }
+  },
+  "examples": [
+    {
+      "file": "docs/seeds-changes/seed-density-continuous_row-example.json",
+      "topLevelKeys": [
+        "get",
+        "preview_request",
+        "preview_response",
+        "save_request",
+        "save_response"
+      ],
+      "capturedDensityFields": [
+        "units_per_metre",
+        "gap_filling_pct",
+        "usable_area_pct"
+      ]
+    },
+    {
+      "file": "docs/seeds-changes/seed-density-grow_bag-example.json",
+      "topLevelKeys": [
+        "get",
+        "preview_request",
+        "preview_response",
+        "save_request",
+        "save_response"
+      ],
+      "capturedDensityFields": [
+        "plants_per_container",
+        "gap_filling_pct",
+        "container_count"
+      ]
+    },
+    {
+      "file": "docs/seeds-changes/seed-density-pole_based-example.json",
+      "topLevelKeys": [
+        "get",
+        "preview_request",
+        "preview_response",
+        "save_request",
+        "save_response"
+      ],
+      "capturedDensityFields": [
+        "plants_per_support",
+        "gap_filling_pct",
+        "usable_area_pct"
+      ]
+    },
+    {
+      "file": "docs/seeds-changes/seed-density-random_distribution-example.json",
+      "topLevelKeys": [
+        "get",
+        "preview_request",
+        "preview_response",
+        "save_request",
+        "save_response"
+      ],
+      "capturedDensityFields": [
+        "units_per_m2",
+        "gap_filling_pct",
+        "usable_area_pct"
+      ]
+    }
+  ],
+  "currentArchitecture": {
+    "cropWizard": "Exactly crop_selection, boundary, review_save. No seed_sowing screen, lot field or seed recommendation client exists. Preserve all three steps and saved drafts; add read-only seed display from the new seed response block.",
+    "seedWizard": "Current seed editor still calls step-1/2/3, review and finalize; these routes are removed by the verified backend.",
+    "fieldLayout": "Admin metadata changed to localized choices and number defaults; farmer fields now contain editable/scope/help/step and % units; calculations may contain null values, assumptions, warnings, effective_area_sqm and version 2.",
+    "otherSeedConsumers": "Timeline master selectors still use sku/setup_status/packaging and a LotSeedProduct type. Fertilizer, yield-benchmark and recommendation types extend removed seed contracts."
+  },
+  "menu": {
+    "keep": [
+      "sidebar.items.seedsManager",
+      "sidebar.items.seeds"
+    ],
+    "remove": [
+      "sidebar.items.seedLots",
+      "sidebar.items.seedPrices",
+      "sidebar.items.cropSeedRates"
+    ]
+  },
+  "backendVerified": {
+    "method": "Read routes, controllers, validators, resources and registry services in adjacent Laravel checkout; no database connection or migration executed.",
+    "newSeedRoutes": [
+      "GET /admin/seeds/options",
+      "GET/POST /admin/seeds",
+      "GET/PUT/PATCH/DELETE /admin/seeds/{seed}",
+      "POST/PUT/PATCH /admin/seeds/{seed}/images",
+      "PATCH /admin/seeds/{seed}/status"
+    ],
+    "newLayoutRoute": "POST /admin/crop-field-layouts/preview",
+    "farmerLayoutRoutes": "Existing GET, POST preview, PUT save routes retained.",
+    "writeContract": "One seed transaction accepts fields, configured-language translations and gallery metadata. Multipart update uses POST with _method; native FormData; apiRequest remains unchanged.",
+    "validation": "Up to 8 JPG/PNG/WebP images, 5120 KiB each; name 200; description 16000; slug 220; thousand-unit weight positive <=99999999999.999 with 3 decimals; viability positive <=100 with 2 decimals. Only English required on initial create; supplied new locale requires a name. Inactive seed required before soft delete."
+  },
+  "gaps": [
+    "Seed list resource exposes one localized name only, without translations or name_alt; the required second-language subtitle needs backend support or explicit approval to show the returned name only.",
+    "Backend provides per-field help_text, but no general how-farmer-quantity-is-calculated narrative. Use those returned hints unless the backend adds a dedicated display field.",
+    "Persistent seed-refactor migrations are not applied according to the handoff. Live seed CRUD is not verifiable against the old schema; coordinate deployment with backup and separate explicit migration approval."
+  ],
+  "proposedVerification": [
+    "TypeScript --noEmit",
+    "Targeted ESLint and Prettier",
+    "Next build with actual output",
+    "Seed CRUD/gallery/action/registry tests",
+    "Captured four JSON fixture scenarios, read-only density, defaults and farmer structure counts",
+    "Crop wizard legacy draft and seed presentation regression",
+    "Timeline selector and fertilizer/yield/recommendation cross-module regression",
+    "Dashboard, Farm Manager, crop timeline, sowing, soil assessment, soil test/extraction and irrigation regression",
+    "Search retired route/type/field references with non-seed uses preserved"
+  ],
+  "noCommit": true,
+  "noDatabaseChanges": true,
+  "noApplicationCodeChangedByAudit": true,
+  "retireTests": [
+    "tests/seedLots.test.cjs",
+    "tests/seedPrices.test.cjs",
+    "tests/cropSeedRates.test.cjs"
+  ],
+  "completionReport": "docs/seeds-changes/seed-refactor-layout-density-frontend-final-report.md",
+  "completion": {
+    "date": "2026-12-03",
+    "focusedTestsPassed": 36,
+    "fullSuitePassed": 743,
+    "fullSuiteFailed": 14,
+    "baselineFailureNamesUnchanged": true,
+    "buildExitCode": 0,
+    "manualBrowserCheck": "blocked: computer-use could not confidently verify the current browser URL",
+    "persistentRecordsChangedByThisTurn": 0
+  }
+}

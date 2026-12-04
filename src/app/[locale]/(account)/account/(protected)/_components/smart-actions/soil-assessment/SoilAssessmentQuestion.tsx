@@ -29,6 +29,7 @@ export default function SoilAssessmentQuestion({
   selection,
   reuse,
   previous,
+  previousUnavailable = false,
   previousSource,
   confirming,
   disabled,
@@ -44,6 +45,7 @@ export default function SoilAssessmentQuestion({
   reuse: Reuse | undefined;
   /** The fixed reference's answer, only when it can be reused. */
   previous: SoilAnswer | null;
+  previousUnavailable?: boolean;
   previousSource: string;
   confirming: boolean;
   disabled: boolean;
@@ -94,7 +96,7 @@ export default function SoilAssessmentQuestion({
             {previous && (
               <button
                 type="button"
-                disabled={disabled || confirming}
+                disabled={disabled || confirming || previousUnavailable}
                 onClick={onUsePrevious}
                 className={`${cropButton} min-h-11`}
               >
@@ -147,6 +149,14 @@ export default function SoilAssessmentQuestion({
               </div>
             </div>
           )}
+          {previousUnavailable && (
+            <p
+              role="status"
+              className="text-warning-700 dark:text-warning-300 text-sm"
+            >
+              {t("previousUnavailable")}
+            </p>
+          )}
           {reuse?.reused && (
             <p className="bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200 inline-flex rounded-full px-3 py-1 text-sm font-semibold">
               {t(reuse.confirmed ? "previousConfirmed" : "previousUsed")}
@@ -167,6 +177,14 @@ export default function SoilAssessmentQuestion({
               {question.other_question}
             </p>
           </div>
+          {question.options.length === 0 && (
+            <p
+              role="status"
+              className="rounded-xl bg-gray-50 p-4 text-sm text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+            >
+              {t("noOptions")}
+            </p>
+          )}
           <div
             role={multiple ? "group" : "radiogroup"}
             aria-labelledby={headingId}
@@ -174,7 +192,7 @@ export default function SoilAssessmentQuestion({
           >
             {question.options.map((option, index) => (
               <SoilAssessmentOptionCard
-                key={option.code}
+                key={option.id}
                 option={option}
                 multiple={multiple}
                 selected={chosen(option.code)}
