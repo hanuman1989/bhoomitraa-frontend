@@ -103,6 +103,9 @@ const navItems: NavItem[] = [
     key: "soilManagement",
     subItems: [
       { key: "soilAssessmentTypes", path: "/admin/soil-assessment-types" },
+      { key: "soilProblems", path: "/admin/soil-problems" },
+      { key: "soilProblemRules", path: "/admin/soil-problem-rules" },
+      { key: "soilTreatments", path: "/admin/soil-treatments" },
     ],
   },
   {
