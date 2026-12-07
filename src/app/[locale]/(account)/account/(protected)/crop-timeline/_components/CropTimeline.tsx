@@ -16,6 +16,7 @@ import type {
   ActivityMutationData,
   ActivityRecordType,
   CropTimelineData,
+  SoilAssessmentStartView,
   TimelineActivity,
   TimelineNote,
   TimelineSection,
@@ -60,6 +61,8 @@ type DialogState =
       kind: "smart";
       activity: TimelineActivity;
       action: TimelineSmartAction;
+      /** Soil Assessment: opens on a soil report or the history. */
+      view?: SoilAssessmentStartView;
       /** The action that opened this one; it opens again after this one saves. */
       returnTo?: { activity: TimelineActivity; action: TimelineSmartAction };
     };
@@ -380,8 +383,8 @@ export default function CropTimeline({
     reschedule: (activity) => setDialog({ kind: "reschedule", activity }),
     placeholder: (activity, type) =>
       setDialog({ kind: "placeholder", activity, type }),
-    smartAction: (activity, action) =>
-      setDialog({ kind: "smart", activity, action }),
+    smartAction: (activity, action, view) =>
+      setDialog({ kind: "smart", activity, action, view }),
   };
 
   const categories = useMemo(() => {
@@ -621,7 +624,9 @@ export default function CropTimeline({
           action={dialog.action}
           activity={dialog.activity}
           timeline={data}
+          initialView={dialog.view}
           onClose={() => setDialog(null)}
+          onRefresh={() => void reloadTimeline()}
           onEditCrop={() => {
             setDialog(null);
             setEditingCrop(true);

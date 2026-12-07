@@ -3,6 +3,7 @@ import type {
   ActivityMutationData,
   CropTimelineData,
   SmartActionKey,
+  SoilAssessmentStartView,
   TimelineActivity,
   TimelineSmartAction,
 } from "@/types/account/cropTimeline";
@@ -26,6 +27,13 @@ export interface SmartActionDialogProps {
    * action that asked.
    */
   onOpenAction: (activityId: number, key: SmartActionKey) => void;
+  /**
+   * Where a dialog with several screens opens, e.g. Soil Assessment straight
+   * on a soil report or its history (from the timeline's report panel).
+   */
+  initialView?: SoilAssessmentStartView;
+  /** Reloads the timeline after a change that onSaved does not carry. */
+  onRefresh?: () => void;
 }
 
 /**

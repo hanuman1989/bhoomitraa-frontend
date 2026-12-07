@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import { useTranslations, useFormatter } from "next-intl";
 import type {
   SoilAssessmentTarget,
@@ -29,6 +30,7 @@ export default function SoilAssessmentContent({
   target,
   disabled,
   onHistory,
+  reportBanner,
 }: {
   wizard: WizardState;
   actions: SoilAssessmentActions;
@@ -36,6 +38,8 @@ export default function SoilAssessmentContent({
   disabled: boolean;
   /** One question's history, or every assessment with `null`. */
   onHistory: (field: SoilField | null) => void;
+  /** The saved assessment's soil report, above its answers. */
+  reportBanner?: ReactNode;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilAssessment");
   const format = useFormatter();
@@ -66,6 +70,7 @@ export default function SoilAssessmentContent({
         answers={saved.answers}
         heading={t("savedTitle")}
         meta={sourceOf(saved)}
+        banner={reportBanner}
         historyAvailable={historyAvailable}
         onAllHistory={() => onHistory(null)}
       >

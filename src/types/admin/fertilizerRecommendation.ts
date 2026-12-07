@@ -5,6 +5,7 @@ import type {
 } from "@/types/admin/cropYieldBenchmark";
 import type {
   FertilizerNutrientPayload,
+  FertilizerNutrientOptions,
   Fertilizer,
 } from "@/types/admin/fertilizer";
 
@@ -12,12 +13,12 @@ export interface RecommendationOption {
   value: string;
   label: string;
 }
-export interface FertilizerRecommendationOptions {
+/** `nutrient_codes` and `nutrient_groups` come from FertilizerNutrientOptions. */
+export interface FertilizerRecommendationOptions extends FertilizerNutrientOptions {
   recommendation_types: RecommendationOption[];
   irrigation_conditions: RecommendationOption[];
   soil_conditions: RecommendationOption[];
   application_methods: RecommendationOption[];
-  nutrient_codes: RecommendationOption[];
   unit_codes: RecommendationOption[];
   area_unit_codes: RecommendationOption[];
   region_scopes: RecommendationOption[];

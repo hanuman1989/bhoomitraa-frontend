@@ -7,11 +7,15 @@ import {
   ChevronDownIcon,
 } from "@/icons";
 import type { TimelineActivity } from "@/types/account/cropTimeline";
+import SoilReportSummaryCard from "../../_components/smart-actions/soil-report/SoilReportSummaryCard";
 import { useTimelineActions } from "./TimelineActions";
 import { AccordionChip } from "./ActivityAccordion";
 import { IconTile } from "./CategoryIcon";
 
-/** One card per smart action configured on the activity template. */
+/**
+ * One card per smart action configured on the activity template, then the
+ * latest soil report when Soil Assessment has one.
+ */
 export default function ActivitySmartActions({
   activity,
 }: {
@@ -20,6 +24,10 @@ export default function ActivitySmartActions({
   const t = useTranslations("farmerCropTimeline.smartActions");
   const actions = useTimelineActions();
   if (!activity.smart_actions.length) return null;
+  const reportAction = activity.smart_actions.find(
+    (action) => action.soil_report_summary,
+  );
+  const report = reportAction?.soil_report_summary;
   const open = actions.isPanelOpen(activity.id, "actions");
   const panelId = `activity-${activity.id}-smart-actions`;
   return (
@@ -95,6 +103,33 @@ export default function ActivitySmartActions({
               </button>
             );
           })}
+          {reportAction && report && (
+            <div className="sm:col-span-2 xl:col-span-3">
+              <SoilReportSummaryCard
+                variant="timeline"
+                summary={report}
+                onView={() =>
+                  actions.smartAction(activity, reportAction, {
+                    screen: "report",
+                    assessmentId: report.assessment_id,
+                    create: false,
+                  })
+                }
+                onCreate={() =>
+                  actions.smartAction(activity, reportAction, {
+                    screen: "report",
+                    assessmentId: report.assessment_id,
+                    create: true,
+                  })
+                }
+                onHistory={() =>
+                  actions.smartAction(activity, reportAction, {
+                    screen: "history",
+                  })
+                }
+              />
+            </div>
+          )}
         </div>
       )}
     </section>

@@ -655,6 +655,131 @@ test("Edit Crop from a smart action opens the crop wizard over the timeline and 
   assert.deepEqual(clone(failing.notices), [["error", "Offline"]]);
 });
 
+/** The timeline's soil_report_summary: the latest assessment's report. */
+function reportSummary(overrides = {}) {
+  return {
+    assessment_id: 31,
+    report_id: 7,
+    status: "ready",
+    assessed_at: "2026-11-25T06:00:00+00:00",
+    assessed_at_label: { en: "25 Nov 2026", hi: "25 नव. 2026" },
+    area_scope: "crop_area",
+    area_label: { en: "Crop area", hi: "फसल क्षेत्र" },
+    generated_at: "2026-11-25T06:00:00+00:00",
+    generated_at_label: { en: "25 Nov 2026", hi: "25 नव. 2026" },
+    findings_count: 1,
+    treatments_count: 2,
+    locked_count: 0,
+    summary_label: { en: "1 problem found", hi: "1 समस्या मिली" },
+    top_findings: [],
+    more_count: 0,
+    can_create: false,
+    changes: null,
+    ...overrides,
+  };
+}
+const soilAssessmentAction = (summary) => ({
+  key: "soil_assessment",
+  label: "Soil Assessment",
+  description: "Six questions",
+  icon: "ShovelIcon",
+  tone: "amber",
+  used_at_label: "25 Nov",
+  soil_report_summary: summary,
+});
+
+test("the soil report panel sits under the Smart Action tiles and opens Soil Assessment on the report or the history", () => {
+  const opened = [];
+  const Panel = load(feature + "ActivitySmartActions.tsx", {
+    "next-intl": { useTranslations: translate },
+    "@/icons": new Proxy({}, { get: (_, icon) => icon }),
+    "./TimelineActions": {
+      useTimelineActions: () => ({
+        isPanelOpen: () => true,
+        togglePanel() {},
+        smartAction: (...args) => opened.push(args),
+      }),
+    },
+    "./ActivityAccordion": { AccordionChip: "AccordionChip" },
+    "./CategoryIcon": { IconTile: "IconTile" },
+    "../../_components/smart-actions/soil-report/SoilReportSummaryCard":
+      "SoilReportSummaryCard",
+  }).default;
+  const soilTest = {
+    ...soilAssessmentAction(undefined),
+    key: "soil_test",
+    label: "Soil Test",
+  };
+  delete soilTest.soil_report_summary;
+  const action = soilAssessmentAction(reportSummary());
+  const item = activity(8, { smart_actions: [action, soilTest] });
+  const tree = Panel({ activity: item });
+  const grid = nodes(tree).find(
+    (node) => node.props?.id === "activity-8-smart-actions",
+  );
+  const children = [grid.props.children].flat(2).filter(Boolean);
+  // Both tiles first, then the report panel across the whole row.
+  assert.equal(children.length, 3);
+  assert.equal(children[2].props.className, "sm:col-span-2 xl:col-span-3");
+  const card = find(tree, "SoilReportSummaryCard");
+  assert.equal(card.props.variant, "timeline");
+  assert.equal(card.props.summary.assessment_id, 31);
+  card.props.onView();
+  card.props.onHistory();
+  card.props.onCreate();
+  assert.deepEqual(
+    clone(opened.map(([target, smart, view]) => [target.id, smart.key, view])),
+    [
+      [
+        8,
+        "soil_assessment",
+        { screen: "report", assessmentId: 31, create: false },
+      ],
+      [8, "soil_assessment", { screen: "history" }],
+      [
+        8,
+        "soil_assessment",
+        { screen: "report", assessmentId: 31, create: true },
+      ],
+    ],
+  );
+
+  // No saved assessment yet (null summary): only the tiles.
+  const none = Panel({
+    activity: activity(8, { smart_actions: [soilAssessmentAction(null)] }),
+  });
+  assert.equal(find(none, "SoilReportSummaryCard"), undefined);
+});
+
+test("the report panel opens Soil Assessment on that view, and a report created there reloads the timeline", async () => {
+  const h = timelineHarness(timeline(), {
+    getCropTimeline: async () => ({
+      success: true,
+      message: "",
+      data: timeline(),
+    }),
+  });
+  const target = timeline().sections[1].activities[0];
+  const action = soilAssessmentAction(reportSummary());
+  find(h.render(), "Provider").props.value.smartAction(target, action, {
+    screen: "history",
+  });
+  let dialog = find(h.render(), "SmartActionDialog");
+  assert.equal(dialog.props.action.key, "soil_assessment");
+  assert.deepEqual(clone(dialog.props.initialView), { screen: "history" });
+  // Opening records nothing; a created report reloads the timeline.
+  assert.deepEqual(h.calls, []);
+  dialog.props.onRefresh();
+  await tick();
+  assert.deepEqual(h.calls, [["getCropTimeline", 41]]);
+
+  // The Soil Assessment tile itself opens the usual screen.
+  dialog.props.onClose();
+  find(h.render(), "Provider").props.value.smartAction(target, action);
+  dialog = find(h.render(), "SmartActionDialog");
+  assert.equal(dialog.props.initialView, undefined);
+});
+
 test("only smart actions with a dialog open it; every other key opens the heading-only placeholder", () => {
   const registry = { crop_details: "CropDetailsSmartActionDialog" };
   const Dialog = load(feature + "smart-actions/SmartActionDialog.tsx", {

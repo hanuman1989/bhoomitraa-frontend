@@ -23,6 +23,7 @@ export default function SoilAssessmentReview({
   heading,
   subheading,
   meta,
+  banner,
   historyAvailable,
   onAllHistory,
   onEdit,
@@ -36,6 +37,8 @@ export default function SoilAssessmentReview({
   subheading?: string;
   /** Farm, crop and area, or the saved date and source. */
   meta: string;
+  /** Above the answers, e.g. the saved assessment's soil report. */
+  banner?: ReactNode;
   historyAvailable: boolean;
   onAllHistory: () => void;
   /** Omitted in the read-only summary. */
@@ -75,6 +78,7 @@ export default function SoilAssessmentReview({
           </button>
         )}
       </div>
+      {banner}
       <ul className="space-y-2">
         {questions.map((question) => {
           const answer = answers[question.field] ?? null;

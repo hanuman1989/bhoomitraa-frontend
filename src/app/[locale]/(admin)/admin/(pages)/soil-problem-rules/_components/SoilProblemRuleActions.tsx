@@ -66,7 +66,13 @@ export default function SoilProblemRuleActions({
     try {
       const result = await action();
       if (!result.success) {
-        const message = result.message || t("failed");
+        // Field errors carry the specific reason, e.g. "Add a knowledge source before verifying this rule."
+        const message =
+          Object.values(result.errors ?? {})
+            .flat()
+            .join(" ") ||
+          result.message ||
+          t("failed");
         setFailure(message);
         toast.error(message);
         return;

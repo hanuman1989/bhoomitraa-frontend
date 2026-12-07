@@ -39,20 +39,6 @@ export const fertilizerApplicationMethods = [
   "other",
 ] as const;
 export const fertilizerUnitCodes = ["g", "kg", "l", "ml"] as const;
-export const nutrientCodes = [
-  "N",
-  "P2O5",
-  "K2O",
-  "S",
-  "Zn",
-  "Fe",
-  "Mn",
-  "Cu",
-  "B",
-  "Ca",
-  "Mg",
-  "OC",
-] as const;
 export const nutrientContentUnits = [
   "percent_ww",
   "percent_wv",
@@ -66,9 +52,21 @@ export const optionalCompositionTypes: readonly string[] = [
 ];
 export type FertilizerStep = 1 | 2 | 3 | 4 | 5;
 export interface FertilizerNutrientPayload {
-  nutrient_code: (typeof nutrientCodes)[number];
+  nutrient_code: string;
   content_value: string;
   content_unit_code: (typeof nutrientContentUnits)[number];
+}
+/** A supported nutrient from the backend options; the group is display metadata only and is never saved. */
+export interface FertilizerNutrientOption {
+  value: string;
+  label: string;
+  group: string;
+  group_label: string;
+}
+/** The nutrient options and their groups, in the backend's display order. */
+export interface FertilizerNutrientOptions {
+  nutrient_codes: FertilizerNutrientOption[];
+  nutrient_groups: { value: string; label: string }[];
 }
 export interface FertilizerNutrient extends FertilizerNutrientPayload {
   id: number;

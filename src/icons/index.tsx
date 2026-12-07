@@ -144,3 +144,4 @@ export { default as UndoIcon } from "./undo.svg";
 export { default as FarmHouseIcon } from "./farm-house.svg";
 export { default as CircleHelpIcon } from "./circle-help.svg";
 export { default as ImageIcon } from "./image.svg";
+export { default as RefreshIcon } from "./refresh.svg";

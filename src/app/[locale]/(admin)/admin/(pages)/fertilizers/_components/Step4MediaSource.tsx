@@ -58,8 +58,7 @@ export default function Step4MediaSource({
       })),
     },
   });
-  const gallery = useWatch({ control, name: "gallery" }),
-    verification = useWatch({ control, name: "verification_status" });
+  const gallery = useWatch({ control, name: "gallery" });
   useEffect(() => onDirty(isDirty), [isDirty, onDirty]);
   async function submit(values: FertilizerMediaValues) {
     const uploads = new FormData();
@@ -127,13 +126,8 @@ export default function Step4MediaSource({
                   label={t("fields.source_id")}
                   value={field.value}
                   onChange={field.onChange}
-                  initialPage={
-                    verification === fertilizer.verification_status
-                      ? choices.source
-                      : undefined
-                  }
+                  initialPage={choices.source}
                   initialSelection={selections.source}
-                  eligible={verification === "verified"}
                   disabled={busy}
                   error={errors.source_id?.message}
                 />

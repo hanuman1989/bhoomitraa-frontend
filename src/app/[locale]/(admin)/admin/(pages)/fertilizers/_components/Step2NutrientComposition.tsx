@@ -16,10 +16,11 @@ import Badge from "@/components/admin/ui/badge/Badge";
 import { PlusIcon, TrashBinIcon } from "@/icons";
 import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 import {
-  nutrientCodes,
   nutrientContentUnits,
   optionalCompositionTypes,
   type Fertilizer,
+  type FertilizerNutrientOption,
+  type FertilizerNutrientOptions,
   type FertilizerNutrientValues,
   type FertilizerNutrientsPayload,
 } from "@/types/admin/fertilizer";
@@ -28,11 +29,13 @@ import type { ActionResult } from "@/types/api";
 const errorClass = "mt-1 text-xs text-error-600 dark:text-error-400";
 export default function Step2NutrientComposition({
   fertilizer,
+  nutrientOptions,
   busy,
   onDirty,
   onSave,
 }: {
   fertilizer: Fertilizer;
+  nutrientOptions: FertilizerNutrientOptions;
   busy: boolean;
   onDirty: (dirty: boolean) => void;
   onSave: (
@@ -41,6 +44,14 @@ export default function Step2NutrientComposition({
 }) {
   const t = useTranslations("fertilizers"),
     [removing, setRemoving] = useState<string | null>(null);
+  // Each nutrient and content unit pair may appear once, as in the backend.
+  const maxRows =
+    nutrientOptions.nutrient_codes.length * nutrientContentUnits.length;
+  // A nutrient the interface has no translation for keeps the backend label.
+  const nutrientLabel = (option: FertilizerNutrientOption) =>
+    t.has(`nutrients.${option.value}`)
+      ? t(`nutrients.${option.value}`)
+      : option.label;
   const {
     register,
     control,
@@ -69,7 +80,10 @@ export default function Step2NutrientComposition({
         rows.length > 0 ||
         optionalCompositionTypes.includes(fertilizer.fertilizer_type) ||
         t("validation.compositionRequired"),
-      maxLength: { value: 36, message: t("validation.nutrientCount") },
+      maxLength: {
+        value: maxRows,
+        message: t("validation.nutrientCount", { count: maxRows }),
+      },
     },
   });
   const rows = useWatch({ control, name: "nutrients" });
@@ -132,8 +146,9 @@ export default function Step2NutrientComposition({
                         required: t("validation.required"),
                         validate: {
                           supported: (value) =>
-                            nutrientCodes.some((code) => code === value) ||
-                            t("validation.selection"),
+                            nutrientOptions.nutrient_codes.some(
+                              (option) => option.value === value,
+                            ) || t("validation.selection"),
                           unique: (value) =>
                             getValues("nutrients").filter(
                               (row) =>
@@ -154,10 +169,16 @@ export default function Step2NutrientComposition({
                       <option value="">
                         {t("composition.selectNutrient")}
                       </option>
-                      {nutrientCodes.map((code) => (
-                        <option key={code} value={code}>
-                          {t(`nutrients.${code}`)}
-                        </option>
+                      {nutrientOptions.nutrient_groups.map((group) => (
+                        <optgroup key={group.value} label={group.label}>
+                          {nutrientOptions.nutrient_codes
+                            .filter((option) => option.group === group.value)
+                            .map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {nutrientLabel(option)}
+                              </option>
+                            ))}
+                        </optgroup>
                       ))}
                     </FilterSelect>
                     <p
@@ -271,9 +292,9 @@ export default function Step2NutrientComposition({
             </p>
             <button
               type="button"
-              disabled={busy || fields.length >= 36}
+              disabled={busy || fields.length >= maxRows}
               onClick={() => {
-                if (!busy && fields.length < 36)
+                if (!busy && fields.length < maxRows)
                   append({
                     nutrient_code: "",
                     content_value: "",

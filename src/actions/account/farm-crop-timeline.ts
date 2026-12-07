@@ -25,6 +25,7 @@ import type {
   SoilField,
   SoilHistoryPage,
   SoilQuestionHistoryRow,
+  SoilReport,
   SoilTestCreateInput,
   SoilTestExtractionConfirmRequest,
   SoilTestExtractionStart,
@@ -51,6 +52,9 @@ type FallbackKey =
   | "smartActions.cropDetails.loadFailed"
   | "smartActions.soilAssessment.loadFailed"
   | "smartActions.soilAssessment.saveFailed"
+  | "smartActions.soilReport.loadFailed"
+  | "smartActions.soilReport.createFailed"
+  | "smartActions.soilReport.updateFailed"
   | "smartActions.sowingMethod.loadFailed"
   | "smartActions.sowingMethod.saveFailed"
   | "smartActions.fieldLayout.loadFailed"
@@ -524,6 +528,72 @@ export async function getSoilAssessmentHistoryItem(
       accountCropTimelineAPI.soilAssessmentHistoryItem(target, assessmentId),
     soilLoad,
   );
+}
+
+/** The soil report of a saved assessment, for an activity or a whole farm. */
+export async function getSoilReport(
+  target: SoilAssessmentTarget,
+  assessmentId: number,
+): Promise<ActionResult<SoilReport>> {
+  const fallback = "smartActions.soilReport.loadFailed";
+  if (!validId(assessmentId)) return rejected(fallback);
+  return soilRun(
+    target,
+    () => accountCropTimelineAPI.soilReport(target, assessmentId),
+    fallback,
+  );
+}
+
+/**
+ * Creates the missing report of a saved assessment (Create report, Try
+ * again). The backend returns the existing report when there already is one.
+ */
+export async function generateSoilReport(
+  target: SoilAssessmentTarget,
+  assessmentId: number,
+): Promise<ActionResult<SoilReport>> {
+  const fallback = "smartActions.soilReport.createFailed";
+  if (!validId(assessmentId)) return rejected(fallback);
+  return soilRun(
+    target,
+    () => accountCropTimelineAPI.generateSoilReport(target, assessmentId),
+    fallback,
+  );
+}
+
+/**
+ * Update report: rebuilds a saved assessment's report from the same answers.
+ * The message says whether it changed. Too many updates (429) get their own
+ * message: wait a minute and try again.
+ */
+export async function regenerateSoilReport(
+  target: SoilAssessmentTarget,
+  assessmentId: number,
+): Promise<ActionResult<SoilReport>> {
+  const fallback = "smartActions.soilReport.updateFailed";
+  if (!validId(assessmentId)) return rejected(fallback);
+  let throttled = false;
+  const result = await soilRun(
+    target,
+    async () => {
+      try {
+        return await accountCropTimelineAPI.regenerateSoilReport(
+          target,
+          assessmentId,
+        );
+      } catch (error) {
+        throttled = error instanceof ApiError && error.status === 429;
+        throw error;
+      }
+    },
+    fallback,
+  );
+  if (!throttled) return result;
+  const t = await getTranslations("farmerCropTimeline");
+  return {
+    success: false,
+    message: t("smartActions.soilReport.updateThrottled"),
+  };
 }
 
 export async function deleteActivityNote(
