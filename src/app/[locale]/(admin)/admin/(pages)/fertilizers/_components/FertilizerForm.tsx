@@ -15,7 +15,11 @@ import {
 import { ArrowRightIcon } from "@/icons";
 import ProductWizardSteps from "@/components/admin/common/ProductWizardSteps";
 import type { ActionResult, ApiValidationErrors } from "@/types/api";
-import type { Fertilizer, FertilizerStep } from "@/types/admin/fertilizer";
+import type {
+  Fertilizer,
+  FertilizerNutrientOptions,
+  FertilizerStep,
+} from "@/types/admin/fertilizer";
 import type {
   TimelineChoices,
   TimelineSelections,
@@ -29,6 +33,7 @@ import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog
 
 export default function FertilizerForm({
   initialFertilizer,
+  nutrientOptions,
   step,
   choices,
   selections,
@@ -36,6 +41,8 @@ export default function FertilizerForm({
   viewOnly,
 }: {
   initialFertilizer: Fertilizer | null;
+  /** Loaded only for step 2. */
+  nutrientOptions: FertilizerNutrientOptions | null;
   step: FertilizerStep;
   choices: TimelineChoices;
   selections: TimelineSelections;
@@ -151,9 +158,10 @@ export default function FertilizerForm({
           }
         />
       )}
-      {!viewOnly && step === 2 && fertilizer && (
+      {!viewOnly && step === 2 && fertilizer && nutrientOptions && (
         <Step2NutrientComposition
           fertilizer={fertilizer}
+          nutrientOptions={nutrientOptions}
           busy={busy}
           onDirty={setDirty}
           onSave={(values) =>

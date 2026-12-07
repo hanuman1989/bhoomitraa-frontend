@@ -2,6 +2,7 @@
 import { createContext, useContext } from "react";
 import type {
   ActivityRecordType,
+  SoilAssessmentStartView,
   TimelineActivity,
   TimelineNote,
   TimelineSmartAction,
@@ -26,9 +27,11 @@ export interface TimelineActionsValue {
     activity: TimelineActivity,
     type: Exclude<ActivityRecordType, "notes">,
   ) => void;
+  /** Opens a smart action; `view` opens Soil Assessment on a report or its history. */
   smartAction: (
     activity: TimelineActivity,
     action: TimelineSmartAction,
+    view?: SoilAssessmentStartView,
   ) => void;
 }
 

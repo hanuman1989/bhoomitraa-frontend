@@ -2,20 +2,33 @@
 import { useTranslations } from "next-intl";
 import SoilAssessmentDialog from "../../../../_components/smart-actions/soil-assessment/SoilAssessmentDialog";
 import { IconTile } from "../../CategoryIcon";
+import SmartActionDialog from "../SmartActionDialog";
 import type { SmartActionDialogProps } from "../smartActionDialogs";
 
 /**
  * Soil Assessment from a timeline activity: the shared dialog for this
- * activity. A save applies the returned activity change to the timeline.
+ * activity, or straight on a soil report or the history (`initialView`). A
+ * save applies the returned activity change to the timeline; a report
+ * created or updated later reloads it. Upload soil test report opens this
+ * activity's Soil Test over the report, when it has one; closing it returns
+ * to the report.
  */
-export default function SoilAssessmentSmartActionDialog({
-  action,
-  activity,
-  timeline,
-  onClose,
-  onSaved,
-}: SmartActionDialogProps) {
+export default function SoilAssessmentSmartActionDialog(
+  props: SmartActionDialogProps,
+) {
+  const {
+    action,
+    activity,
+    timeline,
+    initialView,
+    onClose,
+    onSaved,
+    onRefresh,
+  } = props;
   const t = useTranslations("farmerCropTimeline.smartActions");
+  const soilTest = activity.smart_actions.find(
+    (item) => item.key === "soil_test",
+  );
   return (
     <SoilAssessmentDialog
       target={{ type: "activity", id: activity.id }}
@@ -33,7 +46,21 @@ export default function SoilAssessmentSmartActionDialog({
         crop: timeline.crop.name ?? "",
         farm: timeline.crop.farm ?? "",
       })}
+      initialView={initialView}
       onClose={onClose}
+      onReportCreated={onRefresh}
+      renderSoilTest={
+        soilTest
+          ? (close) => (
+              <SmartActionDialog
+                {...props}
+                action={soilTest}
+                initialView={undefined}
+                onClose={close}
+              />
+            )
+          : undefined
+      }
       onSaved={(result) => {
         // From a timeline activity the result always carries the activity change.
         if ("activity" in result) onSaved(result);

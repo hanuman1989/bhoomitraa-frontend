@@ -148,6 +148,7 @@ src/app/[locale]/(admin)/admin/(pages)/
 
 - The default export receives `SmartActionDialogProps`: `action`, `activity`, `timeline`, `onClose`, `onEditCrop`, `onSaved` and `onOpenAction`.
 - `onOpenAction(activityId, key)` opens another action of the same timeline. `CropTimeline` remembers the asking action as `returnTo` and opens it again once the other action saves. Field Layout & Spacing uses it to send the farmer to Sowing / Planting Method (`sowing_method_activity_id` from the API) and back.
+- To open another action over a screen and come back to that screen when it closes, stack it instead: Soil Assessment's wrapper passes `renderSoilTest`, which draws this activity's Soil Test through `SmartActionDialog` as the top screen over a soil report. Closing it shows the report again, as it was.
 - Wrap the dialog in `SmartActionShell`. Use the default `size="lg"` for details, `size="md"` for short forms and `size="xl"` for wizards with wide option grids. Pass `subtitle` when the payload sends a display-ready one.
 - Load the payload with the action's server action in an effect: `startTransition`, an `active` flag for cleanup, and an `attempt` counter for Retry. Follow `CropDetailsSmartActionDialog`. Show the skeleton while loading, the content on success, and `CropNotice error` with a Retry button on failure.
 - Footer buttons use `cropButton` or `cropPrimary` plus `min-h-11 flex-1 sm:flex-none`. That gives 44 px touch targets and full-width buttons on phones.

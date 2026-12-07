@@ -28,7 +28,7 @@ export default function ProductImageGallery({
   onError: (message: string) => void;
   disabled?: boolean;
   error?: string;
-  namespace?: "seeds" | "fertilizers";
+  namespace?: "seeds" | "fertilizers" | "soilTreatments";
   name?: string | null;
 }) {
   const t = useTranslations(namespace),

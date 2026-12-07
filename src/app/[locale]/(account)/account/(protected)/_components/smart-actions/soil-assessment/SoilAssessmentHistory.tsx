@@ -1,5 +1,11 @@
 "use client";
-import { startTransition, useEffect, useState } from "react";
+import {
+  startTransition,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { getSoilAssessmentHistory } from "@/actions/account/farm-crop-timeline";
@@ -14,6 +20,8 @@ import type {
 } from "@/types/account/cropTimeline";
 import TimelineDialogShell from "../../../crop-timeline/_components/TimelineDialogShell";
 import { CropNotice, cropButton } from "../../../crops/_components/CropUi";
+import { SummaryCountChip } from "../soil-report/SoilReportChips";
+import SoilReportSummaryCard from "../soil-report/SoilReportSummaryCard";
 import SoilAssessmentImage from "./SoilAssessmentImage";
 import { soilPhotoUrl } from "./soilAssessmentImages";
 import { firstCode } from "./soilAssessmentWizard";
@@ -68,22 +76,32 @@ function Source({ row, latest }: { row: Row; latest: boolean }) {
 
 /**
  * Read-only history in a panel over the wizard, loaded when opened. With a
- * field it lists that question's past answers; with `null` it lists full
- * assessments that open one at a time. The assessment offered for reuse is
- * marked "Latest".
+ * field it lists that question's past answers, and the assessment offered for
+ * reuse is marked "Latest". With `null` it lists full assessments that open
+ * one at a time, the newest marked "Latest", each with its soil report count
+ * and View report (or Create report).
  */
 export default function SoilAssessmentHistory({
   target,
   field,
   questions,
   referenceId,
+  refreshKey,
+  onOpenReport,
   onClose,
+  children,
 }: {
   target: SoilAssessmentTarget;
   field: SoilField | null;
   questions: SoilQuestion[];
   referenceId: number | null;
+  /** Changes when a report was created; the rows shown are loaded again. */
+  refreshKey?: number;
+  /** View report, or Create report (`create`), of one assessment. */
+  onOpenReport?: (assessmentId: number, create: boolean) => void;
   onClose: () => void;
+  /** A screen opened over this one, e.g. a soil report. */
+  children?: ReactNode;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions");
   const tt = useTranslations("farmerCropTimeline");
@@ -94,29 +112,40 @@ export default function SoilAssessmentHistory({
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [expanded, setExpanded] = useState<number | null>(null);
+  // The refreshKey the rows on screen were loaded with.
+  const loadedKey = useRef(refreshKey);
   const failed = t("soilAssessment.historyFailed");
   const { type, id } = target;
 
   // Loads `page` (Load more raises it; Retry loads it again) and appends it.
+  // A new refreshKey loads every page shown so far again, in place.
   useEffect(() => {
     let active = true;
     startTransition(async () => {
       setLoading(true);
       setError("");
       try {
-        const result = await getSoilAssessmentHistory(
-          { type, id },
-          field,
-          page,
+        const pages =
+          loadedKey.current === refreshKey
+            ? [page]
+            : Array.from({ length: page }, (_, index) => index + 1);
+        const results = await Promise.all(
+          pages.map((number) =>
+            getSoilAssessmentHistory({ type, id }, field, number),
+          ),
         );
         if (!active) return;
-        const data = result.data;
-        if (result.success && data) {
-          setRows((current) =>
-            page === 1 ? data.items : [...current, ...data.items],
-          );
-          setLastPage(data.last_page);
-        } else setError(result.message || failed);
+        const failure = results.find(
+          (result) => !result.success || !result.data,
+        );
+        if (failure) {
+          setError(failure.message || failed);
+          return;
+        }
+        const items = results.flatMap((result) => result.data?.items ?? []);
+        setRows((current) => (pages[0] === 1 ? items : [...current, ...items]));
+        setLastPage(results[results.length - 1].data?.last_page ?? page);
+        loadedKey.current = refreshKey;
       } catch {
         if (active) setError(failed);
       } finally {
@@ -126,7 +155,7 @@ export default function SoilAssessmentHistory({
     return () => {
       active = false;
     };
-  }, [type, id, field, page, attempt, failed]);
+  }, [type, id, field, page, attempt, failed, refreshKey]);
 
   const question = questions.find((item) => item.field === field);
   const openId = expanded ?? rows[0]?.id ?? null;
@@ -157,7 +186,7 @@ export default function SoilAssessmentHistory({
           </p>
         )}
         <ul className="space-y-2">
-          {rows.map((row) =>
+          {rows.map((row, index) =>
             "answer" in row ? (
               <li
                 key={row.id}
@@ -191,7 +220,13 @@ export default function SoilAssessmentHistory({
                   onClick={() => setExpanded(openId === row.id ? -1 : row.id)}
                   className="focus-visible:outline-success-600 flex min-h-12 w-full items-center gap-3 rounded-2xl p-3 text-start focus-visible:outline-2"
                 >
-                  <Source row={row} latest={row.id === referenceId} />
+                  <Source
+                    row={row}
+                    latest={
+                      field === null ? index === 0 : row.id === referenceId
+                    }
+                  />
+                  {row.report && <SummaryCountChip summary={row.report} />}
                   <ChevronDownIcon
                     aria-hidden="true"
                     className={`size-5 shrink-0 transition ${openId === row.id ? "rotate-180" : ""}`}
@@ -245,6 +280,16 @@ export default function SoilAssessmentHistory({
                     )}
                   </div>
                 )}
+                {row.report && (
+                  <SoilReportSummaryCard
+                    variant="history"
+                    summary={row.report}
+                    onView={onOpenReport && (() => onOpenReport(row.id, false))}
+                    onCreate={
+                      onOpenReport && (() => onOpenReport(row.id, true))
+                    }
+                  />
+                )}
               </li>
             ),
           )}
@@ -284,6 +329,7 @@ export default function SoilAssessmentHistory({
           </p>
         )}
       </div>
+      {children}
     </TimelineDialogShell>
   );
 }

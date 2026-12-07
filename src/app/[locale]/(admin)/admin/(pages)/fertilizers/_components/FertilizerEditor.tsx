@@ -3,13 +3,18 @@ import { notFound } from "next/navigation";
 import { redirect } from "@/i18n/navigation";
 import { requireAdmin } from "@/lib/auth/dal";
 import { fertilizersAPI } from "@/lib/apis/admin/fertilizers";
+import { fertilizerRecommendationsAPI } from "@/lib/apis/admin/fertilizerRecommendations";
 import {
   getTimelineOptions,
   getTimelineSelections,
 } from "@/lib/apis/admin/cropStageTimelines";
 import { handleActionError } from "@/lib/api/handleActionError";
 import { ApiError } from "@/lib/api/ApiError";
-import type { Fertilizer, FertilizerStep } from "@/types/admin/fertilizer";
+import type {
+  Fertilizer,
+  FertilizerNutrientOptions,
+  FertilizerStep,
+} from "@/types/admin/fertilizer";
 import type {
   TimelineChoices,
   TimelineSelections,
@@ -28,6 +33,7 @@ export default async function FertilizerEditor({
 }) {
   const t = await getTranslations("fertilizers");
   let fertilizer: Fertilizer | null = null;
+  let nutrientOptions: FertilizerNutrientOptions | null = null;
   let choices: TimelineChoices = {},
     selections: TimelineSelections = {},
     canReview = false;
@@ -53,14 +59,23 @@ export default async function FertilizerEditor({
           locale: await getLocale(),
         });
     } else if (current !== 1) notFound();
-    if (!viewOnly && current === 4) {
-      choices = {
-        source: await getTimelineOptions(
-          "source",
-          null,
-          fertilizer?.verification_status === "verified",
-        ),
+    if (!viewOnly && current === 2) {
+      // The nutrient list and its groups come from the backend options.
+      const options = await fertilizerRecommendationsAPI.options();
+      if (
+        !options.status ||
+        !Array.isArray(options.data?.nutrient_codes) ||
+        !Array.isArray(options.data?.nutrient_groups)
+      )
+        throw new ApiError(t("feedback.loadFailed"), 502);
+      nutrientOptions = {
+        nutrient_codes: options.data.nutrient_codes,
+        nutrient_groups: options.data.nutrient_groups,
       };
+    }
+    if (!viewOnly && current === 4) {
+      // Any existing knowledge source may be selected, whatever its status.
+      choices = { source: await getTimelineOptions("source", null, false) };
       selections = fertilizer
         ? await getTimelineSelections(choices, { source: fertilizer.source_id })
         : {};
@@ -91,6 +106,7 @@ export default async function FertilizerEditor({
       <FertilizerForm
         key={`${fertilizer?.id ?? "new"}-${current}-${viewOnly}`}
         initialFertilizer={fertilizer}
+        nutrientOptions={nutrientOptions}
         step={current as FertilizerStep}
         choices={choices}
         selections={selections}

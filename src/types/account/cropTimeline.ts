@@ -97,6 +97,11 @@ export interface TimelineSmartAction {
   icon: string;
   tone: TimelineTone;
   used_at_label: string | null;
+  /**
+   * Soil Assessment only: the latest assessment's soil report (with
+   * `changes`), or null before the first saved assessment.
+   */
+  soil_report_summary?: SoilReportSummary | null;
 }
 
 export interface TimelineNote {
@@ -396,6 +401,8 @@ export interface SoilAssessmentRecord extends SoilRecordSummary {
   answers: Record<SoilField, SoilAnswer>;
   notes: string | null;
   photos: SoilPhoto[];
+  /** On history rows: this assessment's soil report (without `changes`). */
+  report?: SoilReportSummary;
 }
 
 /** A history row for one question. */
@@ -448,6 +455,8 @@ export interface SoilAssessmentSmartAction {
   questions: SoilQuestion[];
   draft: SoilAssessmentDraft | null;
   saved: SoilAssessmentRecord | null;
+  /** The soil report of the latest applicable saved assessment; null before the first. */
+  latest_report: SoilReportSummary | null;
   previous: SoilPreviousReference | null;
   history: { available: boolean; count: number };
   photo_rules: { max_files: number; max_size_kb: number; extensions: string[] };
@@ -470,9 +479,303 @@ export type SoilAssessmentProgressInput = SoilConcurrency & {
   notes?: string | null;
 };
 
-/** Finalize from the Farm Manager: the saved assessment. */
+/** Finalize from the Farm Manager: the saved assessment and its soil report. */
 export interface SoilAssessmentSaved {
   soil_assessment: SoilAssessmentRecord;
+  report: SoilReportFinalize;
+}
+
+/**
+ * Where the Soil Assessment dialog opens instead of its usual screen: every
+ * assessment, or one assessment's soil report (`create` builds a missing one).
+ */
+export type SoilAssessmentStartView =
+  | { screen: "history" }
+  | { screen: "report"; assessmentId: number; create: boolean };
+
+/** Farmer-visible Soil Report text, always in both languages. */
+export interface SoilReportText {
+  en: string;
+  hi: string;
+}
+
+/** Soil Report content that an admin may not have written yet. */
+export interface SoilReportContentText {
+  en: string | null;
+  hi: string | null;
+}
+
+export type SoilReportEvidence = "reported" | "suspected" | "lab_supported";
+
+export interface SoilReportProblemName {
+  soil_problem_id: number;
+  name: SoilReportText;
+}
+
+/** `image_missing`: the file is gone; a null URL without it means no image. */
+export interface SoilReportTopFinding extends SoilReportProblemName {
+  evidence: SoilReportEvidence;
+  evidence_label: SoilReportText;
+  image_url: string | null;
+  image_missing: boolean;
+}
+
+/** Problems that appeared or went away since the earlier comparable report. */
+export interface SoilReportChanges {
+  since: string;
+  since_label: SoilReportText;
+  added: SoilReportProblemName[];
+  removed: SoilReportProblemName[];
+}
+
+/** One assessment's report at a glance; counts are null while it is missing. */
+export interface SoilReportSummary {
+  assessment_id: number;
+  report_id: number | null;
+  status: "ready" | "missing";
+  assessed_at: string;
+  assessed_at_label: SoilReportText;
+  area_scope: "farm" | "crop_area";
+  area_label: SoilReportText;
+  generated_at: string | null;
+  generated_at_label: SoilReportText | null;
+  findings_count: number | null;
+  treatments_count: number | null;
+  locked_count: number | null;
+  summary_label: SoilReportText;
+  /** The first three findings in report order. */
+  top_findings: SoilReportTopFinding[];
+  more_count: number;
+  can_create: boolean;
+  /** Only on the Crop Timeline's summary; null without an earlier report. */
+  changes?: SoilReportChanges | null;
+}
+
+/** Finalize's report: built after the assessment was saved, or failed. */
+export interface SoilReportFinalize {
+  status: "ready" | "failed";
+  id: number | null;
+  message: SoilReportText | null;
+  summary: SoilReportSummary;
+}
+
+/** One saved answer as the report used it. */
+export interface SoilReportAnswer {
+  category: string;
+  label: SoilReportText;
+  value: SoilReportText;
+  option_ids: number[];
+  image_key: string | null;
+  image_url: string | null;
+  image_missing: boolean;
+}
+
+/** A product that can be used for a treatment; quantities are never given. */
+export interface SoilReportProduct {
+  id: number;
+  name: SoilReportText;
+  image_url: string | null;
+  image_missing: boolean;
+}
+
+type SoilReportTreatmentContentKey =
+  | "description"
+  | "benefits"
+  | "application_guidance"
+  | "precautions"
+  | "expected_improvement";
+
+/**
+ * `recommended`: part of the plan. `information_only`: needs a soil test
+ * first; shown with a warning, never in the plan.
+ */
+export type SoilReportAdvisory = "recommended" | "information_only";
+
+/** A treatment described in full, under the first finding that uses it. */
+export interface SoilReportTreatment {
+  reference: false;
+  treatment_id: number;
+  slug: string;
+  name: SoilReportText;
+  type: string;
+  type_label: SoilReportText;
+  timing: { application_timing: string; application_days: number | null };
+  plan_key: string;
+  timing_label: SoilReportText;
+  timing_date_label: SoilReportText | null;
+  requires_soil_test: boolean;
+  requires_expert_review: boolean;
+  expert_review_label: SoilReportText | null;
+  advisory: SoilReportAdvisory;
+  advisory_label: SoilReportText;
+  /** "Do not use this without a soil test…"; null for recommended ones. */
+  warning: SoilReportText | null;
+  /** The details toggle of an information-only treatment with full content. */
+  details_title: SoilReportText | null;
+  /**
+   * An information-only treatment from a report built before v2: only the
+   * short description was kept. Update report rebuilds it in full.
+   */
+  details_unavailable: boolean;
+  /** The products heading of an information-only treatment with products. */
+  fertilizer_title: SoilReportText | null;
+  /** @deprecated Use `advisory === "information_only"`. */
+  locked?: boolean;
+  /** @deprecated Use `warning`. */
+  locked_notice?: SoilReportText | null;
+  content: { short_description: SoilReportContentText } & Partial<
+    Record<SoilReportTreatmentContentKey, SoilReportContentText>
+  >;
+  image_urls: string[];
+  missing_images_count: number;
+  fertilizer_options: SoilReportProduct[];
+  products_note: SoilReportText | null;
+  owner_finding_index: number;
+  helps_problem_ids: number[];
+  for_problems_label: SoilReportText;
+}
+
+/** A treatment already described under another finding (its owner). */
+export interface SoilReportTreatmentReference {
+  reference: true;
+  treatment_id: number;
+  name: SoilReportText;
+  timing_label: SoilReportText;
+  owner_index: number;
+  owner_name: SoilReportText;
+}
+
+export type SoilReportTreatmentEntry =
+  SoilReportTreatment | SoilReportTreatmentReference;
+
+export interface SoilReportTreatmentGroup {
+  recommendation_type: string;
+  label: SoilReportText;
+  help: SoilReportText;
+  items: SoilReportTreatmentEntry[];
+}
+
+/** The answer options that made the report show a finding. */
+export interface SoilReportSupportingOption {
+  id: number;
+  category: string;
+  category_label: SoilReportText;
+  name: SoilReportText;
+  image_url: string | null;
+  image_missing: boolean;
+}
+
+export interface SoilReportFinding {
+  index: number;
+  soil_problem_id: number;
+  slug: string;
+  name: SoilReportText;
+  type: string;
+  type_label: SoilReportText;
+  priority: "low" | "medium" | "high" | "critical";
+  priority_label: SoilReportText;
+  evidence: SoilReportEvidence;
+  evidence_label: SoilReportText;
+  evidence_all: SoilReportEvidence[];
+  matched_rules: {
+    id: number;
+    version: number;
+    evidence: SoilReportEvidence;
+  }[];
+  supporting_options: SoilReportSupportingOption[];
+  content: Record<
+    | "short_description"
+    | "possible_causes"
+    | "crop_impact"
+    | "identification_signs"
+    | "confirmation_guidance",
+    SoilReportContentText
+  >;
+  image_url: string | null;
+  image_missing: boolean;
+  treatments_count: number;
+  treatment_groups: SoilReportTreatmentGroup[];
+  no_treatments_notice: SoilReportText | null;
+}
+
+export interface SoilReportPlanItem {
+  treatment_id: number;
+  name: SoilReportText;
+  timing_label: SoilReportText;
+  timing_date_label: SoilReportText | null;
+  for_problems_label: SoilReportText;
+}
+
+/** One "plan by time" column, e.g. Before sowing; information-only treatments are left out. */
+export interface SoilReportPlanColumn {
+  key: string;
+  label: SoilReportText;
+  items: SoilReportPlanItem[];
+}
+
+/** Compared with the earlier report of the same area. */
+export interface SoilReportComparison {
+  report_id: number;
+  assessment_id: number;
+  since: string;
+  since_label: SoilReportText;
+  title: SoilReportText;
+  labels: Record<"added" | "removed" | "still", SoilReportText>;
+  added: SoilReportProblemName[];
+  removed: SoilReportProblemName[];
+  still: SoilReportProblemName[];
+}
+
+/**
+ * The current version of one saved assessment's soil report. Update report
+ * rebuilds it from the same answers as a new version (new `id`, `revision`).
+ */
+export interface SoilReport {
+  id: number;
+  assessment_id: number;
+  basis: string;
+  engine_version: string;
+  title: SoilReportText;
+  generated_at: string;
+  generated_at_label: SoilReportText;
+  revision: number;
+  /** "Updated on … · version 2"; null for the first version. */
+  updated_label: SoilReportText | null;
+  can_regenerate: boolean;
+  regenerate_texts: Record<
+    "button" | "confirm_title" | "confirm_text" | "hint",
+    SoilReportText
+  >;
+  assessed_at: string;
+  assessed_at_label: SoilReportText;
+  assessed_at_time_label: SoilReportText;
+  area_scope: "farm" | "crop_area";
+  area_label: SoilReportText;
+  is_latest: boolean;
+  /** For an older report: the newest assessment of the same area. */
+  latest_report: { assessment_id: number; report_id: number | null } | null;
+  older_notice: SoilReportText | null;
+  /** `locked` counts the information-only treatments. */
+  counts: { findings: number; treatments: number; locked: number };
+  /** The label of `counts.locked`: "Need a soil test first". */
+  locked_label: SoilReportText;
+  summary_label: SoilReportText;
+  basis_note: SoilReportText;
+  answers: SoilReportAnswer[];
+  comparison: SoilReportComparison | null;
+  missing_categories: string[];
+  missing_notice: SoilReportText | null;
+  no_findings: { title: SoilReportText; text: SoilReportText } | null;
+  findings: SoilReportFinding[];
+  /** Keyed by treatment id; the same cards as the owner items. */
+  treatments: Record<string, SoilReportTreatment>;
+  plan: SoilReportPlanColumn[];
+  plan_note: SoilReportText;
+  treatments_available: boolean;
+  not_checked: { title: SoilReportText; text: SoilReportText };
+  /** Shown with Upload soil test report. */
+  soil_test_cta: { text: SoilReportText };
+  disclaimer: SoilReportText;
 }
 
 /** Finalize from the Crop Timeline: also the timeline's activity change. */

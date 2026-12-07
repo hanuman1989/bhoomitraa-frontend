@@ -21,6 +21,7 @@ import type {
   SoilAssessmentTarget,
   SoilField,
   SoilQuestionHistoryRow,
+  SoilReport,
   SoilTestExtractionConfirmRequest,
   SoilTestExtractionStart,
   SoilTestExtractionState,
@@ -200,6 +201,27 @@ export const accountCropTimelineAPI = {
     apiRequest<ApiResponse<SoilAssessmentRecord>>(
       `${soil(target)}/history/${assessmentId}`,
       { audience: "web" },
+    ),
+  /** A saved assessment's soil report; 404 while it has none. */
+  soilReport: (target: SoilAssessmentTarget, assessmentId: number) =>
+    apiRequest<ApiResponse<SoilReport>>(
+      `${soil(target)}/history/${assessmentId}/report`,
+      { audience: "web" },
+    ),
+  /** Builds a missing report (201) or returns the existing one (200). */
+  generateSoilReport: (target: SoilAssessmentTarget, assessmentId: number) =>
+    apiRequest<ApiResponse<SoilReport>>(
+      `${soil(target)}/history/${assessmentId}/report`,
+      { method: "POST", audience: "web" },
+    ),
+  /**
+   * Update report: rebuilds the report from the same answers. A new version
+   * (201) or, when nothing changed, the current one (200); 429 over the limit.
+   */
+  regenerateSoilReport: (target: SoilAssessmentTarget, assessmentId: number) =>
+    apiRequest<ApiResponse<SoilReport>>(
+      `${soil(target)}/history/${assessmentId}/report/regenerate`,
+      { method: "POST", audience: "web" },
     ),
   soilTest: (activityId: number) =>
     apiRequest<ApiResponse<SoilTestSmartAction>>(soilTest(activityId), {

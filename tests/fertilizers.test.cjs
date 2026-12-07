@@ -79,6 +79,36 @@ const nutrients = [
     content_unit_code: "percent_ww",
   },
 ];
+// The nutrient options as GET /admin/fertilizer-recommendations/options returns them:
+// codes in the backend's code order, with the group order given separately.
+const nutrientGroupOf = {
+  N: "primary",
+  P2O5: "primary",
+  K2O: "primary",
+  S: "secondary",
+  Zn: "micronutrient",
+  Fe: "micronutrient",
+  Mn: "micronutrient",
+  Cu: "micronutrient",
+  B: "micronutrient",
+  Mo: "micronutrient",
+  Cl: "micronutrient",
+  Ni: "micronutrient",
+  Ca: "secondary",
+  Mg: "secondary",
+  OC: "organic",
+};
+const nutrientOptions = {
+  nutrient_codes: Object.entries(nutrientGroupOf).map(([value, group]) => ({
+    value,
+    label: `${value} label`,
+    group,
+    group_label: `${group} heading`,
+  })),
+  nutrient_groups: ["primary", "secondary", "micronutrient", "organic"].map(
+    (value) => ({ value, label: `${value} heading` }),
+  ),
+};
 const fertilizer = {
   ...basic,
   id: 42,
@@ -370,6 +400,7 @@ function stepHarness(
       namespace: "fertilizers",
       instructionsField: "usage_instructions",
       requireSourceWhenVerified: false,
+      nutrientOptions,
       choices: {},
       selections: {},
       busy: false,
@@ -768,6 +799,49 @@ test("nutrient add/remove uses one field array, confirms populated removals and 
   );
   assert.equal(h.values().composition_notes, "Label values");
 });
+test("nutrient dropdown lists backend nutrients under unselectable group headings in backend group order", async () => {
+  const h = stepHarness("Step2NutrientComposition.tsx");
+  const select = findAll(
+    h.render(),
+    (e) => e.type === "select" && e.props.name === "nutrients.0.nutrient_code",
+  )[0];
+  const groups = findAll(select, (e) => e.type === "optgroup");
+  assert.deepEqual(
+    groups.map((group) => group.props.label),
+    nutrientOptions.nutrient_groups.map((group) => group.label),
+  );
+  assert.deepEqual(
+    groups.map((group) =>
+      findAll(group, (e) => e.type === "option").map((o) => o.props.value),
+    ),
+    [
+      ["N", "P2O5", "K2O"],
+      ["S", "Ca", "Mg"],
+      ["Zn", "Fe", "Mn", "Cu", "B", "Mo", "Cl", "Ni"],
+      ["OC"],
+    ],
+  );
+  // Headings are optgroup labels, never options a user could select.
+  const values = findAll(select, (e) => e.type === "option").map(
+    (o) => o.props.value,
+  );
+  assert.equal(values.length, 16);
+  for (const group of nutrientOptions.nutrient_groups)
+    assert.equal(values.includes(group.value), false);
+  const code = h.rules["nutrients.0.nutrient_code"].validate;
+  for (const value of ["Mo", "Cl", "Ni"])
+    assert.equal(code.supported(value), true);
+  assert.notEqual(code.supported("primary"), true);
+  // 15 nutrients x 3 content units, as the backend allows.
+  assert.equal(h.rules.nutrients.maxLength.value, 45);
+  h.values().nutrients[0].nutrient_code = "Mo";
+  await h.submit();
+  assert.deepEqual(clone(h.calls[0][0].nutrients[0]), {
+    nutrient_code: "Mo",
+    content_value: "46.0000",
+    content_unit_code: "percent_ww",
+  });
+});
 test("shared translation step handles configured RTL languages, usage fields, legacy preservation and server errors", async () => {
   const file =
     "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/Step3Translations.tsx";
@@ -836,6 +910,73 @@ test("fertilizer media keeps optional source and complete ordered gallery drafts
   assert.deepEqual(clone(h.calls[1][0].remove_image_ids), [11]);
 });
 
+test("knowledge source is optional, lists every source whatever the status and clears to null", async () => {
+  const choices = { source: { options: [], pagination: {} } };
+  const h = stepHarness(
+    "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/Step4MediaSource.tsx",
+    {
+      ...fertilizer,
+      source_id: 5,
+      verification_status: "verified",
+      requested_is_active: true,
+    },
+  );
+  const field = findAll(
+    h.render({ choices }),
+    (e) => e.type === "controller" && e.props.name === "source_id",
+  )[0];
+  assert.equal(field.props.rules, undefined);
+  assert.equal(h.values().source_id, "5");
+  const relation = field.props.render({
+    field: {
+      value: h.values().source_id,
+      onChange: (value) => h.fill({ source_id: value }),
+    },
+  });
+  assert.equal(relation.props.required, undefined);
+  assert.equal(relation.props.eligible, undefined);
+  assert.equal(relation.props.initialPage, choices.source);
+  relation.props.onChange("");
+  await h.submit();
+  assert.equal(h.calls[0][0].source_id, null);
+  assert.equal(h.calls[0][0].verification_status, "verified");
+  assert.equal(h.calls[0][0].is_active, true);
+  assert.equal(h.fieldErrors.length, 0);
+});
+test("review shows a neutral placeholder for a missing source without blocking finalization", () => {
+  const Review = load(root + "Step5ReviewSave.tsx", ui).default,
+    calls = [];
+  const tree = Review({
+    fertilizer: {
+      ...fertilizer,
+      completed_step: 4,
+      ready_to_finalize: true,
+      readiness_errors: {},
+    },
+    busy: false,
+    canReview: true,
+    viewOnly: false,
+    errors: {},
+    onEdit() {},
+    onSave: async () => {
+      calls.push(42);
+      return { success: true };
+    },
+  });
+  const source = findAll(
+    tree,
+    (e) =>
+      e.type === "div" &&
+      findAll(e, (d) => d.type === "dt")[0]?.props.children ===
+        "fields.source_id",
+  ).at(-1);
+  assert.equal(
+    findAll(source, (e) => e.type === "dd")[0].props.children,
+    "notSpecified",
+  );
+  tree.props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(calls, [42]);
+});
 test("both products use one stepper with four/five steps, completed checks and locked upcoming steps", () => {
   const Stepper = load("src/components/admin/common/ProductWizardSteps.tsx", {
     "@/icons": ui["@/icons"],
@@ -940,6 +1081,7 @@ function wizardHarness(record, step, responses, throwNavigation = false) {
       state.reset();
       return Wizard({
         initialFertilizer: record,
+        nutrientOptions,
         step,
         choices: {},
         selections: {},
@@ -1070,9 +1212,10 @@ test("review uses saved counts and readiness, supports all four edit targets and
   fixes.forEach((b) => b.props.onClick());
   assert.deepEqual(edits.slice(4), [2, 3, 4]);
 });
-test("editor loads one saved product and source choices only for media, and enforces saved progress", async () => {
+test("editor loads one saved product, nutrient options only for composition, unrestricted sources only for media, and enforces saved progress", async () => {
   const calls = [];
   let record = { ...fertilizer, completed_step: 4 };
+  let optionsResponse = { status: true, data: nutrientOptions };
   const flow = Object.assign(Error("REDIRECT"), { controlFlow: true });
   const Editor = load(root + "FertilizerEditor.tsx", {
     "next-intl/server": {
@@ -1103,9 +1246,17 @@ test("editor loads one saved product and source choices only for media, and enfo
         },
       },
     },
+    "@/lib/apis/admin/fertilizerRecommendations": {
+      fertilizerRecommendationsAPI: {
+        options: async () => {
+          calls.push(["nutrientOptions"]);
+          return optionsResponse;
+        },
+      },
+    },
     "@/lib/apis/admin/cropStageTimelines": {
-      getTimelineOptions: async () => {
-        calls.push(["options"]);
+      getTimelineOptions: async (kind, cropId, eligible) => {
+        calls.push(["options", kind, eligible]);
         return {};
       },
       getTimelineSelections: async () => ({}),
@@ -1124,7 +1275,31 @@ test("editor loads one saved product and source choices only for media, and enfo
   assert.deepEqual(calls, [["review", 42]]);
   calls.length = 0;
   await Editor({ id: "42", step: "4" });
-  assert.deepEqual(calls, [["show", 42], ["options"]]);
+  assert.deepEqual(calls, [
+    ["show", 42],
+    ["options", "source", false],
+  ]);
+  calls.length = 0;
+  // A verified product still lists every source.
+  record = {
+    ...fertilizer,
+    completed_step: 4,
+    verification_status: "verified",
+  };
+  await Editor({ id: "42", step: "4" });
+  assert.deepEqual(calls.at(-1), ["options", "source", false]);
+  calls.length = 0;
+  const editor = await Editor({ id: "42", step: "2" });
+  assert.deepEqual(calls, [["show", 42], ["nutrientOptions"]]);
+  const wizard = findAll(editor, (e) => e.type === "wizard")[0];
+  assert.deepEqual(clone(wizard.props.nutrientOptions), nutrientOptions);
+  calls.length = 0;
+  await Editor({ id: "42", step: "3" });
+  assert.deepEqual(calls, [["show", 42]]);
+  // An options response without its groups is a load failure, not an empty dropdown.
+  optionsResponse = { status: true, data: { nutrient_codes: [] } };
+  const failed = await Editor({ id: "42", step: "2" });
+  assert.equal(failed.props.role, "alert");
   calls.length = 0;
   record = { ...fertilizer, completed_step: 1 };
   await assert.rejects(Editor({ id: "42", step: "5" }), /REDIRECT/);
@@ -1272,7 +1447,12 @@ test("English/Hindi fertilizer messages compile, match interpolations and cover 
   }
   for (const key of domain.fertilizerTypes)
     assert.ok(en.types[key] && hi.types[key]);
-  for (const key of domain.nutrientCodes)
+  for (const key of Object.keys(nutrientGroupOf))
     assert.ok(en.nutrients[key] && hi.nutrients[key]);
+  assert.equal(en.nutrients.P2O5, "Phosphate (P₂O₅)");
+  assert.equal(hi.nutrients.K2O, "पोटाश (K₂O)");
+  assert.equal(en.notSpecified, "Not specified");
+  assert.equal(hi.notSpecified, "निर्दिष्ट नहीं");
+  assert.doesNotMatch(en.media.sourceHelp, /verified|active/i);
   assert.match(hi.title, /[\u0900-\u097f]/);
 });

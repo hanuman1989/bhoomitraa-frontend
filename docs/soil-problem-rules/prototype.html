@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soil Problem Rules prototype</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap">
+<style>
+/* VOICE: a shipped admin tool, calm and exact. IDEA: the rule as a sentence built from soil cards.
+   PICTURE: the working screens themselves. COLOUR: Bhoomitraa green on white, blue for OR. TYPE: Inter + Noto Devanagari. LAYOUT: sidebar, tabs, work area, side panel. */
+:root{color-scheme:light dark;--bg:light-dark(#F3F6F4,#0F1713);--card:light-dark(#FFFFFF,#16211B);--ink:light-dark(#0F2A1F,#E6EFE9);--mute:light-dark(#5B6B63,#9DB0A6);--line:light-dark(#E2E8E4,#26342C);--soft:light-dark(#F7F9F8,#1B2821);--g:#0F7A3D;--gt:light-dark(#E3F1E8,#173A26);--gk:light-dark(#0B5E2F,#8FD6A8);--b:#1D4ED8;--bt:light-dark(#EFF4FF,#18233F);--bk:light-dark(#1E40AF,#9DB8FF);--am:light-dark(#FDEFD9,#3A2A12);--amk:light-dark(#7A4106,#F2C48A);--rd:light-dark(#FEE4E2,#3D1A17);--rdk:light-dark(#912018,#F4A49C)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.hi{font-family:'Noto Sans Devanagari',Inter,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #6FB98A;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:flex;flex-wrap:wrap;min-height:100vh}
+.side{flex:1 1 230px;max-width:250px;background:var(--card);border-right:1px solid var(--line);padding:18px 12px}
+.logo{font-size:21px;font-weight:700;color:var(--g);padding:4px 10px 16px}
+.side a{display:block;text-decoration:none;color:var(--mute);font-size:14px;padding:8px 10px;border-radius:8px}
+.side .grp{color:var(--g);font-weight:600;background:var(--gt);margin-top:4px}
+.side .sub{padding-left:26px;font-size:13.5px}.side .on{color:var(--g);font-weight:600;background:var(--soft)}
+.main{flex:999 1 560px;padding:22px clamp(14px,3vw,32px) 60px}
+.crumb{font-size:13px;color:var(--mute)}
+h1{margin:6px 0 2px;font-size:clamp(24px,3vw,30px);line-height:1.1}
+.lead{margin:0;color:var(--mute);font-size:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin-top:18px}
+.tabs a{text-decoration:none;color:var(--mute);font-size:14px;padding:10px 14px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:var(--g);font-weight:600;border-color:var(--g)}
+.cnt{font-size:12px;border-radius:10px;padding:1px 8px;margin-left:5px;background:var(--soft)}
+.cnt.w{background:var(--am);color:var(--amk)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:9px 14px;font-size:14px;min-height:40px}
+.btn.p{background:var(--g);border-color:var(--g);color:#fff;font-weight:600}
+.btn.p:disabled{background:#B9D4C3;border-color:#B9D4C3;cursor:not-allowed}
+.btn.s{padding:6px 10px;font-size:13px;min-height:34px}
+.btn.t{border-color:transparent;background:transparent;color:var(--g);font-weight:600}
+.pill{display:inline-block;font-size:12px;font-weight:600;border-radius:10px;padding:2px 9px;white-space:nowrap}
+.pg{background:var(--gt);color:var(--gk)}.pb{background:var(--bt);color:var(--bk)}.pa{background:var(--am);color:var(--amk)}.pr{background:var(--rd);color:var(--rdk)}.pn{background:var(--soft);color:var(--mute)}.pv{background:light-dark(#F4EEFF,#2A1F44);color:light-dark(#5B21B6,#C9B3FF)}
+.th{display:inline-block;border-radius:8px;flex:none}
+.note{font-size:12.5px;color:var(--mute)}
+</style>
+<div class="app">
+<nav class="side" aria-label="Admin menu">
+<div class="logo">Bhoomitraa</div>
+<a href="#">Dashboard</a><a href="#">Region Management</a><a href="#">Knowledge Sources</a><a href="#">Crop Manager</a>
+<a class="grp" href="#">Soil Management</a>
+<a class="sub" href="#">Soil Assessment Types</a><a class="sub" href="#">Soil Problems</a><a class="sub on" href="#rules">Soil Problem Rules</a><a class="sub" href="#">Soil Treatments</a>
+</nav>
+<main class="main">
+<div class="crumb">Dashboard › Soil Management › Soil Problem Rules</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between">
+<div><h1>Soil Problem Rules</h1><p class="lead">Admin builds rules once. The system checks every farmer assessment against verified, active rules.</p></div>
+<button class="btn" id="fromProblem">Start from a soil problem</button>
+</div>
+<div class="tabs" role="tablist" id="tabs"></div>
+<p class="note" style="margin:10px 0 0">Prototype with sample data. Everything you do here lives only in this page and resets on reload.</p>
+<div id="view" style="margin-top:16px"></div>
+</main>
+</div>
+
+<style>
+.acc{overflow:hidden;margin-bottom:12px}
+.acch{width:100%;display:flex;align-items:center;gap:10px;padding:13px 16px;border:0;background:none;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;padding:2px 16px 16px}
+.opt{position:relative;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 7px 9px}
+.opt.sel{border:2px solid var(--g);box-shadow:0 0 0 3px var(--gt)}
+.opt:disabled{opacity:.5;cursor:not-allowed}
+.opt .tk{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:11px;background:var(--g);color:#fff;font-size:13px;line-height:22px}
+.on1{display:block;font-size:13px;font-weight:600;margin-top:7px;line-height:1.25}.on2{display:block;font-size:12px;color:var(--mute);line-height:1.3}
+.two{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.two>.l{flex:999 1 560px}.two>.r{flex:1 1 280px;max-width:340px;position:sticky;top:12px}
+.selrow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:6px;margin-top:7px}
+.x{width:32px;height:32px;border:0;background:none;border-radius:8px;color:var(--mute);font-size:18px}
+.searchbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 12px;margin-bottom:12px}
+.searchbar input{flex:1 1 240px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:9px 11px;font-size:16px}
+</style>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);background:var(--soft);padding:11px 12px}
+td{padding:12px;border-top:1px solid var(--line);vertical-align:top}
+.expr{display:flex;flex-wrap:wrap;gap:4px;align-items:center;max-width:430px}
+.chip{font-size:12.5px;background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:2px 8px}
+.op{font-size:11px;font-weight:700}.opA{color:var(--g)}.opO{color:var(--b)}.par{color:var(--mute);font-size:16px}
+.sw{display:inline-flex;width:40px;height:24px;border-radius:12px;padding:2px;border:0;background:#C9D2CC}
+.sw span{width:20px;height:20px;border-radius:10px;background:#fff}.sw.on{background:var(--g);justify-content:flex-end}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:12px}
+.filters label{font-size:12px;color:var(--mute);flex:1 1 150px}
+.filters input,.filters select{display:block;width:100%;margin-top:4px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px;font-size:15px}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:12px}}
+</style>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(20,32,26,.55);display:none;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;z-index:5}
+.ov.open{display:flex}
+.dlg{width:min(940px,100%);background:var(--card);border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.dh{display:flex;gap:12px;align-items:flex-start;padding:18px 20px;border-bottom:1px solid var(--line)}
+.db{padding:18px 20px;display:flex;flex-direction:column;gap:20px}
+.df{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 20px;border-top:1px solid var(--line);background:var(--soft);border-radius:0 0 16px 16px;position:sticky;bottom:0}
+h3{margin:0 0 8px;font-size:14px}
+.grpbox{border:1.5px solid var(--g);background:light-dark(#F1F8F3,#132A1D);border-radius:12px;padding:12px}
+.grpbox.any{border-color:var(--b);background:light-dark(#EFF4FF,#141E36)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;padding:7px 11px;font-size:12.5px;font-weight:600}
+.seg .a{background:var(--g);color:#fff}.seg .o{background:var(--b);color:#fff}.seg .k{background:var(--ink);color:var(--card)}
+.cchip{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:5px}
+.join{display:flex;align-items:center;gap:10px;margin:10px 0}.join hr{flex:1;border:0;border-top:1px solid var(--line)}
+.ev{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.evb{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px}
+.evb.on{border:2px solid var(--g);background:var(--gt)}.evb:disabled{opacity:.55;cursor:not-allowed}
+.prev{background:light-dark(#F1F8F3,#132A1D);border:1px solid light-dark(#CFE6D7,#24452F);border-radius:12px;padding:12px 14px}
+.err{background:var(--rd);color:var(--rdk);border-radius:10px;padding:10px 12px;font-size:13px}
+.plist{border:1px solid var(--line);border-radius:10px;margin-top:6px;max-height:220px;overflow:auto}
+.plist button{display:flex;width:100%;gap:10px;align-items:center;border:0;border-top:1px solid var(--line);background:var(--card);padding:8px 10px;text-align:left}
+.plist button:first-child{border-top:0}
+.fld{display:block;width:100%;border:1px solid var(--line);background:var(--card);border-radius:9px;padding:9px 10px;font-size:16px;margin-top:4px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0F2A1F;color:#fff;border-radius:10px;padding:11px 16px;font-size:14px;z-index:9;display:none;max-width:92vw}
+.res{margin-top:10px;border-radius:9px;padding:9px 12px;font-size:13px;font-weight:600}
+</style>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="dlg" id="dlg"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CATS = [
+ {k:'texture',en:'Soil Type',hi:'मिट्टी का प्रकार',kind:'Single choice',o:[['Loam','दोमट मिट्टी','#7A5A3A'],['Silt','गादयुक्त मिट्टी','#8D7B68'],['Silty Clay Loam','गादयुक्त चिकनी दोमट मिट्टी','#6F5843'],['Silty Clay','गादयुक्त चिकनी मिट्टी','#5F5248'],['Loamy Sand','दोमट रेत','#B08D5B'],['Clay Loam','चिकनी दोमट मिट्टी','#7B5640'],['Clay','चिकनी मिट्टी','#6B3F2C'],['Sandy Loam','बलुई दोमट मिट्टी','#A68155'],['Sandy Clay','बलुई चिकनी मिट्टी','#8F6844'],['Sandy Clay Loam','बलुई चिकनी दोमट मिट्टी','#9A7350'],['Silt Loam','गादयुक्त दोमट मिट्टी','#7D6A55'],['Sand','रेतीली मिट्टी','#D2B27C'],['Other','अन्य'],["Don't Know",'पता नहीं']]},
+ {k:'colour',en:'Soil Colour',hi:'मिट्टी का रंग',kind:'Single choice',o:[['Black','काली मिट्टी','#2B2622'],['Dark Brown','गहरी भूरी मिट्टी','#4A3020'],['Brown','भूरी मिट्टी','#6B4429'],['Light Brown','हल्की भूरी मिट्टी','#A98458'],['Reddish Brown','लाल-भूरी मिट्टी','#8A3F26'],['Red','लाल मिट्टी','#A5442B'],['Yellowish Brown','पीली-भूरी मिट्टी','#A98A3E'],['Yellow','पीली मिट्टी','#C9A446'],['Gray','धूसर मिट्टी','#7C7A76'],['Whitish','सफेद रंग की मिट्टी','#D9D4C8'],['Other','अन्य'],["Don't Know",'पता नहीं']]},
+ {k:'water',en:'Water Behaviour',hi:'मिट्टी में पानी का व्यवहार',kind:'Single choice',o:[['Dries Very Quickly','बहुत जल्दी सूख जाती है','#C4A37A'],['Dries Quickly','जल्दी सूख जाती है','#AF8E66'],['Retains Moisture Normally','सामान्य समय तक नमी रखती है','#7F6148'],['Retains Moisture Longer','लंबे समय तक नमी रखती है','#654B38'],['Surface Runoff','पानी सतह पर बह जाता है','#8A7A62'],['Waterlogging','खेत में पानी जमा रहता है','#6D7F86'],["Don't Know",'जानकारी नहीं']]},
+ {k:'crop',en:'Crop Performance',hi:'फसल की बढ़वार',kind:'Single choice',o:[['Excellent','बहुत अच्छी','#4F8A3A'],['Good','अच्छी','#6B9B45'],['Average','सामान्य','#8FAE5A'],['Slow Growth','धीमी बढ़वार','#B3B866'],['Poor','खराब','#B9955A'],['Uneven Growth','असमान बढ़वार','#8C9A52'],['Unknown','जानकारी नहीं']]},
+ {k:'moisture',en:'Soil Moisture',hi:'मिट्टी की नमी',kind:'Single choice · current',o:[['Very Dry','बहुत सूखी मिट्टी','#C9A57A'],['Dry','सूखी मिट्टी','#B48D61'],['Slightly Moist','हल्की नम मिट्टी','#8D6A48'],['Moderately Moist','सामान्य नम मिट्टी','#6F5139'],['Highly Moist','अधिक नम मिट्टी','#5A4130'],['Wet','गीली मिट्टी','#4B3628'],['Waterlogged','जलभराव वाली मिट्टी','#5F6F73'],['Unknown','जानकारी नहीं']]},
+ {k:'problems',en:'Soil Problems',hi:'मिट्टी की समस्याएँ',kind:'Multiple choice',o:[['Hard Soil','कठोर मिट्टी','#9A7B58'],['White Surface Deposits','मिट्टी पर सफेद परत','#D8D6CF'],['Waterlogging','जलभराव','#6D7F86'],['Soil Erosion','मिट्टी का कटाव','#B07C4F'],['Excessive Stones / Gravel','अधिक कंकड़-पत्थर','#8B8379'],['Hard Surface Crust','सतह पर कठोर परत','#A88A66'],['Deep Soil Cracks','मिट्टी में गहरी दरारें','#8C6A4B'],['Excessive Stickiness','अत्यधिक चिपचिपी मिट्टी','#6B4A35'],['Large Hard Soil Clods','मिट्टी के बड़े कठोर ढेले','#7A5C42'],['Shallow Soil Depth','मिट्टी की कम गहराई','#9B7C5C'],['Subsoil Hardpan','मिट्टी के नीचे कठोर परत','#845F3F'],['Excessive Dustiness','मिट्टी से अधिक धूल उड़ना','#C7A77C'],['Soil Waste / Debris','मिट्टी में कचरा या प्लास्टिक','#7F7A6E'],['Other','अन्य'],['No Problem','कोई समस्या नहीं'],["Don't Know",'जानकारी नहीं']]}
+];
+const OPTS = {}; const CAT = {};
+CATS.forEach(c => { CAT[c.k] = c; c.ids = c.o.map((o, i) => { const id = c.k + ':' + i; OPTS[id] = {id, k:c.k, cat:c.en, en:o[0], hi:o[1], c:o[2] || null, special:!o[2], inactive:false}; return id; }); });
+const O = (k, en) => Object.values(OPTS).find(o => o.k === k && o.en === en).id;
+OPTS[O('water','Dries Quickly')].inactive = true;
+const PROBS = [
+ [1,'Soil Compaction','मिट्टी का संघनन','Physical','#845F3F',true],[2,'Poor Drainage','खराब जल निकास','Water','#6D7F86',true],[3,'Waterlogging','जलभराव','Water','#5F6F73',false],
+ [4,'Soil Salinity','मिट्टी में लवणीयता','Chemical','#D8D6CF',false],[5,'Surface Crusting','सतह पर कठोर परत','Physical','#A88A66',true],[6,'Low Water Retention','कम जल धारण क्षमता','Water','#C4A37A',true],
+ [7,'Poor Water Infiltration','पानी का मिट्टी में कम प्रवेश','Water','#8A7A62',true],[8,'Excessive Soil Stickiness','अधिक चिपचिपापन','Physical','#6B4A35',true],[9,'Shallow Soil Depth','मिट्टी की कम गहराई','Physical','#9B7C5C',true],
+ [10,'Excessive Soil Cracking','मिट्टी में अधिक दरारें','Physical','#8C6A4B',true],[11,'Excessive Stones and Gravel','अधिक कंकड़-पत्थर','Physical','#8B8379',true],[12,'Excessive Soil Dustiness','अधिक धूल उड़ना','Erosion','#C7A77C',true]
+].map(p => ({id:p[0], en:p[1], hi:p[2], type:p[3], c:p[4], mapped:p[5]}));
+const P = id => PROBS.find(p => p.id === id);
+const g = (m, ...items) => ({m, items});
+let nextId = 8;
+let RULES = [
+ {id:1,pid:1,groups:[g('all',O('problems','Hard Soil')),g('any',O('water','Surface Runoff'),O('problems','Subsoil Hardpan'))],root:'all',ev:'suspected',v:1,ver:'verified',on:true,prev:null},
+ {id:2,pid:2,groups:[g('all',O('problems','Waterlogging'),O('problems','Subsoil Hardpan'))],root:'all',ev:'suspected',v:1,ver:'pending',on:false,prev:null},
+ {id:3,pid:3,groups:[g('any',O('problems','Waterlogging'),O('moisture','Waterlogged'))],root:'all',ev:'reported',v:1,ver:'verified',on:true,prev:null},
+ {id:4,pid:4,groups:[g('all',O('problems','White Surface Deposits'))],root:'all',ev:'suspected',v:1,ver:'verified',on:true,prev:null},
+ {id:5,pid:5,groups:[g('all',O('problems','Hard Surface Crust'))],root:'all',ev:'reported',v:1,ver:'pending',on:false,prev:null},
+ {id:6,pid:6,groups:[g('any',O('texture','Sand'),O('texture','Loamy Sand')),g('any',O('water','Dries Very Quickly'),O('water','Dries Quickly'))],root:'all',ev:'suspected',v:1,ver:'pending',on:false,prev:null},
+ {id:7,pid:7,groups:[g('all',O('water','Surface Runoff')),g('any',O('problems','Hard Soil'),O('problems','Hard Surface Crust'))],root:'all',ev:'suspected',v:1,ver:'rejected',on:false,prev:null}
+];
+const EVL = {reported:['Reported','आपके द्वारा बताया गया','pv'], suspected:['Suspected','संभावित','pb'], lab_supported:['Lab Supported','मिट्टी जांच से पुष्टि','pg']};
+const VERL = {verified:['Verified','pg'], pending:['Pending','pa'], rejected:['Rejected','pr'], outdated:['Outdated','pn']};
+const S = {view:'build', sel:[O('problems','Hard Soil'),O('water','Surface Runoff'),O('problems','Subsoil Hardpan')], closed:{}, q:'', f:{q:'',ver:'',act:'',uses:''}, d:null,
+  ans:{texture:O('texture','Loam'),colour:O('colour','Light Brown'),water:O('water','Surface Runoff'),crop:O('crop','Average'),moisture:O('moisture','Dry'),problems:{mode:'list',list:[O('problems','Hard Soil'),O('problems','White Surface Deposits'),O('problems','Waterlogging'),O('problems','Excessive Stickiness'),O('problems','Subsoil Hardpan')]}}};
+const $ = id => document.getElementById(id);
+const th = (c, n) => '<span class="th" style="width:' + n + 'px;height:' + n + 'px;background:' + (c || 'var(--soft)') + '"></span>';
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = 'none', 3200); };
+
+/* ---------- logic ---------- */
+const ALL = xs => xs.some(x => x === 0) ? 0 : xs.every(x => x === 1) ? 1 : null;
+const ANY = xs => xs.some(x => x === 1) ? 1 : xs.every(x => x === 0) ? 0 : null;
+const used = r => r.groups.filter(x => x.items.length);
+function valFarmer(oid, ans) {
+  const o = OPTS[oid], a = ans[o.k];
+  if (o.k === 'problems') { if (!a || a.mode === 'unknown') return null; if (a.mode === 'none') return 0; return a.list.includes(oid) ? 1 : 0; }
+  if (!a || OPTS[a].special) return null; return a === oid ? 1 : 0;
+}
+function evalWith(r, vf) { const u = used(r); if (!u.length) return null; const gv = u.map(x => (x.m === 'all' ? ALL : ANY)(x.items.map(vf))); return (r.root === 'all' ? ALL : ANY)(gv); }
+const hasAnd = r => r.groups.some(x => x.m === 'all' && x.items.length > 1) || (r.root === 'all' && used(r).length > 1);
+const broken = r => r.groups.some(x => x.items.some(i => OPTS[i].inactive));
+const eligible = r => r.ver === 'verified' && r.on && !broken(r);
+function exprTokens(r) {
+  const u = used(r), multi = u.length > 1, out = [];
+  u.forEach((x, gi) => {
+    if (gi) out.push(['op', r.root === 'all' ? 'AND' : 'OR']);
+    const par = multi && x.items.length > 1; if (par) out.push(['par', '(']);
+    x.items.forEach((i, k) => { if (k) out.push(['op', x.m === 'all' ? 'AND' : 'OR']); out.push(['chip', OPTS[i].en]); });
+    if (par) out.push(['par', ')']);
+  });
+  return out;
+}
+const exprText = (r, lang) => exprTokens(r).map(t => t[0] === 'chip' ? (lang === 'hi' ? Object.values(OPTS).find(o => o.en === t[1]).hi : t[1]) : t[0] === 'op' ? (lang === 'hi' ? (t[1] === 'AND' ? 'और' : 'या') : t[1]) : t[1]).join(' ').replace(/\( /g, '(').replace(/ \)/g, ')');
+const exprHtml = r => '<div class="expr">' + exprTokens(r).map(t => t[0] === 'chip' ? '<span class="chip">' + esc(t[1]) + '</span>' : t[0] === 'op' ? '<span class="op ' + (t[1] === 'AND' ? 'opA' : 'opO') + '">' + t[1] + '</span>' : '<span class="par">' + t[1] + '</span>').join('') + '</div>';
+const sig = r => { const u = used(r); return (u.length > 1 ? r.root : '') + '#' + u.map(x => (x.items.length > 1 ? x.m : '') + ':' + [...x.items].sort().join(',')).sort().join('|'); };
+function satisfiable(r) {
+  const leaves = [...new Set(r.groups.flatMap(x => x.items))];
+  const single = {}, multi = [];
+  leaves.forEach(i => { const k = OPTS[i].k; if (k === 'problems') multi.push(i); else (single[k] = single[k] || []).push(i); });
+  const ks = Object.keys(single); let found = false;
+  const rec = (ci, pick) => {
+    if (found) return;
+    if (ci < ks.length) { for (const ch of [...single[ks[ci]], null]) rec(ci + 1, {...pick, [ks[ci]]: ch}); return; }
+    for (let m = 0; m < (1 << multi.length) && !found; m++) {
+      const vf = i => OPTS[i].k === 'problems' ? ((m >> multi.indexOf(i)) & 1) : (pick[OPTS[i].k] === i ? 1 : 0);
+      if (evalWith(r, vf) === 1) found = true;
+    }
+  };
+  rec(0, {}); return found;
+}
+const usage = () => { const n = {}; RULES.forEach(r => r.ver !== 'outdated' && r.groups.forEach(x => x.items.forEach(i => n[i] = (n[i] || 0) + 1))); return n; };
+function coverage() {
+  const elig = RULES.filter(eligible);
+  const noRule = PROBS.filter(p => !elig.some(r => r.pid === p.id));
+  const noAction = PROBS.filter(p => elig.some(r => r.pid === p.id) && !p.mapped);
+  const waiting = RULES.filter(r => r.ver === 'pending');
+  const brk = RULES.filter(r => broken(r) && r.ver !== 'outdated' && r.ver !== 'rejected');
+  const u = usage();
+  const unused = Object.values(OPTS).filter(o => !o.special && !o.inactive && !u[o.id]);
+  return {noRule, noAction, waiting, brk, unused, gaps: noRule.length + noAction.length + waiting.length + brk.length};
+}
+
+/* ---------- tabs ---------- */
+const VIEWS = [['rules','Rules'],['build','Build'],['coverage','Coverage'],['farmer-test','Farmer test']];
+function renderTabs() {
+  const cv = coverage();
+  $('tabs').innerHTML = VIEWS.map(([k, t]) => '<a href="#' + k + '" role="tab" aria-selected="' + (S.view === k) + '" class="' + (S.view === k ? 'on' : '') + '">' + t +
+    (k === 'rules' ? '<span class="cnt">' + RULES.length + '</span>' : k === 'coverage' ? '<span class="cnt w">' + cv.gaps + ' gaps</span>' : '') + '</a>').join('');
+}
+
+/* ---------- Build ---------- */
+function renderBuild() {
+  const u = usage(), q = S.q.trim().toLowerCase();
+  const cats = CATS.map(c => {
+    const ids = c.ids.filter(i => !q || OPTS[i].en.toLowerCase().includes(q) || OPTS[i].hi.includes(S.q.trim()));
+    if (q && !ids.length) return '';
+    const open = q ? true : !S.closed[c.k], n = S.sel.filter(i => OPTS[i].k === c.k).length;
+    return '<div class="card acc"><button class="acch" data-acc="' + c.k + '" aria-expanded="' + open + '"><span style="flex:1"><b style="font-size:16px">' + c.en + '</b> <span class="hi note">' + c.hi + '</span> <span class="pill pn">' + c.kind + '</span></span>' +
+      (n ? '<span class="pill pg">' + n + ' selected</span>' : '') + '<span aria-hidden="true">' + (open ? '▴' : '▾') + '</span></button>' +
+      (open ? '<div class="grid">' + ids.map(i => { const o = OPTS[i], s = S.sel.includes(i), dis = o.special || o.inactive, k = u[i] || 0;
+        return '<button class="opt' + (s ? ' sel' : '') + '" data-opt="' + i + '" aria-pressed="' + s + '"' + (dis ? ' disabled' : '') + '>' +
+          '<span class="th" style="width:100%;height:56px;background:' + (o.c || 'var(--soft)') + '"></span>' + (s ? '<span class="tk" aria-hidden="true">✓</span>' : '') +
+          '<span class="on1">' + esc(o.en) + '</span><span class="on2 hi">' + esc(o.hi) + '</span>' +
+          '<span class="pill ' + (o.special ? 'pn' : o.inactive ? 'pr' : k ? 'pg' : 'pa') + '" style="margin-top:5px;font-size:11px">' + (o.special ? 'Not evidence' : o.inactive ? 'Inactive' : k ? 'in ' + k + ' rule' + (k > 1 ? 's' : '') : 'Unused') + '</span></button>'; }).join('') + '</div>' : '') + '</div>';
+  }).join('');
+  const groups = CATS.map(c => [c, S.sel.filter(i => OPTS[i].k === c.k)]).filter(x => x[1].length);
+  $('view').innerHTML = '<div class="two"><section class="l" aria-label="Assessment options"><div class="card searchbar"><input type="search" id="bq" aria-label="Search options" placeholder="Search options in English or Hindi" value="' + esc(S.q) + '">' +
+    '<button class="btn s" id="expAll">Expand all</button><button class="btn s" id="colAll">Collapse all</button></div>' + (cats || '<div class="card" style="padding:20px">No option matches “' + esc(S.q) + '”.</div>') + '</section>' +
+    '<aside class="r"><div class="card" style="padding:16px"><div style="display:flex;justify-content:space-between;align-items:center"><b>Selected options</b><span class="pill pg">' + S.sel.length + '</span></div>' +
+    (S.sel.length ? groups.map(([c, ids]) => '<div style="margin-top:12px"><div class="note" style="font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.04em">' + c.en + '</div>' +
+      ids.map(i => '<div class="selrow">' + th(OPTS[i].c, 38) + '<span style="flex:1"><b style="font-size:13.5px">' + esc(OPTS[i].en) + '</b><br><span class="hi note">' + esc(OPTS[i].hi) + '</span></span><button class="x" data-unsel="' + i + '" aria-label="Remove ' + esc(OPTS[i].en) + '">×</button></div>').join('') + '</div>').join('')
+      : '<p class="note">Nothing selected. Tick cards on the left.</p>') +
+    '<button class="btn p" id="create" style="width:100%;margin-top:14px"' + (S.sel.length ? '' : ' disabled') + '>+ Create Rule</button><button class="btn" id="clr" style="width:100%;margin-top:8px">Clear selection</button></div>' +
+    '<div class="card" style="padding:14px 16px;margin-top:12px;font-size:13px"><b>How it works</b><ol style="margin:6px 0 0;padding-left:18px;color:var(--mute)"><li>Tick observations. Ticking does not decide AND / OR.</li><li>Create Rule: arrange cards into ALL / ANY groups.</li><li>Pick problem and evidence, save as Pending.</li><li>Verify and activate in the Rules tab.</li></ol></div></aside></div>';
+}
+
+/* ---------- Rules ---------- */
+function renderRules() {
+  const f = S.f;
+  const rows = RULES.filter(r => (!f.q || (P(r.pid).en + P(r.pid).hi).toLowerCase().includes(f.q.toLowerCase())) && (!f.ver || r.ver === f.ver) && (!f.act || String(r.on) === f.act) && (!f.uses || r.groups.some(x => x.items.includes(f.uses))));
+  const optSel = Object.values(OPTS).filter(o => !o.special).map(o => '<option value="' + o.id + '"' + (f.uses === o.id ? ' selected' : '') + '>' + esc(o.en) + ' · ' + o.cat + '</option>').join('');
+  $('view').innerHTML = '<div class="card filters"><label>Search problem<input id="fq" type="search" value="' + esc(f.q) + '" placeholder="English or Hindi"></label>' +
+    '<label>Verification<select id="fv"><option value="">All</option>' + Object.keys(VERL).map(k => '<option value="' + k + '"' + (f.ver === k ? ' selected' : '') + '>' + VERL[k][0] + '</option>').join('') + '</select></label>' +
+    '<label>Status<select id="fa"><option value="">All</option><option value="true"' + (f.act === 'true' ? ' selected' : '') + '>Active</option><option value="false"' + (f.act === 'false' ? ' selected' : '') + '>Inactive</option></select></label>' +
+    '<label style="flex:2 1 240px">Uses option<select id="fu"><option value="">Any option</option>' + optSel + '</select></label><button class="btn t" id="fclr">Clear</button></div>' +
+    '<p class="note" style="margin:12px 2px">' + rows.length + ' of ' + RULES.length + ' rules. Editing a verified rule creates a new Pending version; the old one keeps running until the new one is activated.</p>' +
+    '<div class="card scroll"><table class="stack"><thead><tr><th>Soil problem</th><th>Condition</th><th>Evidence</th><th>Ver.</th><th>Verification</th><th>Active</th><th>Actions</th></tr></thead><tbody>' +
+    (rows.length ? rows.map(r => { const p = P(r.pid), ev = EVL[r.ev], vl = VERL[r.ver];
+      const acts = [r.ver !== 'outdated' ? '<button class="btn s" data-edit="' + r.id + '">Edit</button>' : '', '<button class="btn s" data-dup="' + r.id + '">Duplicate</button>',
+        r.ver === 'pending' ? '<button class="btn s" data-verify="' + r.id + '">Verify</button><button class="btn s" data-reject="' + r.id + '">Reject</button>' : '',
+        (r.ver === 'pending' || r.ver === 'rejected') && !r.prevVerified ? '<button class="btn s" data-del="' + r.id + '" style="color:var(--rdk)">Delete</button>' : ''].join(' ');
+      return '<tr><td data-l="Problem"><div style="display:flex;gap:10px;align-items:center">' + th(p.c, 34) + '<span><b>' + esc(p.en) + '</b><br><span class="hi note">' + esc(p.hi) + '</span><br><span class="note">' + p.type + '</span></span></div></td>' +
+        '<td data-l="Condition">' + exprHtml(r) + (broken(r) ? '<div class="note" style="color:var(--rdk);margin-top:5px">Uses a deactivated option; cannot run.</div>' : '') + (r.prev ? '<div class="note" style="margin-top:5px">Revision of rule #' + r.prev + '</div>' : '') + '</td>' +
+        '<td data-l="Evidence"><span class="pill ' + ev[2] + '">' + ev[0] + '</span></td><td data-l="Version">v' + r.v + '</td><td data-l="Verification"><span class="pill ' + vl[1] + '">' + vl[0] + '</span></td>' +
+        '<td data-l="Active"><button class="sw' + (r.on ? ' on' : '') + '" role="switch" aria-checked="' + r.on + '" aria-label="Active" data-act="' + r.id + '"><span></span></button></td>' +
+        '<td data-l="Actions"><div style="display:flex;flex-wrap:wrap;gap:6px">' + acts + '</div></td></tr>'; }).join('')
+      : '<tr><td colspan="7" style="padding:24px;text-align:center" class="note">No rules match these filters.</td></tr>') + '</tbody></table></div>';
+}
+
+/* ---------- Coverage ---------- */
+function renderCoverage() {
+  const cv = coverage();
+  const tile = (n, t, cls, id) => '<a href="#' + id + '-x" class="card" style="text-decoration:none;color:inherit;padding:14px 16px"><span style="display:block;font-size:28px;font-weight:700" class="' + cls + '">' + n + '</span><span style="font-size:13px">' + t + '</span></a>';
+  const row = (thumb, title, sub, btn) => '<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:9px 0">' + thumb + '<span style="flex:1"><b style="font-size:13.5px">' + title + '</b><br><span class="note">' + sub + '</span></span>' + btn + '</div>';
+  const panel = (id, title, note, body) => '<section class="card" id="' + id + '-x" style="padding:16px"><h3 style="font-size:15px">' + title + '</h3><p class="note" style="margin:0 0 6px">' + note + '</p>' + body + '</section>';
+  $('view').innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">' + tile(cv.noRule.length, 'Problems no rule can find', '', 'nr') + tile(cv.noAction.length, 'Findings with no action', '', 'na') + tile(cv.waiting.length, 'Rules waiting for verification', '', 'wv') + tile(cv.brk.length, 'Broken references', '', 'br') + '</div>' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:14px;margin-top:14px">' +
+    panel('nr', 'Problems without an active rule', 'No verified, active rule can produce these findings yet.', cv.noRule.map(p => { const pend = RULES.filter(r => r.pid === p.id && r.ver === 'pending').length;
+      return row(th(p.c, 34), esc(p.en), pend ? pend + ' rule waiting for verification' : 'No rule yet', pend ? '<button class="btn s" data-goreview="1">Review</button>' : '<button class="btn s" data-newfor="' + p.id + '">Create rule</button>'); }).join('') || '<p class="note">Every problem has an active rule.</p>') +
+    panel('na', 'Findings with no action', 'Active rules find these, but no verified treatment mapping exists, so the report shows no next step.', cv.noAction.map(p => row(th(p.c, 34), esc(p.en), 'Active rule · 0 active treatment mappings', '<button class="btn s" data-map="' + p.id + '">Map treatment</button>')).join('') || '<p class="note">None.</p>') +
+    panel('wv', 'Waiting for verification', 'Reviewer queue, oldest first.', cv.waiting.map(r => row('', esc(P(r.pid).en) + ' · v' + r.v, esc(exprText(r, 'en')), '<button class="btn s" data-verify="' + r.id + '">Verify</button>')).join('') || '<p class="note">Queue is empty.</p>') +
+    panel('br', 'Broken references', 'Rules using a deactivated option. An active one stops running; a pending one cannot be activated.', cv.brk.map(r => row('', esc(P(r.pid).en) + ' · v' + r.v, 'Option “Dries Quickly” was deactivated in Soil Assessment Types', '<button class="btn s" data-edit="' + r.id + '">Edit rule</button>')).join('') || '<p class="note">None.</p>') +
+    panel('un', 'Unused assessment options', cv.unused.length + ' evidence options are in no rule. Click one to start a rule with it.', '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:6px">' + cv.unused.map(o => '<button class="btn s" data-startopt="' + o.id + '" style="display:inline-flex;gap:6px;align-items:center">' + th(o.c, 14) + esc(o.en) + ' <span class="note">· ' + o.cat + '</span></button>').join('') + '</div>') + '</div>';
+}
+
+/* ---------- Farmer test ---------- */
+function renderFarmer() {
+  const a = S.ans, findings = {}, notEval = [];
+  RULES.filter(eligible).forEach(r => {
+    const vf = i => valFarmer(i, a), res = evalWith(r, vf);
+    if (res === 1) { const f = findings[r.pid] = findings[r.pid] || {pid:r.pid, ev:new Set(), rules:[], opts:new Set()}; f.ev.add(r.ev); f.rules.push(r); r.groups.forEach(x => x.items.forEach(i => vf(i) === 1 && f.opts.add(i))); }
+    else if (res === null) notEval.push(r);
+  });
+  const prec = ['lab_supported','reported','suspected'];
+  const miss = [...new Set(notEval.flatMap(r => r.groups.flatMap(x => x.items).filter(i => valFarmer(i, a) === null).map(i => OPTS[i].cat)))];
+  const single = CATS.filter(c => c.k !== 'problems').map(c => '<label style="font-size:12.5px;color:var(--mute)">' + c.en + '<select class="fld" data-ans="' + c.k + '"><option value="">Skipped</option>' + c.ids.map(i => '<option value="' + i + '"' + (a[c.k] === i ? ' selected' : '') + '>' + esc(OPTS[i].en) + '</option>').join('') + '</select></label>').join('');
+  const pc = CAT.problems, pm = a.problems;
+  const probs = '<div style="grid-column:1/-1"><span style="font-size:12.5px;color:var(--mute)">Soil Problems (multiple)</span><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' +
+    pc.ids.map(i => { const o = OPTS[i], spec = o.en === 'No Problem' ? 'none' : o.en === "Don't Know" ? 'unknown' : null;
+      const on = spec ? pm.mode === spec : pm.mode === 'list' && pm.list.includes(i);
+      return '<button class="btn s" data-prob="' + i + '" aria-pressed="' + on + '" style="' + (on ? 'border:2px solid var(--g);background:var(--gt)' : '') + '">' + esc(o.en) + '</button>'; }).join('') + '</div></div>';
+  const fl = Object.values(findings);
+  $('view').innerHTML = '<div class="two"><section class="l card" style="padding:16px"><h3 style="font-size:15px">Farmer answers (Step 7 · Review &amp; Save)</h3><p class="note" style="margin:0 0 12px">Change any answer; the report on the right updates using only verified, active rules.</p>' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">' + single + probs + '</div><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" id="sample">Load screenshot sample</button><button class="btn s" id="skipall">Skip everything</button></div></section>' +
+    '<aside class="r" style="max-width:420px"><div class="card" style="padding:16px"><b>Report findings</b><p class="note" style="margin:2px 0 10px">One finding per problem, even if several rules match.</p>' +
+    (fl.length ? fl.map(f => { const p = P(f.pid), top = prec.find(e => f.ev.has(e)), ev = EVL[top];
+      return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px"><div style="display:flex;gap:10px;align-items:center">' + th(p.c, 34) + '<span style="flex:1"><b>' + esc(p.en) + '</b><br><span class="hi note">' + esc(p.hi) + '</span></span><span class="pill ' + ev[2] + '">' + ev[0] + '</span></div>' +
+        '<div class="note" style="margin-top:6px">Because you reported: ' + [...f.opts].map(i => esc(OPTS[i].en)).join(', ') + '</div><div class="note">Matched rule ' + f.rules.map(r => '#' + r.id + ' v' + r.v).join(', ') + (p.mapped ? '' : ' · <span style="color:var(--amk)">no active treatment yet</span>') + '</div></div>'; }).join('')
+      : '<p style="margin:8px 0">No problems found from your answers.</p><p class="note">This does not mean the soil is healthy; a soil test gives a fuller picture.</p>') +
+    (miss.length ? '<div class="note" style="margin-top:12px;background:var(--am);color:var(--amk);border-radius:9px;padding:9px 11px">Answer ' + miss.join(', ') + ' for a fuller report.</div>' : '') +
+    '<p class="note" style="margin-top:12px">No nutrient, pH or organic carbon finding is possible without a verified soil test.</p></div></aside></div>';
+}
+
+/* ---------- Dialog ---------- */
+function openDialog(opts) {
+  const base = opts.rule;
+  S.d = {editId: opts.edit ? base.id : null, pid: base ? base.pid : (opts.pid || null), pq:'', groups: base ? base.groups.map(x => ({m:x.m, items:[...x.items]})) : [{m:'all', items:[...(opts.items || [])]}],
+    root: base ? base.root : 'all', unused: [], ev: base ? base.ev : 'suspected', src:'RBSE Class 11 Krishi Vigyan', ref:'', tri:{}, showErr:false};
+  $('ov').classList.add('open'); renderDialog();
+}
+function closeDialog() { S.d = null; $('ov').classList.remove('open'); }
+function dialogErrors(d) {
+  const e = [], r = {groups:d.groups, root:d.root}, u = used(r), allowed = {reported: !hasAnd(r), suspected:true, lab_supported:false};
+  if (!d.pid) e.push('Choose the soil problem.');
+  if (d.groups.some(x => !x.items.length)) e.push('Remove or fill empty groups.');
+  if (!u.length) e.push('Add at least one condition.');
+  const flat = d.groups.flatMap(x => x.items); if (new Set(flat).size !== flat.length) e.push('An option is used more than once.');
+  if (u.length && !satisfiable(r)) e.push('This rule can never match: a farmer can pick only one answer in a single-choice category.');
+  if (!allowed[d.ev]) e.push(EVL[d.ev][0] + ' is not allowed for this rule.');
+  if (flat.some(i => OPTS[i].inactive)) e.push('Uses a deactivated option.');
+  if (u.length && d.pid) { const s = sig(r), dup = RULES.find(x => x.id !== d.editId && x.pid === d.pid && (x.ver === 'pending' || x.on) && sig(x) === s); if (dup) e.push('An identical rule already exists: #' + dup.id + '.'); }
+  if (d.editId) { const orig = RULES.find(x => x.id === d.editId); if (orig.ver === 'verified' && RULES.some(x => x.prev === orig.id && x.ver === 'pending')) e.push('A pending revision of this rule already exists.'); }
+  return e;
+}
+function renderDialog() {
+  const d = S.d; if (!d) return;
+  const r = {groups:d.groups, root:d.root}, u = used(r), hA = hasAnd(r), errs = dialogErrors(d), p = d.pid ? P(d.pid) : null;
+  const orig = d.editId ? RULES.find(x => x.id === d.editId) : null;
+  const title = orig ? (orig.ver === 'verified' ? 'Edit rule #' + orig.id + ' · saves as v' + (orig.v + 1) : 'Edit rule #' + orig.id) : 'Create Soil Problem Rule';
+  const pl = PROBS.filter(x => !d.pq || (x.en + x.hi).toLowerCase().includes(d.pq.toLowerCase()));
+  const probHtml = p && !d.pickOpen ? '<div style="display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px">' + th(p.c, 38) + '<span style="flex:1"><b>' + esc(p.en) + '</b><br><span class="hi note">' + esc(p.hi) + '</span></span><span class="pill pn">' + p.type + '</span><button class="btn s" id="chgP">Change</button></div>'
+    : '<input class="fld" id="pq" type="search" placeholder="Search ' + PROBS.length + ' problems in English or Hindi" value="' + esc(d.pq) + '" aria-label="Search soil problem"><div class="plist">' + pl.map(x => '<button data-pick="' + x.id + '">' + th(x.c, 28) + '<span style="flex:1">' + esc(x.en) + ' <span class="hi note">' + esc(x.hi) + '</span></span><span class="pill pn">' + x.type + '</span></button>').join('') + '</div>';
+  const grp = d.groups.map((x, gi) => (gi ? '<div class="join"><hr><span class="seg" role="group" aria-label="Join groups"><button class="' + (d.root === 'all' ? 'k' : '') + '" data-root="all">AND</button><button class="' + (d.root === 'any' ? 'k' : '') + '" data-root="any">OR</button></span><hr></div>' : '') +
+    '<div class="grpbox ' + (x.m === 'any' ? 'any' : '') + '"' + (gi ? '' : ' style="margin-top:8px"') + '><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b style="font-size:13px">Group ' + (gi + 1) + '</b>' +
+    '<span class="seg" role="group"><button class="' + (x.m === 'all' ? 'a' : '') + '" data-gm="' + gi + ':all">ALL of these</button><button class="' + (x.m === 'any' ? 'o' : '') + '" data-gm="' + gi + ':any">ANY of these</button></span>' +
+    '<span class="note" style="flex:1">' + (x.m === 'all' ? 'Every card must be true.' : 'At least one card must be true.') + '</span>' + (d.groups.length > 1 ? '<button class="btn t s" data-rmg="' + gi + '" style="color:var(--rdk)">Remove group</button>' : '') + '</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">' + x.items.map((i, k) => (k ? '<span class="op ' + (x.m === 'all' ? 'opA' : 'opO') + '">' + (x.m === 'all' ? 'AND' : 'OR') + '</span>' : '') +
+      '<div class="cchip">' + th(OPTS[i].c, 34) + '<span><b style="font-size:13px">' + esc(OPTS[i].en) + '</b><br><span class="note" style="font-size:11.5px">' + OPTS[i].cat + '</span></span>' +
+      d.groups.map((_, oj) => oj === gi ? '' : '<button class="btn s" data-mv="' + i + ':' + oj + '">To group ' + (oj + 1) + '</button>').join('') +
+      '<button class="x" data-drop="' + i + '" aria-label="Move ' + esc(OPTS[i].en) + ' to Not used">×</button></div>').join('') +
+    (x.items.length ? '' : '<span style="color:var(--rdk);font-size:13px">Empty group: move a card here or remove the group.</span>') + '</div></div>').join('');
+  const addSel = '<select class="fld" id="addOpt" style="width:auto;display:inline-block;margin:0" aria-label="Add option"><option value="">+ Add option to group 1…</option>' + CATS.map(c => '<optgroup label="' + c.en + '">' + c.ids.filter(i => !OPTS[i].special && !OPTS[i].inactive && !d.groups.some(x => x.items.includes(i))).map(i => '<option value="' + i + '">' + esc(OPTS[i].en) + '</option>').join('') + '</optgroup>').join('') + '</select>';
+  const evs = Object.keys(EVL).map(k => { const ok = k === 'suspected' || (k === 'reported' && !hA); const why = k === 'reported' ? (hA ? 'Not allowed: the rule joins observations with AND.' : 'The farmer directly observed this problem.') : k === 'suspected' ? 'Observations together suggest a possible problem.' : 'Not allowed: no soil test condition in this rule.';
+    return '<button class="evb' + (d.ev === k ? ' on' : '') + '" data-ev="' + k + '" role="radio" aria-checked="' + (d.ev === k) + '"' + (ok ? '' : ' disabled') + '><b style="font-size:13.5px">' + EVL[k][0] + '</b><br><span class="hi note">' + EVL[k][1] + '</span><br><span style="font-size:12px">' + why + '</span></button>'; }).join('');
+  const leaves = [...new Set(u.flatMap(x => x.items))];
+  const tv = i => ({Yes:1, No:0}[d.tri[i] || 'Yes'] ?? null);
+  const res = leaves.length ? evalWith(r, tv) : null;
+  const resHtml = res === 1 ? '<div class="res" style="background:var(--gt);color:var(--gk)">MATCH: the report would show ' + esc(p ? p.en : 'this problem') + ' (' + EVL[d.ev][0] + ').</div>' : res === 0 ? '<div class="res" style="background:var(--soft)">NO MATCH: no finding from this rule.</div>' : '<div class="res" style="background:var(--am);color:var(--amk)">UNKNOWN: a needed answer is missing. No finding; the report asks for that answer.</div>';
+  $('dlg').innerHTML = '<div class="dh"><div style="flex:1"><h2 id="dlgT" style="margin:0;font-size:20px">' + title + '</h2><p class="note" style="margin:3px 0 0">Cards in a group are joined by ALL or ANY. Groups are joined by AND or OR.</p></div>' +
+    '<span class="pill pa">Pending</span><span class="pill pn">Inactive</span><button class="x" id="dClose" aria-label="Close">×</button></div><div class="db">' +
+    '<section><h3>1. Soil problem this rule identifies *</h3>' + probHtml + '</section>' +
+    '<section><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3>2. Conditions</h3><span class="pill pn">Input type: Soil Assessment (automatic)</span></div>' + grp +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn s" id="addG" style="border-style:dashed;color:var(--g);font-weight:600">+ Add group</button>' + addSel + '</div>' +
+    '<div style="margin-top:10px;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;background:var(--soft)"><b style="font-size:12.5px">Not used</b> <span class="note">excluded from the saved rule</span><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">' +
+    (d.unused.length ? d.unused.map(i => '<div class="cchip">' + th(OPTS[i].c, 26) + '<b style="font-size:13px">' + esc(OPTS[i].en) + '</b>' + d.groups.map((_, oj) => '<button class="btn s" data-mv="' + i + ':' + oj + '">To group ' + (oj + 1) + '</button>').join('') + '</div>').join('') : '<span class="note">All cards are used.</span>') + '</div></div></section>' +
+    '<section><h3>3. Evidence for the farmer *</h3><div class="ev" role="radiogroup">' + evs + '</div></section>' +
+    '<section class="prev"><h3>4. Preview</h3><div style="font-size:15px"><b>IF</b> ' + esc(exprText(r, 'en') || '…') + ' <b>THEN</b> ' + esc(p ? p.en : '[soil problem]') + ' — <b>' + EVL[d.ev][0] + '</b></div><div class="hi" style="font-size:14px;color:var(--mute)"><b>यदि</b> ' + esc(exprText(r, 'hi') || '…') + ' <b>तो</b> ' + esc(p ? p.hi : '[समस्या]') + ' — <b>' + EVL[d.ev][1] + '</b></div></section>' +
+    '<section class="card" style="padding:12px 14px"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><h3>5. Try it <span class="note" style="font-weight:400">logic test only, not scientific verification</span></h3></div><div style="display:flex;flex-wrap:wrap;gap:7px">' +
+    (leaves.length ? leaves.map(i => '<button class="btn s" data-tri="' + i + '">' + esc(OPTS[i].en) + ': <b>' + (d.tri[i] || 'Yes') + '</b></button>').join('') : '<span class="note">Add a condition to test.</span>') + '</div>' + (leaves.length ? resHtml : '') + '</section>' +
+    '<section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px"><h3 style="grid-column:1/-1">6. Scientific source <span class="note" style="font-weight:400">optional to save, required to verify</span></h3><label class="note">Knowledge source<select class="fld"><option>RBSE Class 11 Krishi Vigyan</option><option>RBSE Class 12 Krishi Rasayan</option><option>Advances in Agronomy Vol. 1</option></select></label><label class="note">Source reference<input class="fld" placeholder="Chapter or pages, e.g. pp. 21–36"></label></section>' +
+    (d.showErr && errs.length ? '<div class="err" role="alert">' + errs.map(esc).join('<br>') + '</div>' : '') +
+    '</div><div class="df"><span class="note" style="flex:1">' + (errs.length ? errs.length + ' issue' + (errs.length > 1 ? 's' : '') + ' to fix before saving.' : 'Saves as Pending and Inactive.') + '</span><button class="btn" id="dCancel">Cancel</button><button class="btn p" id="dSave">Save Rule</button></div>';
+}
+function saveDialog() {
+  const d = S.d, errs = dialogErrors(d);
+  if (errs.length) { d.showErr = true; renderDialog(); return; }
+  const groups = d.groups.map(x => ({m:x.m, items:[...x.items]})), orig = d.editId ? RULES.find(x => x.id === d.editId) : null;
+  if (orig && orig.ver !== 'verified') { Object.assign(orig, {pid:d.pid, groups, root:d.root, ev:d.ev, ver:'pending'}); toast('Rule #' + orig.id + ' updated. Still Pending.'); }
+  else if (orig) { RULES.push({id:nextId++, pid:d.pid, groups, root:d.root, ev:d.ev, v:orig.v + 1, ver:'pending', on:false, prev:orig.id, prevVerified:true}); toast('Saved as v' + (orig.v + 1) + ' (Pending). Version ' + orig.v + ' keeps running until you activate the new one.'); }
+  else { RULES.push({id:nextId++, pid:d.pid, groups, root:d.root, ev:d.ev, v:1, ver:'pending', on:false, prev:null}); toast('Rule saved as Pending and Inactive. Verify it in the Rules tab.'); S.sel = []; }
+  closeDialog(); location.hash = 'rules'; render();
+}
+
+/* ---------- events ---------- */
+function render() { renderTabs(); ({build:renderBuild, rules:renderRules, coverage:renderCoverage, 'farmer-test':renderFarmer}[S.view])(); }
+function route() { const h = location.hash.slice(1); S.view = VIEWS.some(v => v[0] === h) ? h : 'build'; render(); }
+window.addEventListener('hashchange', route);
+$('fromProblem').addEventListener('click', () => openDialog({}));
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('button'); if (!t) return; const ds = t.dataset;
+  if (ds.acc) { S.closed[ds.acc] = !S.closed[ds.acc]; render(); }
+  else if (ds.opt) { S.sel = S.sel.includes(ds.opt) ? S.sel.filter(x => x !== ds.opt) : [...S.sel, ds.opt]; render(); }
+  else if (ds.unsel) { S.sel = S.sel.filter(x => x !== ds.unsel); render(); }
+  else if (t.id === 'expAll') { S.closed = {}; S.q = ''; render(); }
+  else if (t.id === 'colAll') { CATS.forEach(c => S.closed[c.k] = true); render(); }
+  else if (t.id === 'clr') { S.sel = []; render(); }
+  else if (t.id === 'create') openDialog({items:S.sel});
+  else if (ds.edit) { const r = RULES.find(x => x.id === +ds.edit); openDialog({rule:r, edit:true}); }
+  else if (ds.dup) { openDialog({rule:RULES.find(x => x.id === +ds.dup)}); S.d.groups.push({m:'any', items:[]}); S.d.groups.pop(); renderDialog(); toast('Copy opened. Change at least one thing; identical rules are blocked.'); }
+  else if (ds.verify) { const r = RULES.find(x => x.id === +ds.verify); r.ver = 'verified'; toast('Rule #' + r.id + ' verified. Turn it on with the Active switch.'); render(); }
+  else if (ds.reject) { const r = RULES.find(x => x.id === +ds.reject); r.ver = 'rejected'; r.on = false; toast('Rule #' + r.id + ' rejected. The reviewer adds a reason.'); render(); }
+  else if (ds.del) { RULES = RULES.filter(x => x.id !== +ds.del); toast('Rule deleted (allowed only for never-verified rules).'); render(); }
+  else if (ds.act) { const r = RULES.find(x => x.id === +ds.act);
+    if (r.on) { r.on = false; toast('Rule #' + r.id + ' deactivated. It no longer runs for farmers.'); }
+    else if (r.ver !== 'verified') toast('Only Verified rules can be activated. Verify rule #' + r.id + ' first.');
+    else if (broken(r)) toast('Rule #' + r.id + ' uses a deactivated option. Edit it first.');
+    else { r.on = true; const pre = r.prev && RULES.find(x => x.id === r.prev); if (pre && pre.on) { pre.on = false; pre.ver = 'outdated'; } toast('Rule #' + r.id + ' is active' + (pre ? '; rule #' + pre.id + ' was replaced in the same step.' : '.')); }
+    render(); }
+  else if (ds.goreview) { S.f = {q:'', ver:'pending', act:'', uses:''}; location.hash = 'rules'; }
+  else if (ds.newfor) openDialog({pid:+ds.newfor});
+  else if (ds.map) toast('Opens Soil Treatments › Relations & Mapping for this problem.');
+  else if (ds.startopt) { S.sel = [ds.startopt]; S.closed = {}; location.hash = 'build'; }
+  else if (t.id === 'fclr') { S.f = {q:'', ver:'', act:'', uses:''}; render(); }
+  else if (ds.prob) { const o = OPTS[ds.prob], pm = S.ans.problems;
+    if (o.en === 'No Problem') S.ans.problems = {mode:'none', list:[]}; else if (o.en === "Don't Know") S.ans.problems = {mode:'unknown', list:[]};
+    else { const l = pm.mode === 'list' ? pm.list : []; S.ans.problems = {mode:'list', list: l.includes(o.id) ? l.filter(x => x !== o.id) : [...l, o.id]}; if (!S.ans.problems.list.length) S.ans.problems.mode = 'unknown'; }
+    render(); }
+  else if (t.id === 'sample') { S.ans = {texture:O('texture','Loam'),colour:O('colour','Light Brown'),water:O('water','Surface Runoff'),crop:O('crop','Average'),moisture:O('moisture','Dry'),problems:{mode:'list',list:[O('problems','Hard Soil'),O('problems','White Surface Deposits'),O('problems','Waterlogging'),O('problems','Excessive Stickiness'),O('problems','Subsoil Hardpan')]}}; render(); }
+  else if (t.id === 'skipall') { S.ans = {texture:'',colour:'',water:'',crop:'',moisture:'',problems:{mode:'unknown',list:[]}}; render(); }
+  else if (S.d) { const d = S.d;
+    if (t.id === 'dClose' || t.id === 'dCancel') { closeDialog(); return; }
+    if (t.id === 'dSave') { saveDialog(); return; }
+    if (t.id === 'chgP') d.pickOpen = true;
+    else if (ds.pick) { d.pid = +ds.pick; d.pickOpen = false; d.pq = ''; }
+    else if (ds.root) d.root = ds.root;
+    else if (ds.gm) { const [gi, m] = ds.gm.split(':'); d.groups[+gi].m = m; }
+    else if (ds.rmg) { const x = d.groups.splice(+ds.rmg, 1)[0]; d.unused.push(...x.items); }
+    else if (t.id === 'addG') d.groups.push({m:'any', items:[]});
+    else if (ds.mv) { const [i, oj] = ds.mv.split(':'); d.groups.forEach(x => x.items = x.items.filter(y => y !== i)); d.unused = d.unused.filter(y => y !== i); d.groups[+oj].items.push(i); }
+    else if (ds.drop) { d.groups.forEach(x => x.items = x.items.filter(y => y !== ds.drop)); d.unused.push(ds.drop); }
+    else if (ds.ev) d.ev = ds.ev;
+    else if (ds.tri) { const c = d.tri[ds.tri] || 'Yes'; d.tri[ds.tri] = c === 'Yes' ? 'No' : c === 'No' ? 'Unknown' : 'Yes'; }
+    else return;
+    if (!(d.ev === 'reported' && !hasAnd({groups:d.groups, root:d.root})) && d.ev !== 'suspected') d.ev = 'suspected';
+    renderDialog(); }
+});
+document.addEventListener('input', ev => {
+  const t = ev.target;
+  if (t.id === 'bq') { S.q = t.value; render(); const n = $('bq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+  else if (t.id === 'fq') { S.f.q = t.value; render(); const n = $('fq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+  else if (t.id === 'pq' && S.d) { S.d.pq = t.value; renderDialog(); const n = $('pq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+});
+document.addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.id === 'fv') S.f.ver = t.value; else if (t.id === 'fa') S.f.act = t.value; else if (t.id === 'fu') S.f.uses = t.value;
+  else if (t.dataset.ans) S.ans[t.dataset.ans] = t.value;
+  else if (t.id === 'addOpt' && S.d && t.value) { S.d.groups[0].items.push(t.value); renderDialog(); return; }
+  else return;
+  render();
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && S.d) closeDialog(); });
+route();
+}
+</script>
+</body>
+</html>
