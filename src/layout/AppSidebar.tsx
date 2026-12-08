@@ -129,17 +129,19 @@ const navItems: NavItem[] = [
   {
     icon: <FlaskConicalIcon />,
     key: "fertilizersManager",
-    subItems: [{ key: "fertilizers", path: "/admin/fertilizers" }],
+    subItems: [
+      {
+        key: "fertilizerRecommendations",
+        path: "/admin/fertilizer-recommendations",
+      },
+      { key: "fertilizers", path: "/admin/fertilizers" },
+    ],
   },
   {
     icon: <ChartNoAxesColumnIncreasingIcon />,
     key: "yieldAdvisoryManager",
     subItems: [
       { key: "cropYieldBenchmarks", path: "/admin/crop-yield-benchmarks" },
-      {
-        key: "fertilizerRecommendations",
-        path: "/admin/fertilizer-recommendations",
-      },
     ],
   },
 ];

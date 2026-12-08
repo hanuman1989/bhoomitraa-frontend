@@ -41,46 +41,42 @@ export async function saveFertilizerRecommendation(
 ): Promise<ActionResult<FertilizerRecommendation>> {
   const t = await getTranslations("fertilizerRecommendations.feedback");
   try {
-    const admin = await requireAdmin();
+    await requireAdmin();
     if (
       (id !== null && !validId(id)) ||
       !values ||
       !validId(values.crop_id) ||
-      !validId(values.source_id) ||
       typeof values.is_active !== "boolean" ||
+      typeof values.is_verified !== "boolean" ||
       !Array.isArray(values.nutrients)
     )
       return { success: false, message: t("invalid") };
-    if (values.is_active && !admin.is_super_user)
-      return { success: false, message: t("reviewRequired") };
     const payload: FertilizerRecommendationPayload = {
       crop_id: values.crop_id,
-      crop_variety_id: values.crop_variety_id,
-      season_id: values.season_id,
-      recommendation_type: values.recommendation_type,
+      variety_scope: values.variety_scope,
+      crop_variety_ids:
+        values.variety_scope === "all" ? [] : values.crop_variety_ids,
+      season_scope: values.season_scope,
+      season_ids: values.season_scope === "all" ? [] : values.season_ids,
       irrigation_condition: values.irrigation_condition,
-      soil_condition: values.soil_condition,
-      application_method: values.application_method,
-      reference_code: values.reference_code,
-      basal_dose_notes: values.basal_dose_notes,
-      top_dressing_notes: values.top_dressing_notes,
-      general_advisory: values.general_advisory,
       nutrients: values.nutrients.map(
         ({
           nutrient_code,
+          soil_status,
+          soil_test_standard_code,
           recommended_quantity,
           unit_code,
           area_unit_code,
         }) => ({
           nutrient_code,
+          soil_status,
+          soil_test_standard_code,
           recommended_quantity,
           unit_code,
           area_unit_code,
         }),
       ),
-      source_id: values.source_id,
-      reference_year: values.reference_year,
-      notes: values.notes,
+      is_verified: values.is_verified,
       is_active: values.is_active,
       region_scope: values.region_scope,
       region_ids: values.region_scope === "all" ? [] : values.region_ids,
@@ -125,5 +121,50 @@ export async function deleteFertilizerRecommendation(
     return { success: true, message: response.message || t("deleted") };
   } catch (error: unknown) {
     return handleActionError(error, t("failed"));
+  }
+}
+export async function getFertilizerRecommendation(
+  id: number,
+): Promise<ActionResult<FertilizerRecommendation>> {
+  const t = await getTranslations("fertilizerRecommendations.feedback");
+  try {
+    await requireAdmin();
+    if (!validId(id)) return { success: false, message: t("invalid") };
+    const response = await fertilizerRecommendationsAPI.show(id);
+    return response.status && response.data?.id
+      ? { success: true, data: response.data, message: response.message }
+      : { success: false, message: t("loadFailed") };
+  } catch (error: unknown) {
+    return handleActionError<FertilizerRecommendation>(error, t("loadFailed"));
+  }
+}
+export async function updateFertilizerRecommendationVerification(
+  id: number,
+  verified: boolean,
+): Promise<ActionResult<FertilizerRecommendation>> {
+  const t = await getTranslations("fertilizerRecommendations.feedback");
+  try {
+    const admin = await requireAdmin();
+    if (!validId(id) || typeof verified !== "boolean")
+      return { success: false, message: t("invalid") };
+    if (!admin.is_super_user)
+      return { success: false, message: t("reviewRequired") };
+    return await saved(
+      await fertilizerRecommendationsAPI.updateVerification(id, verified),
+    );
+  } catch (error: unknown) {
+    return handleActionError<FertilizerRecommendation>(error, t("failed"));
+  }
+}
+export async function duplicateFertilizerRecommendation(
+  id: number,
+): Promise<ActionResult<FertilizerRecommendation>> {
+  const t = await getTranslations("fertilizerRecommendations.feedback");
+  try {
+    await requireAdmin();
+    if (!validId(id)) return { success: false, message: t("invalid") };
+    return await saved(await fertilizerRecommendationsAPI.duplicate(id));
+  } catch (error: unknown) {
+    return handleActionError<FertilizerRecommendation>(error, t("failed"));
   }
 }

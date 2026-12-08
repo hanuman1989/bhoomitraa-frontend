@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useEffect, useTransition } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -9,33 +9,24 @@ import Input from "@/components/admin/form/input/InputField";
 import Label from "@/components/admin/form/Label";
 import FilterSelect from "@/components/admin/common/FilterSelect";
 import TimelineRelationSelect from "@/app/[locale]/(admin)/admin/(pages)/crop-stage-timelines/_components/TimelineRelationSelect";
-
+import { RefreshIcon } from "@/icons";
 import type {
   FertilizerRecommendationFilters,
-  FertilizerRecommendationOptions,
+  FertilizerRecommendationConfiguration,
 } from "@/types/admin/fertilizerRecommendation";
 import type {
   TimelineChoices,
   TimelineSelections,
 } from "@/types/admin/cropStageTimeline";
 
-const empty: FertilizerRecommendationFilters = {
-  keyword: "",
-  crop_id: "",
-  crop_variety_id: "",
-  season_id: "",
-  recommendation_type: "",
-  region_scope: "",
-  is_active: "",
-};
 export default function FertilizerRecommendationsFilters({
   initialFilters,
-  options,
+  configuration,
   choices,
   selections,
 }: {
   initialFilters: FertilizerRecommendationFilters;
-  options: FertilizerRecommendationOptions;
+  configuration: FertilizerRecommendationConfiguration;
   choices: TimelineChoices;
   selections: TimelineSelections;
 }) {
@@ -43,28 +34,39 @@ export default function FertilizerRecommendationsFilters({
     router = useRouter(),
     params = useSearchParams();
   const [pending, startTransition] = useTransition();
-  const { register, control, handleSubmit, reset, setValue } =
+  const { register, control, getValues, reset, handleSubmit } =
     useForm<FertilizerRecommendationFilters>({ defaultValues: initialFilters });
-  const crop = useWatch({ control, name: "crop_id" }),
-    sameCrop = crop === initialFilters.crop_id;
+  const keyword = useWatch({ control, name: "keyword" });
+  useEffect(() => {
+    if (keyword.trim() === initialFilters.keyword) return;
+    const timer = setTimeout(() => {
+      const query = new URLSearchParams(params.toString());
+      query.delete("page");
+      query.delete("recommendation_type");
+      if (keyword.trim()) query.set("keyword", keyword.trim());
+      else query.delete("keyword");
+      startTransition(() =>
+        router.replace(
+          `/admin/fertilizer-recommendations${query.size ? `?${query}` : ""}`,
+          { scroll: false },
+        ),
+      );
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [keyword, initialFilters.keyword, params, router]);
   function apply(values: FertilizerRecommendationFilters) {
     const query = new URLSearchParams(params.toString());
     query.delete("page");
-    query.delete("locale");
-    for (const [key, value] of Object.entries({
-      ...values,
-      keyword: values.keyword.trim(),
-      crop_variety_id: values.crop_id ? values.crop_variety_id : "",
-    })) {
-      if (value !== "") query.set(key, value);
+    query.delete("recommendation_type");
+    for (const [key, value] of Object.entries(values)) {
+      if (value !== "" && !(key === "coverage" && value === "all"))
+        query.set(key, value.trim());
       else query.delete(key);
     }
     startTransition(() =>
       router.push(
         `/admin/fertilizer-recommendations${query.size ? `?${query}` : ""}`,
-        {
-          scroll: false,
-        },
+        { scroll: false },
       ),
     );
   }
@@ -73,135 +75,109 @@ export default function FertilizerRecommendationsFilters({
       onSubmit={handleSubmit(apply)}
       aria-label={t("filters.label")}
       aria-busy={pending}
-      className="shadow-theme-xs rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900"
+      className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
     >
-      <fieldset disabled={pending} className="space-y-4">
+      <fieldset
+        disabled={pending}
+        className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-7"
+      >
         <legend className="sr-only">{t("filters.label")}</legend>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <div>
-            <Label htmlFor="rates-keyword">{t("filters.keyword")}</Label>
-            <Input
-              {...register("keyword")}
-              id="rates-keyword"
-              type="search"
-              maxLength={150}
-              placeholder={t("filters.placeholder")}
-            />
-          </div>
-          <Controller
-            name="crop_id"
-            control={control}
-            render={({ field }) => (
-              <TimelineRelationSelect
-                kind="crop"
-                id="rates-crop"
-                label={t("fields.crop_id")}
-                value={field.value}
-                onChange={(value) => {
-                  if (value !== field.value) {
-                    field.onChange(value);
-                    setValue("crop_variety_id", "");
-                  }
-                }}
-                initialPage={choices.crop}
-                initialSelection={selections.crop}
-                disabled={pending}
-                emptyLabel={t("filters.allCrops")}
-                placeholder={t("filters.allCrops")}
-              />
-            )}
+        <div>
+          <Label htmlFor="recommendations-search">{t("filters.keyword")}</Label>
+          <Input
+            {...register("keyword")}
+            id="recommendations-search"
+            type="search"
+            maxLength={150}
+            placeholder={t("filters.placeholder")}
           />
-          <Controller
-            name="crop_variety_id"
-            control={control}
-            render={({ field }) => (
-              <TimelineRelationSelect
-                key={`variety-${crop}`}
-                kind="variety"
-                id="rates-variety"
-                label={t("fields.crop_variety_id")}
-                value={field.value}
-                onChange={field.onChange}
-                cropId={crop ? Number(crop) : null}
-                initialPage={sameCrop ? choices.variety : undefined}
-                initialSelection={sameCrop ? selections.variety : null}
-                disabled={pending || !crop}
-                emptyLabel={t("allVarieties")}
-                placeholder={t("allVarieties")}
-              />
-            )}
-          />
-          <Controller
-            name="season_id"
-            control={control}
-            render={({ field }) => (
-              <TimelineRelationSelect
-                kind="season"
-                id="rates-season"
-                label={t("fields.season_id")}
-                value={field.value}
-                onChange={field.onChange}
-                initialPage={choices.season}
-                initialSelection={selections.season}
-                disabled={pending}
-                emptyLabel={t("allSeasons")}
-                placeholder={t("allSeasons")}
-              />
-            )}
-          />
-          <FilterSelect
-            {...register("recommendation_type")}
-            id="recommendations-type"
-            label={t("fields.recommendation_type")}
-          >
-            <option value="">{t("filters.allTypes")}</option>
-            {options.recommendation_types.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </FilterSelect>
-          <FilterSelect
-            {...register("region_scope")}
-            id="rates-scope"
-            label={t("fields.region_scope")}
-          >
-            <option value="">{t("filters.allScopes")}</option>
-            {options.region_scopes.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </FilterSelect>
-          <FilterSelect
-            {...register("is_active")}
-            id="rates-active"
-            label={t("fields.status")}
-          >
-            <option value="">{t("filters.allStatuses")}</option>
-            <option value="1">{t("active")}</option>
-            <option value="0">{t("inactive")}</option>
-          </FilterSelect>
-          <div className="flex items-end justify-end gap-3">
-            <button
-              type="submit"
-              disabled={pending}
-              className="bg-brand-500 hover:bg-brand-600 h-9 rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-50"
-            >
-              {t("filters.apply")}
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                reset(empty);
-                apply(empty);
+        </div>
+        <Controller
+          name="crop_id"
+          control={control}
+          render={({ field }) => (
+            <TimelineRelationSelect
+              kind="crop"
+              id="recommendations-crop"
+              label={t("fields.crop_id")}
+              value={field.value}
+              onChange={(value) => {
+                field.onChange(value);
+                apply({ ...getValues(), crop_id: value });
               }}
-              className="border-brand-200 text-brand-500 dark:border-brand-800 h-9 rounded-lg border px-4 text-sm font-medium"
-            >
-              {t("filters.reset")}
-            </button>
-          </div>
+              initialPage={choices.crop}
+              initialSelection={selections.crop}
+              disabled={pending}
+              emptyLabel={t("filters.allCrops")}
+              placeholder={t("filters.allCrops")}
+            />
+          )}
+        />
+        <FilterSelect
+          {...register("coverage", {
+            onChange: () => apply(getValues()),
+          })}
+          id="recommendations-coverage"
+          label={t("fields.coverage")}
+        >
+          {configuration.coverage_options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect
+          {...register("irrigation_condition", {
+            onChange: () => apply(getValues()),
+          })}
+          id="recommendations-irrigation"
+          label={t("fields.irrigation_condition")}
+        >
+          <option value="">{t("filters.allIrrigation")}</option>
+          {configuration.irrigation_conditions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect
+          {...register("is_verified", { onChange: () => apply(getValues()) })}
+          id="recommendations-verification"
+          label={t("fields.is_verified")}
+        >
+          <option value="">{t("filters.allVerification")}</option>
+          <option value="1">{t("verified")}</option>
+          <option value="0">{t("pending")}</option>
+        </FilterSelect>
+        <FilterSelect
+          {...register("is_active", { onChange: () => apply(getValues()) })}
+          id="recommendations-status"
+          label={t("fields.status")}
+        >
+          <option value="">{t("filters.allStatuses")}</option>
+          <option value="1">{t("active")}</option>
+          <option value="0">{t("inactive")}</option>
+        </FilterSelect>
+        <div className="flex self-start pt-6">
+          <button
+            type="button"
+            onClick={() => {
+              const empty: FertilizerRecommendationFilters = {
+                keyword: "",
+                crop_id: "",
+                coverage: "all",
+                irrigation_condition: "",
+                is_verified: "",
+                is_active: "",
+              };
+              reset(empty);
+              apply(empty);
+            }}
+            className="flex h-9 items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300"
+          >
+            <RefreshIcon aria-hidden="true" className="size-4" />
+            {t("filters.reset")}
+          </button>
         </div>
       </fieldset>
     </form>

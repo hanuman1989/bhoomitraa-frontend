@@ -4,22 +4,22 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { fertilizerRecommendationsAPI } from "@/lib/apis/admin/fertilizerRecommendations";
 import {
   getTimelineOptions,
-  getTimelineRegions,
   getTimelineSelections,
+  getTimelineRegions,
 } from "@/lib/apis/admin/cropStageTimelines";
 import { ApiError } from "@/lib/api/ApiError";
 import { handleActionError } from "@/lib/api/handleActionError";
+import FertilizerRecommendationForm from "./FertilizerRecommendationForm";
+import FertilizerRecommendationDetails from "./FertilizerRecommendationDetails";
 import type {
   FertilizerRecommendation,
-  FertilizerRecommendationOptions,
+  FertilizerRecommendationConfiguration,
 } from "@/types/admin/fertilizerRecommendation";
 import type {
   TimelineChoices,
   TimelineSelections,
   TimelineState,
 } from "@/types/admin/cropStageTimeline";
-import FertilizerRecommendationForm from "./FertilizerRecommendationForm";
-import FertilizerRecommendationDetails from "./FertilizerRecommendationDetails";
 
 export default async function FertilizerRecommendationEditor({
   id,
@@ -29,53 +29,39 @@ export default async function FertilizerRecommendationEditor({
   viewOnly?: boolean;
 }) {
   const t = await getTranslations("fertilizerRecommendations");
-  let options: FertilizerRecommendationOptions | undefined;
-  let recommendation: FertilizerRecommendation | null = null,
-    choices: TimelineChoices = {},
+  let configuration: FertilizerRecommendationConfiguration;
+  let recommendation: FertilizerRecommendation | null = null;
+  let choices: TimelineChoices = {},
     selections: TimelineSelections = {},
-    states: TimelineState[] = [],
-    canReview = false,
-    maxReferenceYear = 0;
+    states: TimelineState[] = [];
   try {
-    canReview = (await requireAdmin()).is_super_user;
-    maxReferenceYear = new Date().getUTCFullYear();
+    await requireAdmin();
     const number = id === undefined ? null : Number(id);
     if (number !== null && (!Number.isSafeInteger(number) || number < 1))
       notFound();
-    const [optionResponse, response] = await Promise.all([
-      fertilizerRecommendationsAPI.options(),
+    const [configurationResponse, response] = await Promise.all([
+      fertilizerRecommendationsAPI.configuration(),
       number === null ? undefined : fertilizerRecommendationsAPI.show(number),
     ]);
     if (
-      !optionResponse.status ||
-      !optionResponse.data ||
-      !Array.isArray(optionResponse.data.nutrient_codes) ||
-      !Array.isArray(optionResponse.data.recommendation_types)
+      !configurationResponse.status ||
+      !configurationResponse.data ||
+      (response && (!response.status || !response.data?.id))
     )
       throw new ApiError(t("feedback.loadFailed"), 502);
-    options = optionResponse.data;
-    if (response) {
-      if (!response.status || !response.data?.id)
-        throw new ApiError(t("feedback.loadFailed"), 502);
-      recommendation = response.data;
-    }
-    if (!viewOnly && !(recommendation?.is_active && !canReview)) {
+    configuration = configurationResponse.data;
+    recommendation = response?.data ?? null;
+    if (!viewOnly) {
       const cropId = recommendation?.crop_id ?? null;
-      const [crop, variety, season, source, regions] = await Promise.all([
+      const [crop, variety, season, regions] = await Promise.all([
         getTimelineOptions("crop", null, true),
         cropId ? getTimelineOptions("variety", cropId, true) : undefined,
         getTimelineOptions("season", null, true),
-        getTimelineOptions("source", null, true),
         getTimelineRegions(recommendation?.regions ?? []),
       ]);
-      choices = { crop, variety, season, source };
+      choices = { crop, variety, season };
       states = regions;
-      selections = await getTimelineSelections(choices, {
-        crop: cropId,
-        variety: recommendation?.crop_variety_id ?? null,
-        season: recommendation?.season_id ?? null,
-        source: recommendation?.source_id ?? null,
-      });
+      selections = await getTimelineSelections(choices, { crop: cropId });
     }
   } catch (error: unknown) {
     if (error instanceof ApiError && error.status === 404) notFound();
@@ -89,33 +75,16 @@ export default async function FertilizerRecommendationEditor({
       </p>
     );
   }
-  return recommendation &&
-    (viewOnly || (recommendation.is_active && !canReview)) ? (
-    <>
-      {!viewOnly && (
-        <p
-          role="status"
-          className="bg-warning-50 text-warning-800 dark:bg-warning-500/10 dark:text-warning-300 mb-5 rounded-xl p-4 text-sm"
-        >
-          {t("form.locked")}
-        </p>
-      )}
-      <FertilizerRecommendationDetails
-        recommendation={recommendation}
-        options={options}
-        canReview={canReview}
-      />
-    </>
+  return viewOnly && recommendation ? (
+    <FertilizerRecommendationDetails recommendation={recommendation} />
   ) : (
     <FertilizerRecommendationForm
       key={recommendation?.id ?? "new"}
       recommendation={recommendation}
-      options={options}
+      configuration={configuration}
       choices={choices}
       selections={selections}
       states={states}
-      canReview={canReview}
-      maxReferenceYear={maxReferenceYear}
     />
   );
 }
