@@ -9,14 +9,15 @@ import type {
 } from "@/types/account/cropTimeline";
 import {
   blankDrafts,
-  changedResults,
   detailsErrors,
   detailsFromReading,
   draftsFromReading,
   draftsFromReport,
   filledCount,
+  hasChanges,
   hasMoreValues,
   resultErrors,
+  reviewedResults,
   type ReportDetailsDraft,
   type ResultDraft,
   type ResultDrafts,
@@ -118,9 +119,9 @@ export function useUploadForm() {
 
 /**
  * The results form: the values being typed (`drafts`), the values it started
- * from (`saved`), what Save would change, and the 422 errors per parameter.
- * The same form enters a new report, corrects a saved one and reviews the
- * values read from a report.
+ * from (`saved`), what Confirm & Save sends for a saved report (`review`),
+ * and the 422 errors per parameter. The same form enters a new report,
+ * corrects a saved one and reviews the values read from a report.
  */
 export function useResultsForm() {
   const [drafts, setDrafts] = useState<ResultDrafts>({});
@@ -180,7 +181,6 @@ export function useResultsForm() {
     setFormError(fieldErrors?.results?.[0] ?? "");
   }
 
-  const changes = changedResults(saved, drafts);
   return {
     drafts,
     ready,
@@ -194,9 +194,9 @@ export function useResultsForm() {
     startReading,
     change,
     failed,
-    changes,
+    review: reviewedResults(saved, drafts),
     filled: filledCount(drafts),
-    dirty: Object.keys(changes.results).length > 0,
+    dirty: hasChanges(saved, drafts),
   };
 }
 

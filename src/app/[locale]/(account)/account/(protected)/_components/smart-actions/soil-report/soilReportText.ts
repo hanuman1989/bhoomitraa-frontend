@@ -12,7 +12,8 @@ type Text = SoilReportText | SoilReportContentText | null | undefined;
  * the one to show first (`textLanguage`: "en" or "hi"), so the report follows
  * the app language like the rest of the timeline. `main` gives that text
  * (English when it is missing); `other` gives the other language for names
- * shown in both, or "" when it would repeat `main`.
+ * shown in both, or "" when it would repeat `main`. `hindi` says which one
+ * `main` is, e.g. for the voice that reads it aloud.
  */
 export function useReportText() {
   const t = useTranslations("farmerCropTimeline.smartActions.soilReport");
@@ -25,5 +26,5 @@ export function useReportText() {
     const value = (hindi ? text?.en : text?.hi) ?? "";
     return value === main(text) ? "" : value;
   }
-  return { main, other };
+  return { main, other, hindi };
 }

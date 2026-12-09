@@ -1,7 +1,7 @@
 "use client";
 import { useId } from "react";
 import { useTranslations } from "next-intl";
-import { TimeIcon } from "@/icons";
+import { ArrowRightIcon, TimeIcon } from "@/icons";
 import type {
   SoilReportChanges,
   SoilReportSummary,
@@ -11,7 +11,7 @@ import SoilAssessmentImage from "../soil-assessment/SoilAssessmentImage";
 import { EvidenceChip, ReportChip, SummaryCountChip } from "./SoilReportChips";
 import { useReportText } from "./soilReportText";
 
-const button = "min-h-11";
+const button = "min-h-12";
 
 /** "Since 24 Nov 2026: New: Salinity · No longer found: Hardpan". */
 function ChangesLine({ changes }: { changes: SoilReportChanges }) {
@@ -43,8 +43,11 @@ function ChangesLine({ changes }: { changes: SoilReportChanges }) {
 /**
  * One assessment's soil report at a glance, with the button that opens or
  * creates it. `timeline`: the panel under the Smart Action tiles (latest
- * assessment, finding chips, changes, All assessments & reports). `banner`:
- * above the saved answers. `history`: the footer row of a history section.
+ * assessment, finding chips, changes, All assessments & reports), or, with
+ * no saved assessment (`summary` null), View soil report: the crop's report
+ * is always there, from a soil test alone or with nothing to go on yet.
+ * `banner`: above the saved answers. `history`: the footer row of a history
+ * section.
  */
 export default function SoilReportSummaryCard({
   summary,
@@ -53,9 +56,9 @@ export default function SoilReportSummaryCard({
   onCreate,
   onHistory,
 }: {
-  summary: SoilReportSummary;
+  summary: SoilReportSummary | null;
   variant: "timeline" | "banner" | "history";
-  /** View report; shown when the report is ready. */
+  /** View report (See what to do on the timeline); shown when the report is ready. */
   onView?: () => void;
   /** Create report; shown when the report is missing and can be created. */
   onCreate?: () => void;
@@ -65,6 +68,41 @@ export default function SoilReportSummaryCard({
   const t = useTranslations("farmerCropTimeline.smartActions.soilReport");
   const text = useReportText();
   const headingId = useId();
+  if (!summary)
+    return (
+      <section
+        aria-labelledby={headingId}
+        className="space-y-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900"
+      >
+        <div>
+          <h4
+            id={headingId}
+            className="font-bold text-gray-950 dark:text-white"
+          >
+            {t("title")}{" "}
+            <span className="font-normal text-gray-500 dark:text-gray-400">
+              · {t("titleOther")}
+            </span>
+          </h4>
+          <p className="text-sm text-gray-600 dark:text-gray-300">
+            {t("noAssessmentYet")}
+          </p>
+        </div>
+        {onView && (
+          <button
+            type="button"
+            onClick={onView}
+            className={`${cropPrimary} ${button}`}
+          >
+            {t("viewSoilReport")}
+            <ArrowRightIcon
+              aria-hidden="true"
+              className="size-4 rtl:rotate-180"
+            />
+          </button>
+        )}
+      </section>
+    );
   const ready = summary.status === "ready";
   const names = [
     summary.top_findings.map((finding) => text.main(finding.name)).join(", "),
@@ -82,7 +120,17 @@ export default function SoilReportSummaryCard({
           onClick={onView}
           className={`${cropPrimary} ${button}`}
         >
-          {t("viewReport")}
+          {variant === "timeline" ? (
+            <>
+              {t("seeWhatToDo")}
+              <ArrowRightIcon
+                aria-hidden="true"
+                className="size-4 rtl:rotate-180"
+              />
+            </>
+          ) : (
+            t("viewReport")
+          )}
         </button>
       )
     : summary.can_create &&

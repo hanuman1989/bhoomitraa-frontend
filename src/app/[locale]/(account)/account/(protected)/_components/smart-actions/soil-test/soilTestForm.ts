@@ -8,13 +8,14 @@ import type {
   SoilTestResultsInput,
 } from "@/types/account/cropTimeline";
 
-/** One parameter row of the results form. "" means not filled, or not known. */
+/** One parameter row of the results form. "" means not filled, or not written on the report. */
 export interface ResultDraft {
   /** What the report says, as typed: "7.4", "< 0.1", "Trace". */
   value: string;
   unit: string;
+  /** A `basis_options` code. */
   basis: string;
-  /** Kept from a saved result so a correction does not drop it; not edited here. */
+  /** A `method_options` code, or the method as the report writes it. */
   method: string;
 }
 
@@ -23,12 +24,16 @@ export type ResultDrafts = Record<string, ResultDraft>;
 const isFilled = (draft: ResultDraft | undefined) =>
   (draft?.value.trim() ?? "") !== "";
 
-const toInput = (draft: ResultDraft): SoilTestResultInput => ({
-  reported_value: draft.value.trim(),
-  unit_code: draft.unit || null,
-  reporting_basis: draft.basis || null,
-  test_method: draft.method || null,
-});
+/** One value as sent. A basis or method not written on the report is left out, never guessed. */
+function toInput(draft: ResultDraft): SoilTestResultInput {
+  const method = draft.method.trim();
+  return {
+    reported_value: draft.value.trim(),
+    unit_code: draft.unit || null,
+    ...(draft.basis ? { reporting_basis: draft.basis } : {}),
+    ...(method ? { test_method: method } : {}),
+  };
+}
 
 /** A blank form: no values, and each unit set to the parameter's default, shown to the farmer. */
 export function blankDrafts(parameters: SoilTestParameter[]): ResultDrafts {
@@ -41,8 +46,8 @@ export function blankDrafts(parameters: SoilTestParameter[]): ResultDrafts {
 }
 
 /**
- * The form for correcting a report: each saved value, unit and basis exactly
- * as reported. A saved result without a unit stays "Unit not known".
+ * The form for correcting a report: each saved value, unit, basis and method
+ * exactly as reported. A saved result without a unit stays "Unit not known".
  */
 export function draftsFromReport(
   parameters: SoilTestParameter[],
@@ -62,9 +67,10 @@ export function draftsFromReport(
 }
 
 /**
- * The review form: each value read from the report with its unit and basis
- * as read. A unit the reading did not find stays "Unit not known", and a value
- * it could not read stays blank. Parameters it did not read stay blank too.
+ * The review form: each value read from the report with its unit, basis and
+ * method as read, to check and edit. A unit the reading did not find stays
+ * "Unit not known", and a value it could not read stays blank. Parameters it
+ * did not read stay blank too.
  */
 export function draftsFromReading(
   parameters: SoilTestParameter[],
@@ -111,31 +117,36 @@ export function newResults(
 }
 
 /**
- * What a correction sends: filled parameters that changed, and `remove` for a
- * saved value the farmer cleared (`removed` lists them, to confirm first).
- * Untouched parameters are not sent, so the report keeps them.
+ * What Confirm & Save sends for a saved report: the whole reviewed form, so
+ * every filled value is confirmed with its details, and `remove` for a saved
+ * value the farmer cleared (`removed` lists them, to confirm first). Blank
+ * parameters are never sent, never as 0.
  */
-export function changedResults(
+export function reviewedResults(
   initial: ResultDrafts,
   drafts: ResultDrafts,
 ): { results: SoilTestResultsInput["results"]; removed: string[] } {
-  const results: SoilTestResultsInput["results"] = {};
-  const removed: string[] = [];
-  for (const [code, draft] of Object.entries(drafts)) {
-    const before = initial[code];
-    if (isFilled(draft)) {
-      const changed =
-        !before ||
-        draft.value.trim() !== before.value.trim() ||
-        draft.unit !== before.unit ||
-        draft.basis !== before.basis;
-      if (changed) results[code] = toInput(draft);
-    } else if (isFilled(before)) {
-      results[code] = { remove: true };
-      removed.push(code);
-    }
-  }
+  const results: SoilTestResultsInput["results"] = newResults(drafts);
+  const removed = Object.keys(initial).filter(
+    (code) => isFilled(initial[code]) && !isFilled(drafts[code]),
+  );
+  for (const code of removed) results[code] = { remove: true };
   return { results, removed };
+}
+
+const sameDraft = (first: ResultDraft, second: ResultDraft) =>
+  first.value.trim() === second.value.trim() &&
+  first.unit === second.unit &&
+  first.basis === second.basis &&
+  first.method.trim() === second.method.trim();
+
+/** Whether a value, or the details of a value, differ from where the form started: something to lose on leaving. */
+export function hasChanges(initial: ResultDrafts, drafts: ResultDrafts) {
+  return Object.entries(drafts).some(([code, draft]) => {
+    const before = initial[code];
+    if (!before) return isFilled(draft);
+    return (isFilled(draft) || isFilled(before)) && !sameDraft(draft, before);
+  });
 }
 
 /** The report details of the review form, as typed. "" means blank. */

@@ -10,12 +10,15 @@ import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import {
   generateSoilReport,
+  getSoilHealthReport,
   getSoilReport,
   regenerateSoilReport,
+  updateSoilHealthReport,
 } from "@/actions/account/farm-crop-timeline";
 import type { ActionResult } from "@/types/api";
 import type {
   SoilAssessmentTarget,
+  SoilHealthReportTarget,
   SoilReport,
 } from "@/types/account/cropTimeline";
 
@@ -34,31 +37,54 @@ export type SoilReportState =
 export type SoilReportStart =
   { mode: "load" } | { mode: "create" } | { mode: "failed"; message: string };
 
+/**
+ * Which report: one saved assessment's, or the current one of a crop or farm
+ * (saved, or built from the latest information each time it is read).
+ */
+export type SoilReportSource =
+  | { kind: "assessment"; target: SoilAssessmentTarget; assessmentId: number }
+  | { kind: "current"; target: SoilHealthReportTarget };
+
+type Mode = "load" | "create" | "update";
+
 /** `update` keeps the report on screen before it, to show again on failure. */
 type Request =
   | { mode: "load" | "create"; attempt: number }
   | { mode: "update"; attempt: number; current: SoilReport };
 
-const calls = {
-  load: getSoilReport,
-  create: generateSoilReport,
-  update: regenerateSoilReport,
-};
+/** The server action of one request. A current report is never created: reading it never fails for "no report". */
+function send(source: SoilReportSource, mode: Mode) {
+  if (source.kind === "current")
+    return mode === "update"
+      ? updateSoilHealthReport(source.target)
+      : getSoilHealthReport(source.target);
+  const { target, assessmentId } = source;
+  if (mode === "update") return regenerateSoilReport(target, assessmentId);
+  return mode === "create"
+    ? generateSoilReport(target, assessmentId)
+    : getSoilReport(target, assessmentId);
+}
+
+/** One key per report, so a new source starts again. */
+export function soilReportKey(source: SoilReportSource): string {
+  const { type, id } = source.target;
+  return source.kind === "current"
+    ? `current:${type}:${id}`
+    : `${type}:${id}:${source.assessmentId}`;
+}
 
 /**
- * Loads, creates or updates the soil report of one saved assessment. Use one
- * hook per assessment (key the screen by it). Only the latest request may
- * change the screen: a late answer after Retry, Try again or closing is
- * ignored, and clicks while a request runs do nothing.
+ * Loads, creates or updates one soil report. Use one hook per report (key the
+ * screen by it). Only the latest request may change the screen: a late
+ * answer after Retry, Try again or closing is ignored, and clicks while a
+ * request runs do nothing.
  */
 export function useSoilReport({
-  target,
-  assessmentId,
+  source,
   start,
   onCreated,
 }: {
-  target: SoilAssessmentTarget;
-  assessmentId: number;
+  source: SoilReportSource;
   start: SoilReportStart;
   /** A report was created or updated; summaries elsewhere may be out of date. */
   onCreated?: (report: SoilReport) => void;
@@ -79,6 +105,7 @@ export function useSoilReport({
     promise: Promise<ActionResult<SoilReport>>;
   } | null>(null);
   const created = useEffectEvent((report: SoilReport) => onCreated?.(report));
+  const call = useEffectEvent((mode: Mode) => send(source, mode));
 
   /**
    * Update report: show the returned report, or keep the current one after a
@@ -99,19 +126,16 @@ export function useSoilReport({
       if (changed) created(next);
     },
   );
-  const { type, id } = target;
+  const reportKey = soilReportKey(source);
 
   useEffect(() => {
     if (!request) return;
     let active = true;
     const { mode, attempt } = request;
-    const key = `${type}:${id}:${assessmentId}:${mode}:${attempt}`;
+    const key = `${reportKey}:${mode}:${attempt}`;
     startTransition(async () => {
       if (pending.current?.key !== key)
-        pending.current = {
-          key,
-          promise: calls[mode]({ type, id }, assessmentId),
-        };
+        pending.current = { key, promise: call(mode) };
       const result = await pending.current.promise.catch(() => null);
       if (!active) return;
       if (request.mode === "update") return updated(result, request.current);
@@ -127,11 +151,11 @@ export function useSoilReport({
     return () => {
       active = false;
     };
-  }, [type, id, assessmentId, request]);
+  }, [reportKey, request]);
 
   const working = state.status === "loading" || state.status === "preparing";
 
-  function send(mode: "load" | "create") {
+  function begin(mode: "load" | "create") {
     if (working) return;
     setState({ status: mode === "create" ? "preparing" : "loading" });
     setRequest((current) => ({ mode, attempt: (current?.attempt ?? 0) + 1 }));
@@ -155,10 +179,10 @@ export function useSoilReport({
         ? { ...state, message: state.message || t(state.status) }
         : state,
     working,
-    /** Retry after a failed load. */
-    reload: () => send("load"),
+    /** Retry after a failed load, and Refresh of a live report. */
+    reload: () => begin("load"),
     /** Create report, or Try again after a failed one. */
-    create: () => send("create"),
+    create: () => begin("create"),
     update,
   };
 }

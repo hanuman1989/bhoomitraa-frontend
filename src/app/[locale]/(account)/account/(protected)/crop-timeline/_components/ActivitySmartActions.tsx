@@ -13,8 +13,10 @@ import { AccordionChip } from "./ActivityAccordion";
 import { IconTile } from "./CategoryIcon";
 
 /**
- * One card per smart action configured on the activity template, then the
- * latest soil report when Soil Assessment has one.
+ * One card per smart action configured on the activity template, then, with
+ * Soil Assessment, the crop's soil report: the latest assessment's summary,
+ * or View soil report before the first one. Both open the crop's current
+ * report, which works with an assessment, a soil test, both or neither.
  */
 export default function ActivitySmartActions({
   activity,
@@ -25,9 +27,9 @@ export default function ActivitySmartActions({
   const actions = useTimelineActions();
   if (!activity.smart_actions.length) return null;
   const reportAction = activity.smart_actions.find(
-    (action) => action.soil_report_summary,
+    (action) => action.key === "soil_assessment",
   );
-  const report = reportAction?.soil_report_summary;
+  const report = reportAction?.soil_report_summary ?? null;
   const open = actions.isPanelOpen(activity.id, "actions");
   const panelId = `activity-${activity.id}-smart-actions`;
   return (
@@ -103,24 +105,25 @@ export default function ActivitySmartActions({
               </button>
             );
           })}
-          {reportAction && report && (
+          {reportAction && (
             <div className="sm:col-span-2 xl:col-span-3">
               <SoilReportSummaryCard
                 variant="timeline"
                 summary={report}
                 onView={() =>
                   actions.smartAction(activity, reportAction, {
-                    screen: "report",
-                    assessmentId: report.assessment_id,
-                    create: false,
+                    screen: "current",
                   })
                 }
-                onCreate={() =>
-                  actions.smartAction(activity, reportAction, {
-                    screen: "report",
-                    assessmentId: report.assessment_id,
-                    create: true,
-                  })
+                onCreate={
+                  report
+                    ? () =>
+                        actions.smartAction(activity, reportAction, {
+                          screen: "report",
+                          assessmentId: report.assessment_id,
+                          create: true,
+                        })
+                    : undefined
                 }
                 onHistory={() =>
                   actions.smartAction(activity, reportAction, {

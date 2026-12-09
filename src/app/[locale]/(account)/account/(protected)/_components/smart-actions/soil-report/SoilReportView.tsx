@@ -1,65 +1,119 @@
 "use client";
-import { useId, useState } from "react";
-import type { SoilReport } from "@/types/account/cropTimeline";
-import { CropNotice } from "../../../crops/_components/CropUi";
-import SoilReportComparison from "./SoilReportComparison";
+import { useId } from "react";
+import type {
+  SoilReport,
+  SoilReportSections,
+} from "@/types/account/cropTimeline";
+import SoilReportBasis from "./SoilReportBasis";
+import SoilReportDetails from "./SoilReportDetails";
+import SoilReportFertilizer from "./SoilReportFertilizer";
 import SoilReportHeader from "./SoilReportHeader";
-import SoilReportPlan from "./SoilReportPlan";
-import SoilReportProblemList from "./SoilReportProblemList";
-import SoilReportProblemSection from "./SoilReportProblemSection";
-import { SoilReportNoFindings } from "./SoilReportStates";
-import { UploadSoilTest } from "./SoilReportTreatmentCard";
+import SoilReportNextActions from "./SoilReportNextActions";
+import SoilReportProblems from "./SoilReportProblems";
+import SoilReportSection, {
+  sectionHeadingId,
+  showHeading,
+} from "./SoilReportSection";
+import SoilReportSoilCondition from "./SoilReportSoilCondition";
+import SoilReportTechnical from "./SoilReportTechnical";
+import SoilReportTreatments from "./SoilReportTreatments";
+import SoilReportWhatToDo from "./SoilReportWhatToDo";
 import { useReportText } from "./soilReportText";
 
+type Section = SoilReportSections[keyof SoilReportSections];
+
 /**
- * A whole soil report, as the API built it: header, comparison, notices, the
- * problems overview, the plan by time, one section per problem, and what was
- * not checked. Only the first problem starts open.
+ * A whole soil report, as the API built it: the header line, "What to do?",
+ * then the 8 sections in the API's order (an empty one shows its empty state)
+ * and the disclaimer. It never fetches; the screen passes the actions.
  */
 export default function SoilReportView({
   report,
+  onHowTo,
   onOpenLatest,
-  onUploadSoilTest,
+  onOpenSoilTest,
+  onNewAssessment,
   onUpdateReport,
+  onRefresh,
 }: {
   report: SoilReport;
+  /** Opens a treatment's How to do it sheet. */
+  onHowTo: (treatmentId: number) => void;
   /** From an older report: opens the newest assessment's report. */
   onOpenLatest?: () => void;
   /** Opens the Soil Test smart action; its buttons are hidden without it. */
-  onUploadSoilTest?: () => void;
-  /** Asks to update the report; offered only when the API allows it. */
+  onOpenSoilTest?: () => void;
+  onNewAssessment?: () => void;
+  /** Asks to update a saved report; offered only when the API allows it. */
   onUpdateReport?: () => void;
+  /** Reloads a live report. */
+  onRefresh?: () => void;
 }) {
   const text = useReportText();
   const idPrefix = useId();
+  const sectionId = (key: Section["key"]) => `${idPrefix}-${key}`;
   const updateReport = report.can_regenerate ? onUpdateReport : undefined;
-  const [open, setOpen] = useState<number[]>(() =>
-    report.findings.slice(0, 1).map((finding) => finding.index),
+  const { sections } = report;
+  const soilTestAction = sections.next_actions.actions.find(
+    (action) =>
+      action.available &&
+      (action.key === "add_soil_test" || action.key === "review_soil_test"),
   );
-  const headingId = (index: number) => `${idPrefix}-problem-${index}`;
 
-  function toggle(index: number) {
-    setOpen((current) =>
-      current.includes(index)
-        ? current.filter((item) => item !== index)
-        : [...current, index],
-    );
-  }
-
-  /** Opens a problem and moves to its heading (overview and reference rows). */
-  function showProblem(index: number) {
-    setOpen((current) =>
-      current.includes(index) ? current : [...current, index],
-    );
-    const heading = document.getElementById(headingId(index));
-    if (!heading) return;
-    heading.focus({ preventScroll: true });
-    heading.scrollIntoView({
-      block: "start",
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
-    });
+  function content(section: Section) {
+    switch (section.key) {
+      case "header":
+        return <SoilReportDetails section={section} />;
+      case "basis":
+        return (
+          <SoilReportBasis
+            section={section}
+            soilTestAction={soilTestAction}
+            onOpenSoilTest={onOpenSoilTest}
+          />
+        );
+      case "soil_condition":
+        return (
+          <SoilReportSoilCondition
+            section={section}
+            missingNotice={report.missing_notice}
+          />
+        );
+      case "problems":
+        return <SoilReportProblems section={section} />;
+      case "treatments":
+        return (
+          <SoilReportTreatments
+            section={section}
+            treatments={report.treatments}
+            findings={sections.problems.findings}
+            onHowTo={onHowTo}
+            onOpenSoilTest={onOpenSoilTest}
+            onUpdateReport={updateReport}
+          />
+        );
+      case "fertilizer":
+        return (
+          <SoilReportFertilizer
+            section={section}
+            onUpdateReport={updateReport}
+          />
+        );
+      case "next_actions":
+        return (
+          <SoilReportNextActions
+            section={section}
+            live={report.version_label === "live"}
+            updateHint={report.regenerate_texts.hint}
+            onOpenSoilTest={onOpenSoilTest}
+            onNewAssessment={onNewAssessment}
+            onUpdateReport={updateReport}
+            onRefresh={onRefresh}
+          />
+        );
+      case "technical":
+        return <SoilReportTechnical section={section} />;
+    }
   }
 
   return (
@@ -69,52 +123,25 @@ export default function SoilReportView({
         onOpenLatest={onOpenLatest}
         onUpdateReport={updateReport}
       />
-      {report.comparison && (
-        <SoilReportComparison comparison={report.comparison} />
-      )}
-      {report.missing_notice && (
-        <CropNotice warning>{text.main(report.missing_notice)}</CropNotice>
-      )}
-      {report.no_findings && (
-        <SoilReportNoFindings noFindings={report.no_findings} />
-      )}
-      {report.findings.length > 0 && (
-        <SoilReportProblemList
-          findings={report.findings}
-          onSelect={showProblem}
-        />
-      )}
-      {report.plan.length > 0 && (
-        <SoilReportPlan plan={report.plan} note={report.plan_note} />
-      )}
-      {report.findings.map((finding) => (
-        <SoilReportProblemSection
-          key={finding.index}
-          finding={finding}
-          headingId={headingId(finding.index)}
-          open={open.includes(finding.index)}
-          onToggle={() => toggle(finding.index)}
-          onShowProblem={showProblem}
-          onUploadSoilTest={onUploadSoilTest}
-          onUpdateReport={updateReport}
-        />
-      ))}
-      <section className="space-y-2 rounded-2xl border border-dashed border-gray-300 p-4 dark:border-gray-600">
-        <h3 className="font-bold text-gray-950 dark:text-white">
-          {text.main(report.not_checked.title)}
-        </h3>
-        <p className="text-sm text-gray-700 dark:text-gray-200">
-          {text.main(report.not_checked.text)}
-        </p>
-        {onUploadSoilTest && (
-          <>
-            <p className="text-sm text-gray-700 dark:text-gray-200">
-              {text.main(report.soil_test_cta.text)}
-            </p>
-            <UploadSoilTest onClick={onUploadSoilTest} />
-          </>
-        )}
-      </section>
+      <SoilReportWhatToDo
+        summary={report.summary}
+        findings={report.findings}
+        onHowTo={onHowTo}
+        onShowSection={(key) => showHeading(sectionHeadingId(sectionId(key)))}
+      />
+      {Object.values(sections)
+        .sort((first: Section, second: Section) => first.number - second.number)
+        .map((section: Section) => (
+          <SoilReportSection
+            key={section.key}
+            id={sectionId(section.key)}
+            number={section.number}
+            title={section.title}
+            emptyState={section.empty_state}
+          >
+            {content(section)}
+          </SoilReportSection>
+        ))}
       <p className="text-theme-xs text-gray-500 dark:text-gray-400">
         {text.main(report.disclaimer)}
       </p>

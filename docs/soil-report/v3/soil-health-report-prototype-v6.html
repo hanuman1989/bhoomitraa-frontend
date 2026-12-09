@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Soil Health Report prototype v5</title>
+<title>Soil Health Report prototype v6</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap">
 <style>
 /* VOICE: a kind village helper — short sentences, one job per line. IDEA: a to-do card, not a lab sheet.
@@ -130,16 +130,28 @@ small{display:block;font-size:12.5px;color:var(--mute)}
 .rp{border-radius:14px;background:#F4FBF6;border:1px solid #BFE3CB;padding:12px;display:flex;flex-direction:column;gap:10px}
 .warn{background:#FFF1DC;border:1px solid #F0C98A;color:#6A3A06;border-radius:10px;padding:9px 11px;font-size:15px}
 @media(max-width:560px){.fr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fr>span:last-child{grid-column:1/-1}}
+.usage{display:flex;flex-wrap:wrap;gap:6px}.step2{font-size:13.5px;border-radius:999px;padding:3px 10px;font-weight:600}.step2.ok{background:var(--gt);color:var(--gk)}.step2.part{background:var(--yt);color:var(--yk)}
+.ht.un{background:#F6F7F6}.tag.confirm{background:#E8EEF9;color:#1E3A6E}
+.cmsg{background:#EEF3FB;color:#1E3A6E;border-radius:10px;padding:9px 11px;font-size:15px;margin:0 0 10px}.cmsg.ok2{background:var(--gt);color:var(--gk)}
+.glabel{font-weight:700;font-size:15px;color:var(--mute)}.fr small{display:block}.na{background:#FBEDEC;color:var(--rk);border-radius:12px;padding:9px 12px;font-size:15px;display:flex;flex-direction:column;gap:4px}
+.pc2{display:flex;gap:12px;border:1.5px solid var(--line);border-radius:14px;padding:12px;align-items:flex-start}.amt{margin-top:6px;background:var(--gt);color:var(--gk);border-radius:10px;padding:7px 10px;font-size:15.5px}.amt small{display:inline;color:var(--gk)}.amt.na2{background:var(--soft);color:var(--mute)}
+.altg{border:2px dashed #9BD3AF;border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px}.altl{font-size:15.5px}.or{text-align:center;font-weight:700;color:var(--mute)}
+.tl{display:flex;flex-direction:column;gap:8px}.tlr{border-inline-start:4px solid var(--g);background:var(--soft);border-radius:0 12px 12px 0;padding:10px 12px;display:flex;flex-direction:column;gap:3px;font-size:15.5px}.tlh{display:flex;flex-direction:column}
+.banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#EEF3FB;border:1.5px solid #B9CBEA;border-radius:14px;padding:12px}.newer{color:#1E3A6E;font-weight:600;font-size:15px}
+.live{color:var(--gk);font-weight:600}button.chipx{background:#fff;min-height:36px;cursor:pointer}
+.frw{border-top:1px solid var(--line);padding:10px 0;display:flex;flex-direction:column;gap:4px}.frh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.frh label{flex:1 1 140px}.frc{display:flex;gap:6px}.frc .fld{width:110px;margin:0}.frc select.fld{width:96px}
+.fdet{background:var(--soft);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}.cfmnote{background:var(--yt);color:var(--yk);border-radius:10px;padding:9px 11px;font-size:15px}
+.fld{display:block;width:100%;border:1px solid #C9D2CC;border-radius:10px;padding:8px 10px;font-size:16px;margin-top:4px;color:var(--ink);background:#fff;min-height:44px}
 </style>
 </head>
 <body>
-<div class="demo" role="toolbar" aria-label="Prototype controls"><b>Prototype v5 · Soil Health Report</b>
-<span>Farmer has:</span><button class="sc" data-scn="assess" aria-pressed="true">Assessment only</button><button class="sc" data-scn="lab" aria-pressed="false">Soil test only</button><button class="sc" data-scn="both" aria-pressed="false">Both</button><button class="sc" data-scn="partial" aria-pressed="false">Both — test partly usable</button><button class="sc" data-scn="none" aria-pressed="false">Neither</button>
+<div class="demo" role="toolbar" aria-label="Prototype controls"><b>Prototype v6 · Soil Health Report</b>
+<span>Farmer has:</span><button class="sc" data-scn="assess" aria-pressed="true">Assessment only</button><button class="sc" data-scn="lab" aria-pressed="false">Soil test only</button><button class="sc" data-scn="both" aria-pressed="false">Both</button><button class="sc" data-scn="partial" aria-pressed="false">Both — test partly usable</button><button class="sc" data-scn="none" aria-pressed="false">Neither</button><button class="sc" data-scn="conflict" aria-pressed="false">Conflicting recommendation</button>
 <span style="opacity:.5">|</span><span>Language:</span><button class="sc" data-lang="hi" aria-pressed="true">हिंदी</button><button class="sc" data-lang="en" aria-pressed="false">English</button></div>
 <div class="wrap">
 <div class="card"><div style="display:flex;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)"><span class="dot" style="width:34px;height:34px;border-radius:10px;background:var(--gt)"></span><div style="flex:1"><b id="tlT">फसल की समय-सारणी</b><div class="note">Wheat · Mall 9 Bigha · Rabi</div></div></div>
 <div style="padding:16px" id="activity"></div></div>
-<p class="note" id="help">Try each farmer type at the top, then “क्या करना है, देखें”. Open “कैसे करें” on a task, expand a problem, and open Technical details at the bottom. Quantities and ranges are sample values, not advice.</p>
+<p class="note" id="help">Try each farmer type at the top, then “क्या करना है, देखें”. New in v6: fertilizer products with amounts, alternatives and timing; live vs saved report; soil test form with one “Confirm &amp; Save” (tap the Soil Test chip or “Add soil test”) — on “Assessment only”, save a test and then update the report. All ranges, compositions, quantities and timings are sample values, not advice.</p>
 </div>
 <div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dT" id="dlg"></div></div>
 <div class="sheet" id="sheet"><div class="sh" role="dialog" aria-modal="true" aria-labelledby="sT" id="sh"></div></div>
@@ -362,33 +374,56 @@ const NUT = {N:{p:'nitrogen', en:'Nitrogen (N)', hi:'नाइट्रोजन
  K:{p:'potassium', en:'Potash (K₂O)', hi:'पोटाश (K₂O)', unit:'kg K₂O'}, Zn:{p:'zinc', en:'Zinc (Zn)', hi:'जिंक (Zn)', unit:'kg Zn'}, S:{p:'sulphur', en:'Sulphur (S)', hi:'सल्फर (S)', unit:'kg S'}};
 const NUT_ORDER = ['N','P','K','Zn','S'];
 
+/* ===== v6 additions (sample data) ===== */
+/* reporting basis expected by the standard (null = no basis needed) */
+const STD_BASIS = {nitrogen:'available_n', phosphorus:'available_p', potassium:'available_k'};
+const BASIS_OPTS = {
+ nitrogen:[['available_n','Available nitrogen','उपलब्ध नाइट्रोजन']],
+ phosphorus:[['available_p','Available phosphorus (P)','उपलब्ध फॉस्फोरस (P)'],['p2o5','Phosphate (P₂O₅)','फॉस्फेट (P₂O₅)']],
+ potassium:[['available_k','Available potassium (K)','उपलब्ध पोटैशियम (K)'],['k2o','Potash (K₂O)','पोटाश (K₂O)']]
+};
+const METHOD_LABEL = {'1:2 soil:water':['Soil:water 1:2','मिट्टी:पानी 1:2'],'Walkley-Black':['Walkley-Black','वॉकली-ब्लैक'],'Alkaline KMnO4':['Alkaline permanganate (KMnO₄)','क्षारीय परमैंगनेट (KMnO₄)'],
+ 'Olsen':['Olsen','ओल्सन'],'NH4OAc':['Ammonium acetate (NH₄OAc)','अमोनियम एसीटेट (NH₄OAc)'],'DTPA':['DTPA','DTPA'],'CaCl2':['Calcium chloride (CaCl₂)','कैल्शियम क्लोराइड (CaCl₂)'],'Hot water':['Hot water','गर्म पानी']};
+const UNIT_OPTS = {soil_ph:['pH'], electrical_conductivity:['dS/m'], organic_carbon:['%'], nitrogen:['kg/ha'], phosphorus:['kg/ha'], potassium:['kg/ha'], zinc:['mg/kg','ppm'], sulphur:['mg/kg','ppm'], boron:['mg/kg','ppm']};
+/* fertilizer products with composition (fertilizer_nutrients) — sample */
+const PROD = {
+ urea:{en:'Urea', hi:'यूरिया', c:'#F2F2F2', comp:{N:46}},
+ dap:{en:'DAP (Di-ammonium phosphate)', hi:'डीएपी', c:'#7A6A58', comp:{N:18, P:46}},
+ mop:{en:'MOP (Muriate of potash)', hi:'एमओपी (म्यूरेट ऑफ पोटाश)', c:'#D9A4A0', comp:{K:60}},
+ znso4:{en:'Zinc sulphate (21% Zn)', hi:'जिंक सल्फेट (21% Zn)', c:'#DADFE4', comp:{Zn:21}},
+ znmono:{en:'Zinc sulphate monohydrate (33% Zn)', hi:'जिंक सल्फेट मोनोहाइड्रेट (33% Zn)', c:'#C9D2DA', comp:{Zn:33}}
+};
+const CROP_HA = 0.5504;           /* 1.36 acre via AreaHelper (sample) */
+const SOWING = new Date(2026, 10, 15);
+const FERT_PREC = [['Do not apply urea together with lime; keep 2–3 weeks gap.','यूरिया और चूना एक साथ न डालें; 2–3 हफ्ते का अंतर रखें।'],
+ ['Do not let fertilizer touch the seed directly.','खाद को बीज से सीधे न छूने दें।'],['Apply urea when there is moisture in the soil.','यूरिया तब डालें जब मिट्टी में नमी हो।']];
+
 /* ===== Scenarios ===== */
 const SHOT = {texture:'Silty Clay', colour:'Gray', water:'Dries Quickly', crop:'Slow Growth', moisture:'Dry', problems:{mode:'list', list:['Hard Soil','White Surface Deposits','Hard Surface Crust']}};
-const R = (p, v, u, extra = {}) => ({p, v, u, method:STD[p] ? STD[p].method : null, confirmed:true, ...extra});
+const R = (p, v, u, extra = {}) => ({p, v, u, basis:STD_BASIS[p] || null, method:STD[p] ? STD[p].method : null, confirmed:true, ...extra});
 const FULL = [R('soil_ph','5.2','pH'),R('electrical_conductivity','0.3','dS/m'),R('organic_carbon','0.32','%'),R('nitrogen','180','kg/ha'),R('phosphorus','12','kg/ha'),R('potassium','310','kg/ha'),R('zinc','0.4','mg/kg'),R('sulphur','8','mg/kg'),R('boron','0.3','ppm')];
-const PART = FULL.map(r => r.p === 'nitrogen' ? {...r, confirmed:false} : r.p === 'potassium' ? {...r, method:null} : r);
+const PART = FULL.map(r => r.p === 'nitrogen' ? {...r, confirmed:false} : r.p === 'potassium' ? {...r, method:null} : r.p === 'phosphorus' ? {...r, basis:'p2o5'} : r);
 const TEST = rows => ({at:new Date(2026, 11, 3), lab:'Rajasthan State Soil Testing Lab', results:rows});
 const SCN = {
- assess:{en:'Assessment only', ans:SHOT, test:null},
- lab:{en:'Soil test only', ans:null, test:TEST(FULL)},
- both:{en:'Both', ans:SHOT, test:TEST(FULL)},
- partial:{en:'Both — test partly usable', ans:SHOT, test:TEST(PART)},
- none:{en:'Neither', ans:null, test:null}
+ assess:{ans:SHOT, test:null}, lab:{ans:null, test:TEST(FULL)}, both:{ans:SHOT, test:TEST(FULL)},
+ partial:{ans:SHOT, test:TEST(PART)}, none:{ans:null, test:null}, conflict:{ans:SHOT, test:null, conflict:true}
 };
-const S = {scn:'assess', lang:'hi', tech:false, openP:{}, rep:null};
+const S = {scn:'assess', lang:'hi', tech:false, openP:{}, rep:null, ans:null, test:null, newTest:null, ver:1, conflict:false, planSaved:false, form:null, openD:{}};
 
 /* ===== Words ===== */
 const L = (en, hi) => S.lang === 'hi' ? hi : en;
 const LL = o => o ? (S.lang === 'hi' ? o.hi : o.en) : '';
 const fmt = d => d.toLocaleDateString(S.lang === 'hi' ? 'hi-IN' : 'en-IN', {day:'numeric', month:'long', year:'numeric'});
+const kg = n => (Math.round(n * 10) / 10).toLocaleString(S.lang === 'hi' ? 'hi-IN' : 'en-IN');
 const WHENI = Object.fromEntries(WHEN.map((w, i) => [w[0], i]));
 const whenText = t => T[t].days ? L(T[t].days + ' days after sowing', 'बुवाई के ' + T[t].days + ' दिन बाद') : L(...WHEN[WHENI[T[t].when]].slice(1));
 const pName = p => L(PROBLEMS[p].en, PROBLEMS[p].hi), pShort = p => L(SP[p][2], SP[p][3]);
 const tName = t => L(T[t].en, T[t].hi), tShort = t => L(T[t].short, TSD_HI[t]);
-const CERT = {lab_supported:['lab','Confirmed by soil test','जांच से पक्का'], reported:['reported','You told us','आपने बताया'], suspected:['suspected','Possible','हो सकता है']};
+const prName = k => L(PROD[k].en, PROD[k].hi), nName = n => L(NUT[n].en, NUT[n].hi);
+const CERT = {lab_supported:['lab','Confirmed by soil test','जांच से पक्का'], reported:['reported','You told us','आपने बताया'], suspected:['suspected','Possible','हो सकता है'], confirm:['confirm','Needs confirmation','पुष्टि ज़रूरी']};
 const STATUS = {r:['!','Needs attention soon','जल्दी ध्यान दें'], y:['!','Needs some care','थोड़ी देखभाल चाहिए'], g:['✓','No problem found','कोई समस्या नहीं मिली'], n:['?','Not known yet','अभी पता नहीं']};
-const WARN = {en:'No soil laboratory test is available. Fertilizer advice is a general crop recommendation, not based on your own soil. Confirm with a soil test or an agriculture expert before use.',
- hi:'मिट्टी की लैब जांच उपलब्ध नहीं है। खाद की सलाह सामान्य फसल अनुशंसा पर आधारित है, आपकी मिट्टी की जांच पर नहीं। उपयोग से पहले मिट्टी जांच या कृषि विशेषज्ञ से पुष्टि करें।'};
+const WARN = {en:'No compatible soil laboratory test is available. This fertilizer guidance is based on general crop recommendations, not personalized soil nutrient measurements. Confirm suitability with a soil test or qualified agriculture expert before use.',
+ hi:'मिट्टी की उपयुक्त लैब जांच उपलब्ध नहीं है। खाद की यह सलाह सामान्य फसल अनुशंसा पर आधारित है, व्यक्तिगत मिट्टी जांच पर नहीं। उपयोग से पहले मिट्टी की जांच या कृषि विशेषज्ञ से पुष्टि करें।'};
 
 /* ===== Engine ===== */
 const ALL = xs => xs.some(x => x === 0) ? 0 : xs.every(x => x === 1) ? 1 : null;
@@ -398,17 +433,21 @@ function ansVal(ans, k, o) {
   if (CAT[k].multi) { if (!a || a.mode === 'unknown') return null; if (a.mode === 'none') return 0; return a.list.includes(o) ? 1 : 0; }
   if (!a || SPECIAL.includes(a)) return null; return a === o ? 1 : 0;
 }
-/* classification: config/soil_test_standards.php */
+/* classification per parameter, independent; config/soil_test_standards.php */
 function labState(test, p) {
   const r = test && test.results.find(x => x.p === p), st = STD[p];
   if (!r) return {p, state:'not_tested'};
   if (!r.confirmed) return {...r, state:'pending', code:st.code};
-  if (r.u !== st.unit) return {...r, state:'unclassified', code:st.code, why:['unit ' + r.u + ' does not match ' + st.unit, 'इकाई ' + r.u + ', मानक ' + st.unit + ' से मेल नहीं']};
-  if (r.method !== st.method) return {...r, state:'unclassified', code:st.code, why:['test method not known', 'जांच का तरीका पता नहीं']};
+  const no = (en, hi) => ({...r, state:'unclassified', code:st.code, why:[en, hi]});
+  if (r.u !== st.unit) return no('unit ' + r.u + ' does not match ' + st.unit, 'इकाई ' + r.u + ', मानक ' + st.unit + ' से मेल नहीं');
+  if (STD_BASIS[p] && !r.basis) return no('reporting basis not written on report', 'रिपोर्ट में आधार (basis) नहीं लिखा');
+  if (STD_BASIS[p] && r.basis !== STD_BASIS[p]) return no('reported as ' + r.basis.toUpperCase() + ', standard needs ' + STD_BASIS[p], r.basis.toUpperCase() + ' में लिखा है, मानक ' + STD_BASIS[p] + ' मांगता है');
+  if (!r.method) return no('test method not written on report', 'रिपोर्ट में जांच का तरीका नहीं लिखा');
+  if (r.method !== st.method) return no('test method does not match the standard', 'जांच का तरीका मानक से मेल नहीं');
   return {...r, state:'classified', code:st.code, cls:st.cls.find(([max]) => +r.v < max)[1]};
 }
 function build() {
-  const sc = SCN[S.scn], ans = sc.ans, test = sc.test;
+  const ans = S.ans, test = S.test;
   const lab = test ? LAB_ORDER.map(p => labState(test, p)) : [];
   const ruleCls = p => { const r = lab.find(x => x.p === p); if (!r || r.state !== 'classified') return null; return ((RULE_CLASS_ALIAS[p] || {})[r.cls]) || r.cls; };
   const leaf = l => l[0] === 'a' ? ansVal(ans, l[1], l[2]) : (ruleCls(l[1]) === null ? null : ruleCls(l[1]) === l[2] ? 1 : 0);
@@ -416,12 +455,14 @@ function build() {
   const found = {}, res = {};
   RULES.forEach(r => { if ((res[r.id] = evalR(r)) === 1) { const f = found[r.p] = found[r.p] || {p:r.p, evAll:new Set(), rules:[], why:[]};
     f.evAll.add(r.ev); f.rules.push('#' + r.id + ' v' + r.v); r.g.forEach(([, ls]) => ls.forEach(l => { if (leaf(l) === 1 && !f.why.some(w => w.join() === l.join())) f.why.push(l); })); } });
+  /* lab evidence can only rule out problems that have lab rules on measured, usable parameters */
   const notConfirmed = [];
   const findings = Object.values(found).map(f => ({...f, evAll:[...f.evAll], ev:PRE.find(e => f.evAll.has(e))})).filter(f => {
     if (f.evAll.includes('lab_supported')) return true;
     const lr = RULES.filter(r => r.p === f.p && r.g.some(([, ls]) => ls.some(l => l[0] === 'l')));
-    if (lr.length && lr.every(r => res[r.id] === 0)) { notConfirmed.push(f.p); return false; }
-    return true;
+    if (!lr.length || !test) return true;                                    /* physical problem or no test: keep as is */
+    if (lr.every(r => res[r.id] === 0)) { notConfirmed.push(f.p); return false; }
+    f.needsConfirm = true; return true;                                       /* lab could not decide: keep, needs confirmation */
   }).sort((a, b) => PROBLEMS[b.p].prio - PROBLEMS[a.p].prio || PRE.indexOf(a.ev) - PRE.indexOf(b.ev));
   const owner = {}, helps = {}, labFor = {};
   findings.forEach((f, i) => {
@@ -431,48 +472,80 @@ function build() {
   const treatments = Object.keys(owner);
   const conditional = Object.fromEntries(treatments.map(t => [t, !!T[t].needsTest && !labFor[t]]));
   const tasks = treatments.filter(t => !conditional[t]).sort((a, b) => WHENI[T[a].when] - WHENI[T[b].when] || (T[a].days || 0) - (T[b].days || 0) || owner[a] - owner[b]);
-  /* treatment-related products, de-duplicated */
-  const products = {};
-  treatments.forEach(t => (T[t].ferts || []).forEach(k => { const x = products[k] = products[k] || {k, for:[], conditional:true}; x.for.push(t); if (!conditional[t]) x.conditional = false; }));
-  /* fertilizer recommendation 101, per nutrient */
-  const fert = NUT_ORDER.map(n => {
+  const fert = S.conflict ? null : nutrientRows(test);
+  const prod = fert ? products(fert) : null;
+  const tprod = {};
+  treatments.forEach(t => (T[t].ferts || []).forEach(k => { const x = tprod[k] = tprod[k] || {k, for:[], conditional:true, shared:!!(prod && prod.items.some(i => i.k === k))}; x.for.push(t); if (!conditional[t]) x.conditional = false; }));
+  const genUsed = fert ? fert.filter(f => f.basis === 'general') : [];
+  const used = lab.filter(x => x.state === 'classified').length;
+  const status = !ans && !test ? 'n' : !findings.length ? 'g' : findings.some(f => f.ev === 'lab_supported' && PROBLEMS[f.p].prio >= 2) ? 'r' : 'y';
+  const basis = ans && used ? 'both' : used ? 'lab' : ans ? 'assess' : 'none';
+  return {ans, test, lab, used, findings, notConfirmed, owner, helps, treatments, conditional, tasks, tprod:Object.values(tprod), fert, prod, genUsed, status, basis,
+    live:!ans, ver:S.ver, at:new Date(), newer:!!S.newTest && !!ans};
+}
+/* recommendation 101: one nutrient row per nutrient */
+function nutrientRows(test) {
+  return NUT_ORDER.map(n => {
     const rows = REC.rows.filter(r => r.nutrient === n), gen = rows.find(r => r.status === 'general'), stat = rows.filter(r => r.code);
     if (!rows.length) return {n, basis:null, why:['No approved recommendation for this nutrient', 'इस पोषक तत्व की स्वीकृत सलाह उपलब्ध नहीं']};
     let why;
-    if (!test) why = ['No soil test', 'मिट्टी जांच नहीं'];
-    else if (stat.length) {
+    if (!test) why = ['No compatible soil test', 'उपयुक्त मिट्टी जांच नहीं'];
+    else {
       const ls = labState(test, NUT[n].p);
       if (ls.state === 'classified') { const m = stat.find(r => r.status === ls.cls); if (m) return {n, basis:'soil_test', row:m, lab:ls};
-        why = ['No recommendation for level "' + ls.cls + '"', '"' + L(...LIGHT[ls.cls].slice(1)) + '" स्तर की सलाह उपलब्ध नहीं']; }
-      else why = {not_tested:['Not tested', 'जांच नहीं हुई'], pending:['Value not confirmed yet', 'मान अभी पक्का नहीं किया'], unclassified:['Could not compare: ' + (ls.why || [''])[0], 'तुलना नहीं हो सकी: ' + (ls.why || ['', ''])[1]]}[ls.state];
-    } else why = ['No soil-test rows for this nutrient', 'इस पोषक तत्व की जांच आधारित सलाह नहीं'];
+        return {n, basis:null, known:true, lab:ls, why:['Status known (' + ls.cls + ') but no recommendation for this level', 'स्तर पता है (' + L(...LIGHT[ls.cls].slice(1)) + ') पर इस स्तर की सलाह उपलब्ध नहीं']}; }
+      why = ls.state === 'unclassified' ? ['Could not compare: ' + ls.why[0], 'तुलना नहीं हो सकी: ' + ls.why[1]] : ls.state === 'pending' ? ['Value waiting for your confirmation', 'मान की पुष्टि बाकी'] : ['Not tested', 'जांच नहीं हुई'];
+    }
     return gen ? {n, basis:'general', row:gen, why} : {n, basis:null, why};
   });
-  const genUsed = fert.filter(f => f.basis === 'general');
-  const status = !ans && !test ? 'n' : !findings.length ? 'g' : findings.some(f => f.ev === 'lab_supported' && PROBLEMS[f.p].prio >= 2) ? 'r' : 'y';
-  const basis = ans && test ? 'both' : test ? 'lab' : ans ? 'assess' : 'none';
-  return {ans, test, lab, findings, notConfirmed, owner, helps, treatments, conditional, tasks, products:Object.values(products), fert, genUsed, status, basis, at:new Date()};
+}
+/* sample approved allocation: DAP for P (its N is credited), urea for the rest of N, MOP for K, zinc sulphate (alternatives) */
+function products(fert) {
+  const by = n => fert.find(f => f.n === n), items = [];
+  const mixed = new Set(fert.filter(f => f.basis).map(f => f.basis)).size > 1;
+  const ok = f => f && f.basis && (!mixed || f.basis === 'soil_test');   /* mixed basis: amounts only for soil-test nutrients */
+  const N = by('N'), P = by('P'), K = by('K'), Z = by('Zn');
+  let dapN = 0;
+  if (P && P.basis && P.row.qty > 0) { const a = ok(P); const ha = P.row.qty / 0.46; if (a) dapN = ha * 0.18;
+    items.push({k:'dap', ha:a ? ha : null, for:['P'], also:['N'], basis:P.basis, state:a ? 'approved' : 'info', timing:[['basal', 1]]}); }
+  if (N && N.basis && N.row.qty > 0) { const a = ok(N) && (dapN > 0 || !P || !P.basis); const ha = (N.row.qty - dapN) / 0.46;
+    items.push({k:'urea', ha:a ? ha : null, for:['N'], also:[], basis:N.basis, state:a ? 'approved' : 'info', timing:[['basal', .5], ['cri', .5]], note:dapN && a ? ['After counting the nitrogen in DAP', 'डीएपी में मौजूद नाइट्रोजन घटाकर'] : null}); }
+  if (K && K.basis && K.row.qty > 0) { const a = ok(K); items.push({k:'mop', ha:a ? K.row.qty / 0.6 : null, for:['K'], also:[], basis:K.basis, state:a ? 'approved' : 'info', timing:[['basal', 1]]}); }
+  let zero = fert.filter(f => f.basis && f.row.qty === 0).map(f => f.n);
+  if (Z && Z.basis && Z.row.qty > 0) { const a = ok(Z); items.push({k:'znso4', alt:'zn', ha:a ? Z.row.qty / 0.21 : null, for:['Zn'], also:[], basis:Z.basis, state:a ? 'approved' : 'info', timing:a ? [['basal', 1]] : null},
+    {k:'znmono', alt:'zn', ha:a ? Z.row.qty / 0.33 : null, for:['Zn'], also:[], basis:Z.basis, state:a ? 'approved' : 'info', timing:a ? [['basal', 1]] : null}); }
+  return {items, zero, mixed};
 }
 
 /* ===== View helpers ===== */
 const dot = l => '<span class="dot ' + (l || 'n') + '" aria-hidden="true"></span>';
 const tag = ev => '<span class="tag ' + CERT[ev][0] + '">' + L(CERT[ev][1], CERT[ev][2]) + '</span>';
+const ftag = f => f.needsConfirm ? tag('confirm') : tag(f.ev);
 const sec = (n, id, en, hi, body) => '<section class="sec" id="' + id + '"><h2><span class="sn">' + n + '</span>' + L(en, hi) + '</h2>' + body + '</section>';
 const empty = (en, hi) => '<div class="emp">' + L(en, hi) + '</div>';
 function basisSentence(r) {
   const d = r.test ? fmt(r.test.at) : '';
   return {both:L('Based on your assessment and your soil test of ' + d + '.', 'आपके आकलन और ' + d + ' की मिट्टी जांच के अनुसार।'),
     lab:L('Based on your soil test of ' + d + '. Assessment not done.', d + ' की मिट्टी जांच के अनुसार। आकलन नहीं हुआ।'),
-    assess:L('Based on your assessment. No soil lab test — that is okay, the report is complete.', 'आपके आकलन के अनुसार। मिट्टी की लैब जांच नहीं हुई — कोई बात नहीं, रिपोर्ट पूरी है।'),
+    assess:r.test ? L('Based on your assessment. Your soil test could not be used yet.', 'आपके आकलन के अनुसार। आपकी मिट्टी जांच का अभी उपयोग नहीं हो सका।') : L('Based on your assessment. No soil lab test — that is okay, the report is complete.', 'आपके आकलन के अनुसार। मिट्टी की लैब जांच नहीं हुई — कोई बात नहीं, रिपोर्ट पूरी है।'),
     none:L('No assessment and no soil test yet. General crop guidance only.', 'अभी न आकलन हुआ, न मिट्टी जांच। सिर्फ़ सामान्य फसल सलाह।')}[r.basis];
+}
+function labUsage(r) {
+  if (!r.test) return '';
+  const total = r.lab.filter(x => x.state !== 'not_tested').length, pend = r.lab.filter(x => x.state === 'pending').length, unc = r.lab.filter(x => x.state === 'unclassified').length;
+  const step = (ok, en, hi) => '<span class="step2 ' + (ok ? 'ok' : 'part') + '">' + (ok ? '✓ ' : '◐ ') + L(en, hi) + '</span>';
+  return '<div class="usage">' + step(true, 'Report saved', 'रिपोर्ट सहेजी') + step(!pend, 'Values confirmed', 'मान पक्के') + step(!unc && !pend, r.used + ' of ' + total + ' values usable', total + ' में से ' + r.used + ' मान इस्तेमाल लायक') + step(r.used > 0, r.used ? 'Used in this report' : 'Not used yet', r.used ? 'इस रिपोर्ट में इस्तेमाल हुई' : 'अभी इस्तेमाल नहीं हुई') + '</div>' +
+    (unc || pend ? '<p class="note m0">' + L('Some values could not be compared. See Soil condition for the reason, or review your soil test.', 'कुछ मानों की तुलना नहीं हो सकी। कारण "मिट्टी की स्थिति" में देखें, या अपनी मिट्टी जांच दोबारा देखें।') + '</p>' : '');
 }
 function takeCare(r) {
   const out = [];
-  if (r.genUsed.length) out.push(r.test ? L('General advice is used for ' + r.genUsed.map(f => NUT[f.n].en).join(', ') + '. Confirm with an expert before use.', r.genUsed.map(f => NUT[f.n].hi).join(', ') + ' के लिए सामान्य सलाह है। उपयोग से पहले विशेषज्ञ से पुष्टि करें।') : L(WARN.en, WARN.hi));
+  if (S.conflict) out.push(L('Fertilizer advice could not be chosen — two recommendations conflict. Ask an expert.', 'खाद की सलाह तय नहीं हो सकी — दो अनुशंसाएँ आपस में टकरा रही हैं। विशेषज्ञ से पूछें।'));
+  else if (r.genUsed.length) out.push(r.used ? L('General advice is used for ' + r.genUsed.map(f => NUT[f.n].en).join(', ') + '. Confirm with an expert before use.', r.genUsed.map(f => NUT[f.n].hi).join(', ') + ' के लिए सामान्य सलाह है। उपयोग से पहले विशेषज्ञ से पुष्टि करें।') : L(WARN.en, WARN.hi));
   const cond = r.treatments.filter(t => r.conditional[t]);
   if (cond.length) out.push(L('Do these only after a soil test: ', 'ये काम सिर्फ़ मिट्टी जांच के बाद करें: ') + cond.map(tName).join(', '));
   const exp = r.treatments.filter(t => T[t].expert && !r.conditional[t]);
   if (exp.length) out.push(L('Ask an expert first: ', 'पहले विशेषज्ञ से पूछें: ') + exp.map(tName).join(', '));
+  if (r.test && r.lab.some(x => x.state === 'unclassified' || x.state === 'pending')) out.push(L('Some soil test values could not be used. Review your soil test.', 'मिट्टी जांच के कुछ मान इस्तेमाल नहीं हो सके। अपनी जांच दोबारा देखें।'));
   if (!out.length) out.push(L('Keep testing your soil from time to time.', 'समय-समय पर मिट्टी जांच कराते रहें।'));
   return out;
 }
@@ -483,8 +556,9 @@ function renderActivity() {
   $('tlT').textContent = L('Crop Timeline', 'फसल की समय-सारणी');
   const r = S.rep, st = STATUS[r.status];
   $('activity').innerHTML = '<div class="tcard"><b style="font-size:18px">' + L('Soil and Field Assessment', 'मिट्टी और खेत का आकलन') + '</b>' +
-    '<div style="display:flex;gap:8px;flex-wrap:wrap"><span class="chipx">' + (r.ans ? '✓ ' : '○ ') + L('Soil Assessment', 'मिट्टी आकलन') + '</span><span class="chipx">' + (r.test ? '✓ ' : '○ ') + L('Soil Test (optional)', 'मिट्टी जांच (वैकल्पिक)') + '</span></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><span class="chipx">' + (r.ans ? '✓ ' : '○ ') + L('Soil Assessment', 'मिट्टी आकलन') + '</span><button class="chipx" data-form="1">' + (r.test || S.newTest ? '✓ ' : '○ ') + L('Soil Test (optional)', 'मिट्टी जांच (वैकल्पिक)') + '</button></div>' +
     '<div class="rp"><b>' + L('Your soil health report', 'आपकी मिट्टी की रिपोर्ट') + '</b><div class="status ' + r.status + '"><span class="big">' + st[0] + '</span><b>' + L(st[1], st[2]) + '</b></div><div class="note">' + basisSentence(r) + '</div>' +
+    (r.newer ? '<div class="newer">● ' + L('New information is available', 'नई जानकारी उपलब्ध है') + '</div>' : '') +
     '<button class="btn p w" data-open="1">' + L('See what to do', 'क्या करना है, देखें') + ' →</button></div></div>';
 }
 
@@ -496,7 +570,7 @@ function summary(r) {
   return '<section class="sum" aria-labelledby="sumT"><div style="display:flex;gap:10px;align-items:center"><h2 id="sumT" style="flex:1;font-size:24px">' + L('What to do?', 'क्या करना है?') + '</h2><button class="btn s" data-speak="1">🔊 ' + L('Listen', 'सुनें') + '</button></div>' +
     q(1, 'How is my soil?', 'मेरी मिट्टी कैसी है?', '<div class="status ' + r.status + '"><span class="big">' + st[0] + '</span><div><b>' + L(st[1], st[2]) + '</b><span style="font-size:15px">' + basisSentence(r) + '</span></div></div>' +
       (r.status === 'g' ? '<div class="note">' + L('This is not a guarantee that the soil is fully healthy.', 'इसका मतलब यह नहीं कि मिट्टी पूरी तरह स्वस्थ है।') + '</div>' : '')) +
-    q(2, 'What problems were found?', 'मिट्टी में क्या समस्या मिली?', probs.length ? probs.map(f => '<div class="row">' + dot(PROBLEMS[f.p].prio >= 2 ? 'r' : 'y') + '<b style="flex:1">' + pName(f.p) + '</b>' + tag(f.ev) + '</div>').join('') +
+    q(2, 'What problems were found?', 'मिट्टी में क्या समस्या मिली?', probs.length ? probs.map(f => '<div class="row">' + dot(PROBLEMS[f.p].prio >= 2 ? 'r' : 'y') + '<b style="flex:1">' + pName(f.p) + '</b>' + ftag(f) + '</div>').join('') +
       (r.findings.length > 3 ? '<button class="lnk" data-jump="s4">+ ' + (r.findings.length - 3) + ' ' + L('more', 'और') + '</button>' : '') : '<p class="m0">' + (r.basis === 'none' ? L('We cannot tell yet. Do the soil assessment (2 minutes).', 'अभी पता नहीं चल सकता। मिट्टी का आकलन करें (2 मिनट)।') : L('No problem found from your information.', 'आपकी जानकारी से कोई समस्या नहीं मिली।')) + '</p>') +
     q(3, 'What should I do, and when?', 'मुझे क्या करना है और कब?', tasks.length ? tasks.map((t, i) => '<div class="task"><span class="num">' + (i + 1) + '</span><div style="flex:1"><span class="when">' + whenText(t) + '</span><div class="tt">' + tName(t) + '</div><div class="note">' + L('For: ', 'किसके लिए: ') + r.helps[t].map(pName).join(', ') + '</div></div><button class="btn s" data-how="' + t + '">▶ ' + L('How', 'कैसे करें') + '</button></div>').join('') +
       (r.tasks.length > 4 ? '<button class="lnk" data-jump="s5">+ ' + (r.tasks.length - 4) + ' ' + L('more tasks', 'और काम') + '</button>' : '') : '<p class="m0">' + (r.basis === 'none' ? L('First do the soil assessment.', 'पहले मिट्टी का आकलन करें।') : L('No task needed now. See fertilizer guidance below.', 'अभी कोई काम ज़रूरी नहीं। नीचे खाद की सलाह देखें।')) + '</p>') +
@@ -508,78 +582,157 @@ function sections(r) {
   b += sec(1, 's1', 'Report header', 'रिपोर्ट की जानकारी', '<div class="kv">' + [
     [L('Farm', 'खेत'), 'Mall 9 Bigha'], [L('Crop', 'फसल'), L('Wheat · Karan Vaidehi DBW 370', 'गेहूं · करण वैदेही DBW 370')], [L('Season', 'मौसम'), L('Rabi 2026', 'रबी 2026')],
     [L('District', 'ज़िला'), L('Jaipur', 'जयपुर')], [L('Crop area', 'फसल क्षेत्र'), L('1.36 acre', '1.36 एकड़')], [L('Report made', 'रिपोर्ट बनी'), fmt(r.at)],
-    [L('Assessment date', 'आकलन की तारीख'), r.ans ? fmt(new Date(2026, 11, 6)) : L('Not done', 'नहीं हुआ')], [L('Soil test date', 'जांच की तारीख'), r.test ? fmt(r.test.at) : L('Not available', 'उपलब्ध नहीं')]
-  ].map(([k, v]) => '<div><small>' + k + '</small>' + v + '</div>').join('') + '</div><button class="lnk" data-toast="prev">' + L('View previous report', 'पिछली रिपोर्ट देखें') + '</button>');
+    [L('Assessment date', 'आकलन की तारीख'), r.ans ? fmt(new Date(2026, 11, 6)) : L('Not done', 'नहीं हुआ')], [L('Soil test date', 'जांच की तारीख'), r.test ? fmt(r.test.at) + ' · ' + L('crop area', 'फसल क्षेत्र') : L('Not available', 'उपलब्ध नहीं')]
+  ].map(([k, v]) => '<div><small>' + k + '</small>' + v + '</div>').join('') + '</div>' + (r.live ? '' : '<button class="lnk" data-toast="prev">' + L('View previous report', 'पिछली रिपोर्ट देखें') + '</button>'));
   /* 2 Basis */
-  b += sec(2, 's2', 'Report basis', 'रिपोर्ट का आधार', '<div class="basis"><span class="badge">' + {both:L('Assessment + soil test', 'आकलन + मिट्टी जांच'), lab:L('Soil test only', 'सिर्फ़ मिट्टी जांच'), assess:L('Assessment only', 'सिर्फ़ आकलन'), none:L('Limited information', 'सीमित जानकारी')}[r.basis] + '</span><p class="m0">' + basisSentence(r) + '</p></div>' +
+  b += sec(2, 's2', 'Report basis', 'रिपोर्ट का आधार', '<div class="basis"><span class="badge">' + {both:L('Assessment + soil test', 'आकलन + मिट्टी जांच'), lab:L('Soil test only', 'सिर्फ़ मिट्टी जांच'), assess:L('Assessment only', 'सिर्फ़ आकलन'), none:L('Limited information', 'सीमित जानकारी')}[r.basis] + '</span><p class="m0">' + basisSentence(r) + '</p></div>' + labUsage(r) +
     (!r.test ? '<p class="note m0">' + L('A soil test is optional. It can make the fertilizer advice match your own soil.', 'मिट्टी जांच वैकल्पिक है। इससे खाद की सलाह आपकी अपनी मिट्टी के हिसाब से हो सकती है।') + '</p>' : ''));
   /* 3 Soil condition */
   const answers = r.ans ? '<div class="ans">' + CATS.map(c => { const a = r.ans[c.k]; const v = c.multi ? (a.mode === 'list' ? a.list.map(o => L(o, hiOf(c.k, o))).join(', ') : L('No problem', 'कोई समस्या नहीं')) : L(a, hiOf(c.k, a)); return '<div class="ac"><small>' + L(c.en, c.hi) + '</small><b>' + esc(v) + '</b></div>'; }).join('') + '</div>'
     : empty('Soil assessment not completed. You can do it any time (2 minutes).', 'मिट्टी का आकलन नहीं हुआ। आप कभी भी कर सकते हैं (2 मिनट)।');
   const labT = r.test ? '<div class="health">' + r.lab.map(x => { const nm = L(...PSN[x.p]);
       if (x.state === 'classified') { const li = lightOf(x.p, x.cls); return '<div class="ht"><small>' + nm + '</small><b>' + dot(li[0]) + L(li[1], li[2]) + '</b><small>' + esc(x.v + ' ' + x.u) + '</small></div>'; }
-      const w = {not_tested:L('Not tested', 'जांच नहीं हुई'), pending:L('Waiting for your confirmation', 'आपकी पुष्टि बाकी'), unclassified:L('Cannot be compared', 'तुलना नहीं हो सकी')}[x.state];
-      return '<div class="ht"><small>' + nm + '</small><b>' + dot('n') + '<span style="font-size:15px">' + w + '</span></b><small>' + (x.v ? esc(x.v + ' ' + x.u) : '') + (x.why ? ' · ' + L(...x.why) : '') + '</small></div>'; }).join('') + '</div>'
+      const w = {not_tested:L('Not tested', 'जांच नहीं हुई'), pending:L('Waiting for your confirmation', 'आपकी पुष्टि बाकी'), unclassified:L('Could not be compared', 'तुलना नहीं हो सकी')}[x.state];
+      return '<div class="ht un"><small>' + nm + '</small><b>' + dot('n') + '<span style="font-size:15px">' + w + '</span></b><small>' + (x.v ? esc(x.v + ' ' + x.u) : '') + (x.why ? ' · ' + L(...x.why) : '') + '</small></div>'; }).join('') + '</div>'
     : empty('Lab nutrients (N, P, K, pH…) not tested. They cannot be seen by eye.', 'लैब पोषक तत्व (N, P, K, pH…) की जांच नहीं हुई। ये आँख से नहीं दिखते।');
   b += sec(3, 's3', 'Soil condition', 'मिट्टी की स्थिति', '<h3>' + L('What you saw in the field', 'आपने खेत में क्या देखा') + '</h3>' + answers + '<h3>' + L('Soil test results', 'मिट्टी जांच के परिणाम') + '</h3>' + labT);
   /* 4 Problems */
   b += sec(4, 's4', 'Soil problems', 'मिट्टी की समस्याएँ', (r.findings.length ? r.findings.map(f => { const p = PROBLEMS[f.p], open = !!S.openP[f.p];
-      return '<div class="pr"><button class="prh" data-p="' + f.p + '" aria-expanded="' + open + '">' + dot(p.prio >= 2 ? 'r' : 'y') + '<span style="flex:1"><b>' + pName(f.p) + '</b><span class="note" style="display:block">' + pShort(f.p) + '</span></span>' + tag(f.ev) + '<span aria-hidden="true">' + (open ? '▴' : '▾') + '</span></button>' +
+      return '<div class="pr"><button class="prh" data-p="' + f.p + '" aria-expanded="' + open + '">' + dot(p.prio >= 2 ? 'r' : 'y') + '<span style="flex:1"><b>' + pName(f.p) + '</b><span class="note" style="display:block">' + pShort(f.p) + '</span></span>' + ftag(f) + '<span aria-hidden="true">' + (open ? '▴' : '▾') + '</span></button>' +
+        (f.needsConfirm ? '<div class="cmsg">' + L('This problem was indicated by your soil assessment. The available laboratory test does not provide enough information to confirm or rule it out.', 'यह समस्या आपके मिट्टी आकलन से दिखी है। उपलब्ध लैब जांच से इसकी पुष्टि या खंडन करने लायक जानकारी नहीं मिली।') + '</div>' : '') +
         (open ? '<div class="g2">' + [['Possible causes', 'संभावित कारण', p.causes], ['Effect on crop', 'फसल पर असर', p.impact], ['Signs to look for', 'पहचान के संकेत', p.signs], ['How to confirm', 'पक्का कैसे करें', p.confirm]].map(([e, h, v]) => '<div><small>' + L(e, h) + '</small><p class="m0">' + esc(v) + '</p></div>').join('') + '</div>' + (S.lang === 'hi' ? '<p class="note m0">नमूना विवरण अंग्रेज़ी में है; असली ऐप में admin हिंदी भी भरता है।</p>' : '') : '') + '</div>'; }).join('')
       : empty(r.basis === 'none' ? 'Do the soil assessment or add a soil test to check for problems.' : 'No problem found from your information. This is not a guarantee of healthy soil.', r.basis === 'none' ? 'समस्या जानने के लिए मिट्टी का आकलन करें या मिट्टी जांच डालें।' : 'आपकी जानकारी से कोई समस्या नहीं मिली। यह स्वस्थ मिट्टी की गारंटी नहीं है।')) +
-    (r.notConfirmed.length ? '<div class="ok">✓ ' + L('You told us about ' + r.notConfirmed.map(pName).join(', ') + ', but the soil test found it normal. No action needed.', 'आपने ' + r.notConfirmed.map(pName).join(', ') + ' बताया था, पर जांच में यह ठीक निकला। कुछ करने की ज़रूरत नहीं।') + '</div>' : ''));
+    r.notConfirmed.map(p => '<div class="cmsg ok2">✓ ' + L('You reported signs of ' + PROBLEMS[p].en + ', but your soil test values for it are normal, so it is not confirmed. If the signs stay, ask an expert.', 'आपने ' + PROBLEMS[p].hi + ' के संकेत बताए थे, पर इसकी जांच के मान सामान्य हैं, इसलिए यह पक्की नहीं हुई। संकेत बने रहें तो विशेषज्ञ से पूछें।') + '</div>').join(''));
   /* 5 Treatments */
   b += sec(5, 's5', 'Soil treatments', 'मिट्टी के उपचार', r.findings.some(f => f.groups.length) ? r.findings.map((f, i) => !f.groups.length ? '' :
       '<div class="tg"><h3>' + L('For', 'इसके लिए:') + ' ' + pName(f.p) + '</h3>' + f.groups.map(g => g.items.map(t => r.owner[t] !== i ? '<div class="note">• ' + tName(t) + ' — ' + L('see above', 'ऊपर देखें') + '</div>' :
         '<div class="trc' + (r.conditional[t] ? ' cond' : '') + '">' + (r.conditional[t] ? '<div class="warn">⚠ ' + L('Do this only after a soil test confirms it.', 'यह काम सिर्फ़ मिट्टी जांच से पुष्टि होने के बाद करें।') + '</div>' : '') +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:17px;flex:1 1 200px">' + tName(t) + '</b><span class="when">' + whenText(t) + '</span><span class="tag reported">' + L(RT[g.rt][0], RT[g.rt][1]) + '</span>' + (T[t].expert ? '<span class="tag suspected">' + L('Ask an expert first', 'पहले विशेषज्ञ से पूछें') + '</span>' : '') + '</div>' +
-        '<p class="m0">' + tShort(t) + '</p>' + (T[t].ferts ? '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><small class="note">' + L('Related fertilizers:', 'संबंधित खाद:') + '</small>' + T[t].ferts.map(k => '<span class="chipx">' + L(F[k][0], F[k][1]) + '</span>').join('') + '</div>' : '') +
+        '<p class="m0">' + tShort(t) + '</p>' + (T[t].ferts ? '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><small class="note">' + L('Related fertilizers (names only):', 'संबंधित खाद (सिर्फ़ नाम):') + '</small>' + T[t].ferts.map(k => '<span class="chipx">' + L(F[k][0], F[k][1]) + '</span>').join('') + '</div>' : '') +
         '<button class="btn s" data-how="' + t + '" style="align-self:flex-start">▶ ' + L('How to do it', 'कैसे करें') + '</button></div>').join('')).join('') + '</div>').join('')
     : (r.basis === 'none' ? empty('Do the soil assessment first to see treatments.', 'उपचार देखने के लिए पहले मिट्टी का आकलन करें।') : empty('No treatment to show — no problem was found.', 'दिखाने के लिए कोई उपचार नहीं — कोई समस्या नहीं मिली।')));
   /* 6 Fertilizer */
-  const soilRows = r.fert.filter(f => f.basis === 'soil_test'), genRows = r.genUsed, na = r.fert.filter(f => !f.basis);
-  const fr = (f, gen) => '<div class="fr"><b>' + L(NUT[f.n].en, NUT[f.n].hi) + '</b><span><b class="qty">' + f.row.qty + '</b> ' + NUT[f.n].unit + ' / ' + L('hectare', 'हेक्टेयर') + (f.row.qty === 0 ? ' <small class="note">(' + L('none needed', 'ज़रूरत नहीं') + ')</small>' : '') + '</span><span>' +
-    (gen ? '<span class="tag suspected">' + L('General', 'सामान्य') + '</span> <small class="note">' + L(...f.why) + '</small>' : '<span class="tag lab">' + L('Soil test', 'जांच आधारित') + '</span> <small class="note">' + L(...LIGHT[f.lab.cls].slice(1)) + ' · ' + f.row.code + '</small>') + '</span></div>';
-  b += sec(6, 's6', 'Fertilizer guidance', 'खाद की सलाह', (genRows.length ? '<div class="fwarn"><b>⚠ ' + L('General advice — use with caution', 'सामान्य सलाह — सावधानी से उपयोग करें') + '</b><p class="m0">' + (r.test ? L('These nutrients use general advice because the soil test could not be used for them: ' + genRows.map(f => NUT[f.n].en).join(', ') + '. Confirm with an expert before use.', 'इन पोषक तत्वों के लिए जांच का उपयोग नहीं हो सका, इसलिए सामान्य सलाह है: ' + genRows.map(f => NUT[f.n].hi).join(', ') + '। उपयोग से पहले विशेषज्ञ से पुष्टि करें।') : L(WARN.en, WARN.hi)) + '</p></div>' : '') +
-    '<p class="note m0">' + L('Recommendation for ', 'अनुशंसा: ') + L(...REC.crop) + ' · ' + L(...REC.scope) + '. ' + L('Sample quantities for the prototype.', 'प्रोटोटाइप की नमूना मात्रा।') + '</p>' +
-    (soilRows.length ? '<h3>' + L('Based on your soil test', 'आपकी मिट्टी जांच के आधार पर') + '</h3><div class="ft">' + soilRows.map(f => fr(f, false)).join('') + '</div>' : '') +
-    (genRows.length ? '<h3>' + L('General advice', 'सामान्य सलाह') + '</h3><div class="ft gen">' + genRows.map(f => fr(f, true)).join('') + '</div>' : '') +
-    (na.length ? '<div class="note">' + L('Not available: ', 'उपलब्ध नहीं: ') + na.map(f => L(NUT[f.n].en, NUT[f.n].hi) + ' (' + L(...f.why) + ')').join('; ') + '</div>' : '') +
-    '<div class="note">' + L('Your crop area is 1.36 acre; a total for your field is shown only when an approved area conversion is set up.', 'आपकी फसल 1.36 एकड़ में है; आपके खेत की कुल मात्रा तभी दिखेगी जब क्षेत्रफल बदलने का स्वीकृत तरीका तय होगा।') + '</div>' +
-    (r.products.length ? '<h3>' + L('Fertilizers related to your treatments', 'आपके उपचार से जुड़ी खाद') + '</h3><div class="prods">' + r.products.map(x => '<div class="pd"><span class="sw" style="background:' + F[x.k][2] + '"></span><div style="flex:1"><b>' + L(F[x.k][0], F[x.k][1]) + '</b><div class="note">' + L('For: ', 'किसके लिए: ') + x.for.map(tName).join(', ') + '</div></div>' + (x.conditional ? '<span class="tag suspected">' + L('Only after a soil test', 'सिर्फ़ जांच के बाद') + '</span>' : '<span class="tag lab">' + L('Can be used', 'उपयोग कर सकते हैं') + '</span>') + '</div>').join('') + '</div>' : '') +
-    '<div class="box soft">💬 ' + L('Product amount and cost: not available yet. Never add general and soil-test amounts together.', 'खाद (product) की मात्रा और खर्च: अभी उपलब्ध नहीं। सामान्य और जांच आधारित मात्रा कभी न जोड़ें।') + '</div>');
+  b += sec(6, 's6', 'Fertilizer guidance', 'खाद की सलाह', fertSection(r));
   /* 7 Next actions */
-  b += sec(7, 's7', 'Next actions', 'आगे क्या करें', '<div class="acts">' + (!r.test ? '<button class="btn" data-toast="addtest">⬆ ' + L('Add soil test (optional)', 'मिट्टी जांच जोड़ें (वैकल्पिक)') + '</button>' : '<button class="btn" data-toast="review">' + L('Review soil test', 'मिट्टी जांच देखें') + '</button>') +
-    '<button class="btn" data-toast="assess">' + (r.ans ? L('New assessment', 'नया आकलन') : L('Do soil assessment', 'मिट्टी का आकलन करें')) + '</button><button class="btn" data-toast="update">↻ ' + L('Update report', 'रिपोर्ट अपडेट करें') + '</button></div><p class="note m0">' + L('Not sure? Ask your agriculture expert or KVK.', 'शंका हो तो कृषि सलाहकार या KVK से पूछें।') + '</p>');
+  b += sec(7, 's7', 'Next actions', 'आगे क्या करें', '<div class="acts">' + (!r.test && !S.newTest ? '<button class="btn" data-form="1">⬆ ' + L('Add soil test (optional)', 'मिट्टी जांच जोड़ें (वैकल्पिक)') + '</button>' : '<button class="btn" data-form="1">' + L('Review soil test', 'मिट्टी जांच देखें') + '</button>') +
+    '<button class="btn" data-toast="assess">' + (r.ans ? L('New assessment', 'नया आकलन') : L('Do soil assessment', 'मिट्टी का आकलन करें')) + '</button>' +
+    (r.live ? '<button class="btn" data-refresh="1">↻ ' + L('Refresh', 'ताज़ा करें') + '</button>' : '<button class="btn" data-update="1">↻ ' + L('Update report', 'रिपोर्ट अपडेट करें') + '</button>') +
+    (!r.live && r.prod && r.prod.items.some(i => i.state === 'approved') ? '<button class="btn p" data-plan="1">' + (S.planSaved ? '✓ ' + L('Saved in my fertilizer plan', 'मेरी खाद योजना में सहेजा') : L('Save as my fertilizer plan', 'मेरी खाद योजना में सहेजें')) + '</button>' : '') +
+    '</div><p class="note m0">' + L('Not sure? Ask your agriculture expert or KVK.', 'शंका हो तो कृषि सलाहकार या KVK से पूछें।') + '</p>');
   /* 8 Technical */
   b += '<section class="sec" id="s8"><button class="techh" data-tech="1" aria-expanded="' + S.tech + '"><span class="sn">8</span>' + L('Technical details', 'तकनीकी जानकारी') + '<span style="margin-left:auto">' + (S.tech ? '▴' : '▾') + '</span></button>' + (S.tech ? tech(r) : '') + '</section>';
   return b;
 }
+function fertSection(r) {
+  if (S.conflict) return '<div class="fwarn"><b>⚠ ' + L('Fertilizer advice could not be chosen', 'खाद की सलाह तय नहीं हो सकी') + '</b><p class="m0">' + L('Two recommendations apply to your crop and conflict with each other. We do not pick one at random. Ask your agriculture expert or KVK.', 'आपकी फसल पर दो अनुशंसाएँ लागू होती हैं जो आपस में टकराती हैं। हम अपने से कोई एक नहीं चुनते। कृषि सलाहकार या KVK से पूछें।') + '</p></div>' +
+    '<p class="note m0">' + L('Problems and treatments above are not affected.', 'ऊपर की समस्याएँ और उपचार इससे प्रभावित नहीं हैं।') + '</p>';
+  const soilRows = r.fert.filter(f => f.basis === 'soil_test'), genRows = r.genUsed, na = r.fert.filter(f => !f.basis);
+  const fr = (f, gen) => '<div class="fr"><b>' + nName(f.n) + '</b><span>' + (f.row.qty === 0 ? '<b>' + L('No extra needed', 'ज़रूरत नहीं') + '</b>' :
+      '<b class="qty">' + f.row.qty + '</b> ' + NUT[f.n].unit + ' / ' + L('ha', 'हेक्टेयर') + '<small>' + L('Your crop: about ', 'आपकी फसल: लगभग ') + kg(f.row.qty * CROP_HA) + ' ' + NUT[f.n].unit + '</small>') + '</span><span>' +
+    (gen ? '<span class="tag suspected">' + L('General', 'सामान्य') + '</span> <small class="note">' + L(...f.why) + '</small>' : '<span class="tag lab">' + L('Soil test', 'जांच आधारित') + '</span> <small class="note">' + L(...LIGHT[f.lab.cls].slice(1)) + ' · ' + f.row.code + '</small>') + '</span></div>';
+  let b = '';
+  if (genRows.length) b += '<div class="fwarn"><b>⚠ ' + L('General advice — use with caution', 'सामान्य सलाह — सावधानी से उपयोग करें') + '</b><p class="m0">' + (r.used ? L('These nutrients use general advice because the soil test could not be used for them: ' + genRows.map(f => NUT[f.n].en).join(', ') + '. Confirm with an expert before use.', 'इन पोषक तत्वों के लिए जांच का उपयोग नहीं हो सका, इसलिए सामान्य सलाह है: ' + genRows.map(f => NUT[f.n].hi).join(', ') + '। उपयोग से पहले विशेषज्ञ से पुष्टि करें।') : L(WARN.en, WARN.hi)) + '</p></div>';
+  b += '<p class="note m0">' + L('Recommendation for ', 'अनुशंसा: ') + L(...REC.crop) + ' · ' + L(...REC.scope) + ' · #' + REC.id + '. ' + L('Sample values for the prototype.', 'प्रोटोटाइप के नमूना मान।') + '</p>';
+  b += '<h3>① ' + L('Nutrients your crop needs', 'आपकी फसल को कितने पोषक तत्व चाहिए') + '</h3>';
+  if (soilRows.length) b += '<div class="glabel">' + L('Based on your soil test', 'आपकी मिट्टी जांच के आधार पर') + '</div><div class="ft">' + soilRows.map(f => fr(f, false)).join('') + '</div>';
+  if (genRows.length) b += '<div class="glabel">' + L('General advice', 'सामान्य सलाह') + '</div><div class="ft gen">' + genRows.map(f => fr(f, true)).join('') + '</div>';
+  if (na.length) b += '<div class="na">' + na.map(f => '<div>✕ <b>' + nName(f.n) + '</b> — ' + L(...f.why) + '</div>').join('') + '</div>';
+  /* products */
+  const P = r.prod, single = P.items.filter(i => !i.alt), alts = P.items.filter(i => i.alt);
+  const amt = i => i.state === 'approved' ? '<div class="amt">' + L('About ', 'लगभग ') + '<b>' + kg(i.ha * CROP_HA) + ' kg</b> ' + L('for your 1.36 acre crop', 'आपकी 1.36 एकड़ फसल के लिए') + ' <small>(' + kg(i.ha) + ' kg/' + L('ha', 'हेक्टेयर') + ')</small></div>' :
+    '<div class="amt na2">' + L('Amount not shown — mixed basis needs expert confirmation', 'मात्रा नहीं दिखाई — अलग-अलग आधार, विशेषज्ञ की पुष्टि ज़रूरी') + '</div>';
+  const stTag = i => i.state === 'approved' ? '<span class="tag lab">' + L('Approved amount', 'स्वीकृत मात्रा') + '</span>' + (i.basis === 'general' ? ' <span class="tag suspected">' + L('From general advice', 'सामान्य सलाह से') + '</span>' : '') : '<span class="tag reported">' + L('Product information only', 'सिर्फ़ खाद की जानकारी') + '</span>';
+  const card = i => '<div class="pc2"><span class="sw" style="background:' + PROD[i.k].c + '"></span><div style="flex:1;min-width:0"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="font-size:17px">' + prName(i.k) + '</b>' + stTag(i) + '</div>' +
+    '<div class="note">' + L('Gives: ', 'देता है: ') + i.for.map(nName).join(', ') + (i.also.length ? ' · <b>' + L('also gives ', 'साथ में ') + i.also.map(n => L(NUT[n].en, NUT[n].hi).split(' ')[0]).join(', ') + L('', ' भी देता है') + '</b>' : '') + '</div>' + amt(i) + (i.note ? '<div class="note">' + L(...i.note) + '</div>' : '') + '</div></div>';
+  b += '<h3>② ' + L('Fertilizers to use', 'कौन सी खाद डालें') + '</h3>';
+  if (P.items.length) b += single.map(card).join('') + (alts.length ? '<div class="altg"><div class="altl">' + L('Zinc: use <b>any one</b> of these', 'जिंक: इनमें से <b>कोई एक</b> लें') + '</div>' + alts.map(card).join('<div class="or">' + L('or', 'या') + '</div>') + '</div>' : '');
+  else b += empty('No fertilizer product to suggest.', 'सुझाने के लिए कोई खाद नहीं।');
+  if (P.zero.length) b += '<div class="note">' + P.zero.map(n => L('No extra ' + NUT[n].en + ' needed.', NUT[n].hi + ' की अतिरिक्त ज़रूरत नहीं।')).join(' ') + '</div>';
+  /* timing */
+  const sow = fmt(SOWING), cri = fmt(new Date(SOWING.getTime() + 21 * 864e5));
+  const trows = [];
+  P.items.filter(i => i.state === 'approved' && (!i.alt || i.k === 'znso4')).forEach(i => i.timing.forEach(([k, frac]) => trows.push({k, i, frac})));
+  b += '<h3>③ ' + L('When to apply', 'कब डालें') + '</h3>';
+  if (trows.length) {
+    const grp = {basal:[L('At sowing (basal)', 'बुवाई के समय (बेसल)'), L('Around ' + sow, sow + ' के आसपास')], cri:[L('First irrigation (crown root stage, ~21 days)', 'पहली सिंचाई (क्राउन रूट अवस्था, ~21 दिन)'), L('Around ' + cri, cri + ' के आसपास')]};
+    b += '<div class="tl">' + Object.keys(grp).map(k => { const rs = trows.filter(x => x.k === k); if (!rs.length) return '';
+      return '<div class="tlr"><div class="tlh"><b>' + grp[k][0] + '</b><small>' + grp[k][1] + '</small></div>' + rs.map(x => '<div>• ' + (x.i.alt ? L('Zinc sulphate (or the other zinc option)', 'जिंक सल्फेट (या दूसरा जिंक विकल्प)') : prName(x.i.k)) + ' — <b>' + kg(x.i.ha * CROP_HA * x.frac) + ' kg</b>' + (x.frac < 1 ? ' <small class="note">(' + L('half', 'आधी') + ')</small>' : '') + '</div>').join('') + '</div>'; }).join('') + '</div>';
+  }
+  const noTime = P.items.filter(i => i.state !== 'approved');
+  if (noTime.length) b += '<div class="note">' + noTime.map(i => prName(i.k)).join(', ') + ': ' + L('timing needs confirmation.', 'समय की पुष्टि ज़रूरी।') + '</div>';
+  b += '<p class="note m0">' + L('Nothing is added to your crop timeline automatically.', 'आपकी फसल समय-सारणी में अपने-आप कुछ नहीं जुड़ता।') + '</p>';
+  /* applied, precautions, treatment products */
+  b += '<div class="note">' + L('Already applied: no fertilizer activity is recorded yet, so nothing was subtracted.', 'पहले डाली खाद: अभी कोई खाद गतिविधि दर्ज नहीं, इसलिए कुछ घटाया नहीं गया।') + '</div>';
+  b += '<h3>④ ' + L('Take care', 'ध्यान रखें') + '</h3><div class="carebox">' + FERT_PREC.map(p => '⚠ ' + L(...p)).join('<br>') + '</div>';
+  if (r.tprod.length) b += '<h3>⑤ ' + L('Fertilizers related to your treatments', 'आपके उपचार से जुड़ी खाद') + '</h3><div class="prods">' + r.tprod.map(x => '<div class="pd"><span class="sw" style="background:' + F[x.k][2] + '"></span><div style="flex:1"><b>' + L(F[x.k][0], F[x.k][1]) + '</b><div class="note">' + L('For: ', 'किसके लिए: ') + x.for.map(tName).join(', ') + (x.shared ? ' · <b>' + L('also listed above', 'ऊपर भी दिखाया') + '</b>' : '') + '</div></div>' + (x.conditional ? '<span class="tag suspected">' + L('Only after a soil test', 'सिर्फ़ जांच के बाद') + '</span>' : '<span class="tag lab">' + L('Can be used', 'उपयोग कर सकते हैं') + '</span>') + '</div>').join('') + '</div><p class="note m0">' + L('Amounts for treatment products come from your expert or soil test card.', 'उपचार वाली खाद की मात्रा विशेषज्ञ या मिट्टी जांच कार्ड से लें।') + '</p>';
+  return b;
+}
 function tech(r) {
-  return '<div class="techb">' + (r.test ? '<h3>' + L('Measurements', 'माप') + '</h3><div class="tt2"><div class="th2"><span>Parameter</span><span>Value</span><span>Unit · method</span><span>Standard · status</span></div>' +
-      r.lab.map(x => '<div><span>' + x.p + '</span><span>' + (x.v || '—') + '</span><span>' + (x.u || '—') + ' · ' + (x.method || 'unknown') + '</span><span>' + (x.code || '—') + ' · ' + (x.cls || x.state) + (x.confirmed === false ? ' (confirmed_at NULL)' : '') + '</span></div>').join('') + '</div>' : '') +
+  return '<div class="techb">' + (r.test ? '<h3>' + L('Measurements', 'माप') + '</h3><div class="tt2"><div class="th2"><span>Parameter</span><span>Value</span><span>Unit · basis · method</span><span>Standard · status</span></div>' +
+      r.lab.map(x => '<div><span>' + x.p + '</span><span>' + (x.v || '—') + '</span><span>' + (x.u || '—') + ' · ' + (x.basis || '—') + ' · ' + (x.method || 'unknown') + '</span><span>' + (x.code || '—') + ' · ' + (x.cls || x.state) + (x.confirmed === false ? ' (confirmed_at NULL)' : '') + '</span></div>').join('') + '</div>' : '') +
     '<h3>' + L('Matched rules', 'मिले नियम') + '</h3><p class="m0 note">' + (r.findings.map(f => f.p + ': ' + f.rules.join(', ') + ' (' + f.evAll.join(', ') + ')').join(' · ') || '—') + '</p>' +
-    '<h3>' + L('Fertilizer recommendation', 'खाद अनुशंसा') + '</h3><p class="m0 note">fertilizer_recommendations #' + REC.id + ' · rows used: ' + r.fert.filter(f => f.row).map(f => f.n + '=' + f.row.status + (f.row.code ? '/' + f.row.code : '')).join(', ') + '</p>' +
-    '<p class="m0 note">' + L('Standard ranges in this prototype are samples. Real ranges come from config/soil_test_standards.php.', 'प्रोटोटाइप की ranges नमूना हैं। असली ranges config/soil_test_standards.php से आती हैं।') + ' · ' + L('Generated', 'बनी') + ' ' + fmt(r.at) + '</p></div>';
+    '<h3>' + L('Fertilizer recommendation', 'खाद अनुशंसा') + '</h3><p class="m0 note">' + (S.conflict ? 'conflict: 2 equally specific parents' : 'fertilizer_recommendations #' + REC.id + ' · rows used: ' + r.fert.filter(f => f.row).map(f => f.n + '=' + f.row.status + (f.row.code ? '/' + f.row.code : '')).join(', ') + ' · allocation: sample rule (DAP→P, credit N; urea→N; MOP→K; ZnSO4 alternatives) · area 1.36 acre = ' + CROP_HA + ' ha') + '</p>' +
+    '<p class="m0 note">' + (r.live ? 'live report (not stored)' : 'saved report · version ' + r.ver) + ' · ' + L('Ranges, quantities, compositions and timing in this prototype are samples.', 'प्रोटोटाइप की ranges, मात्रा, संरचना और समय नमूना हैं।') + '</p></div>';
 }
 function renderReport() {
   const r = S.rep;
-  $('dlg').innerHTML = '<div class="dh"><div style="flex:1"><div id="dT" style="font-size:19px;font-weight:700">' + L('Soil health report', 'मिट्टी की रिपोर्ट') + '</div><div class="note">' + L('Wheat · Mall 9 Bigha', 'गेहूं · Mall 9 Bigha') + '</div></div><button class="x" id="close" aria-label="Close">×</button></div><div class="db">' + summary(r) + sections(r) + '</div>';
+  $('dlg').innerHTML = '<div class="dh"><div style="flex:1"><div id="dT" style="font-size:19px;font-weight:700">' + L('Soil health report', 'मिट्टी की रिपोर्ट') + '</div><div class="note">' +
+    (r.live ? '<span class="live">● ' + L('Live report — uses your latest information', 'लाइव रिपोर्ट — आपकी नई जानकारी से बनती है') + '</span>' : L('Version ' + r.ver + ' · ' + fmt(r.at), 'संस्करण ' + r.ver + ' · ' + fmt(r.at))) + '</div></div><button class="x" id="close" aria-label="Close">×</button></div><div class="db">' +
+    (r.newer ? '<div class="banner"><span style="flex:1"><b>' + L('New information is available', 'नई जानकारी उपलब्ध है') + '</b><br><span class="note">' + L('Your new soil test can be used. Update your report.', 'आपकी नई मिट्टी जांच इस्तेमाल हो सकती है। रिपोर्ट अपडेट करें।') + '</span></span><button class="btn p s" data-update="1">' + L('Update report', 'रिपोर्ट अपडेट करें') + '</button></div>' : '') +
+    summary(r) + sections(r) + '</div>';
 }
 
-/* ===== How-to sheet ===== */
+/* ===== Sheets: how-to, plan confirm, soil test form ===== */
+function openSheet(html) { $('sh').innerHTML = html; $('sheet').classList.add('open'); const f = $('sh').querySelector('button'); f && f.focus(); }
+const closeSheet = () => $('sheet').classList.remove('open');
+const shHead = (en, hi) => '<div style="display:flex;gap:10px;align-items:flex-start"><h2 id="sT" style="flex:1">' + L(en, hi) + '</h2><button class="x" data-sclose="1" aria-label="Close">×</button></div>';
 function howTo(t) {
   const r = S.rep, ag = AG(t), pr = PREC(t);
-  $('sh').innerHTML = '<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><span class="when">' + whenText(t) + '</span><h2 id="sT" style="margin-top:6px">' + tName(t) + '</h2></div><button class="x" data-sclose="1" aria-label="Close">×</button></div>' +
+  openSheet('<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><span class="when">' + whenText(t) + '</span><h2 id="sT" style="margin-top:6px">' + tName(t) + '</h2></div><button class="x" data-sclose="1" aria-label="Close">×</button></div>' +
     (r.conditional[t] ? '<div class="warn">⚠ ' + L('Do this only after a soil test confirms it.', 'यह काम सिर्फ़ मिट्टी जांच से पुष्टि होने के बाद करें।') + '</div>' : '') +
     '<p class="m0">' + tShort(t) + '</p><div class="guide">' + esc(LL(ag)) + '</div><div class="ph">' + L('treatment photos', 'उपचार की फ़ोटो') + '</div>' +
     '<div class="carebox">⚠ <b>' + L('Take care:', 'ध्यान रखें:') + '</b> ' + esc(LL(pr)) + '</div>' +
     (T[t].ferts ? '<div><small class="note">' + (r.conditional[t] ? L('Possible products after a soil test:', 'जांच के बाद संभावित खाद:') : L('You can use any one of these:', 'इनमें से कोई एक ले सकते हैं:')) + '</small><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' + T[t].ferts.map(k => '<span class="chipx">' + L(F[k][0], F[k][1]) + '</span>').join('') + '</div></div>' : '') +
     '<div class="note">' + L('Amount: ask your soil test card or an expert.', 'मात्रा: मिट्टी जांच कार्ड या विशेषज्ञ से पूछें।') + '</div>' +
-    '<div style="display:flex;gap:8px"><button class="btn" data-speakt="' + t + '" style="flex:1">🔊 ' + L('Listen', 'सुनें') + '</button><button class="btn p" data-sclose="1" style="flex:1">' + L('OK', 'ठीक है') + '</button></div>';
-  $('sheet').classList.add('open'); $('sh').querySelector('button').focus();
+    '<div style="display:flex;gap:8px"><button class="btn" data-speakt="' + t + '" style="flex:1">🔊 ' + L('Listen', 'सुनें') + '</button><button class="btn p" data-sclose="1" style="flex:1">' + L('OK', 'ठीक है') + '</button></div>');
 }
-const closeSheet = () => $('sheet').classList.remove('open');
+function planSheet() {
+  const items = S.rep.prod.items.filter(i => i.state === 'approved' && (!i.alt || i.k === 'znso4'));
+  openSheet(shHead('Save as my fertilizer plan?', 'मेरी खाद योजना में सहेजें?') + '<p class="m0">' + L('These will be saved. Nothing is added to the timeline unless you choose.', 'ये सहेजे जाएँगे। आप न चाहें तो समय-सारणी में कुछ नहीं जुड़ेगा।') + '</p>' +
+    '<div class="ft">' + items.map(i => '<div class="fr"><b>' + prName(i.k) + '</b><span><b>' + kg(i.ha * CROP_HA) + ' kg</b></span><span class="note">' + (i.timing.length > 1 ? L('2 times', '2 बार') : L('at sowing', 'बुवाई के समय')) + '</span></div>').join('') + '</div>' +
+    '<div style="display:flex;gap:8px"><button class="btn q" data-sclose="1" style="flex:1">' + L('Cancel', 'रद्द करें') + '</button><button class="btn p" id="planOk" style="flex:1">' + L('Save plan', 'योजना सहेजें') + '</button></div>');
+}
+/* Soil Test review form: one Confirm & Save for the whole reviewed form */
+function startForm() {
+  const prev = S.test || S.newTest;
+  S.form = LAB_ORDER.map(p => { const r = prev && prev.results.find(x => x.p === p);
+    if (r) return {p, v:r.v, u:r.u, basis:r.basis || '', method:r.method || ''};
+    const ex = FULL.find(x => x.p === p);  /* "extracted" values: potassium method missing on the report */
+    return {p, v:prev ? '' : ex.v, u:prev ? STD[p].unit : ex.u, basis:prev ? '' : (ex.basis || ''), method:prev ? '' : (p === 'potassium' ? '' : ex.method)}; });
+  S.openD = {}; renderForm();
+}
+function renderForm() {
+  const row = (r, i) => {
+    const d = !!S.openD[i], miss = r.v && ((BASIS_OPTS[r.p] && !r.basis) || !r.method);
+    return '<div class="frw"><div class="frh"><label for="v' + i + '"><b>' + L(...PSN[r.p]) + '</b></label>' +
+      '<div class="frc"><input class="fld" id="v' + i + '" data-fv="' + i + '" value="' + esc(r.v) + '" inputmode="decimal" placeholder="' + L('blank', 'खाली') + '"><select class="fld" data-fu="' + i + '" aria-label="unit">' + UNIT_OPTS[r.p].map(u => '<option' + (u === r.u ? ' selected' : '') + '>' + u + '</option>').join('') + '</select></div></div>' +
+      '<button class="lnk" data-fd="' + i + '" aria-expanded="' + d + '">' + (d ? '▴ ' : '▾ ') + L('More details from your report', 'रिपोर्ट से और जानकारी') + (miss ? ' <span class="tag suspected">' + L('some not written', 'कुछ नहीं लिखा') + '</span>' : '') + '</button>' +
+      (d ? '<div class="fdet">' + (BASIS_OPTS[r.p] ? '<label class="note">' + L('Reported as', 'किस रूप में लिखा है') + '<select class="fld" data-fb="' + i + '"><option value="">' + L('Not written on report', 'रिपोर्ट में नहीं लिखा') + '</option>' + BASIS_OPTS[r.p].map(([c, e, h]) => '<option value="' + c + '"' + (c === r.basis ? ' selected' : '') + '>' + L(e, h) + '</option>').join('') + '</select></label>' : '') +
+        '<label class="note">' + L('Test method', 'जांच का तरीका') + '<select class="fld" data-fm="' + i + '"><option value="">' + L('Not written on report', 'रिपोर्ट में नहीं लिखा') + '</option>' + Object.keys(METHOD_LABEL).map(c => '<option value="' + c + '"' + (c === r.method ? ' selected' : '') + '>' + L(...METHOD_LABEL[c]) + '</option>').join('') + '</select></label>' +
+        '<p class="note m0">' + L('These details help us compare your values. If your report does not show them, leave “Not written”.', 'इनसे आपके मानों की तुलना हो पाती है। रिपोर्ट में न लिखा हो तो “नहीं लिखा” ही रहने दें।') + '</p></div>' : '') + '</div>';
+  };
+  openSheet(shHead('Soil test — check values', 'मिट्टी जांच — मान जाँचें') + '<p class="m0 note">' + L('Values were read from your report (sample). Check each one with the paper.', 'मान आपकी रिपोर्ट से पढ़े गए हैं (नमूना)। हर मान कागज़ से मिलाएँ।') + '</p>' + S.form.map(row).join('') +
+    '<div class="cfmnote">' + L('Please check all values with your report before saving.', 'सहेजने से पहले सभी मान अपनी रिपोर्ट से मिलाकर देखें।') + '</div>' +
+    '<div style="display:flex;gap:8px"><button class="btn q" data-sclose="1" style="flex:1">' + L('Cancel', 'रद्द करें') + '</button><button class="btn p" id="cfmSave" style="flex:2">✓ ' + L('Confirm & Save', 'पुष्टि करें और सहेजें') + '</button></div>');
+}
+function confirmSave() {
+  const rows = S.form.filter(r => r.v.trim() !== '').map(r => ({p:r.p, v:r.v.trim(), u:r.u, basis:r.basis || null, method:r.method || null, confirmed:true}));  /* blanks never sent */
+  const t = TEST(rows); t.at = new Date();
+  closeSheet();
+  if (S.ans) { S.newTest = t; toast(L('Soil test saved. Your report can now be updated.', 'मिट्टी जांच सहेजी गई। अब रिपोर्ट अपडेट की जा सकती है।')); }
+  else { S.test = t; toast(L('Soil test saved. Live report refreshed.', 'मिट्टी जांच सहेजी गई। लाइव रिपोर्ट ताज़ा हो गई।')); }
+  refresh();
+}
 function speak(text) {
   try { if (!('speechSynthesis' in window)) throw 0; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = S.lang === 'hi' ? 'hi-IN' : 'en-IN'; speechSynthesis.speak(u); }
   catch (e) { toast(L('Voice is not available on this phone.', 'इस फ़ोन पर आवाज़ उपलब्ध नहीं है।')); }
@@ -592,11 +745,11 @@ function listenText() {
 /* ===== Events ===== */
 const isOpen = () => $('ov').classList.contains('open');
 function refresh() { S.rep = build(); renderActivity(); if (isOpen()) { const y = $('ov').scrollTop; renderReport(); $('ov').scrollTop = y; } }
-const TOASTS = {prev:['Opens the previous report version.', 'पिछली रिपोर्ट खुलेगी।'], addtest:['Opens the Soil Test Smart Action. Try "Both" at the top.', 'मिट्टी जांच Smart Action खुलेगा। ऊपर "Both" चुनकर देखें।'],
-  review:['Opens your saved soil test.', 'आपकी सहेजी जांच खुलेगी।'], assess:['Opens the Soil Assessment.', 'मिट्टी आकलन खुलेगा।'], update:['Your report is already up to date.', 'आपकी रिपोर्ट पहले से नई है।']};
+function scenario(k) { const sc = SCN[k]; S.scn = k; S.ans = sc.ans; S.test = sc.test; S.conflict = !!sc.conflict; S.newTest = null; S.ver = 1; S.planSaved = false; S.openP = {}; S.tech = false; refresh(); }
+const TOASTS = {prev:['Opens the previous report version.', 'पिछली रिपोर्ट खुलेगी।'], assess:['Opens the Soil Assessment.', 'मिट्टी आकलन खुलेगा।']};
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.scn) { S.scn = d.scn; S.openP = {}; S.tech = false; document.querySelectorAll('[data-scn]').forEach(x => x.setAttribute('aria-pressed', x === b)); refresh(); if (isOpen()) $('ov').scrollTop = 0; }
+  if (d.scn) { document.querySelectorAll('[data-scn]').forEach(x => x.setAttribute('aria-pressed', x === b)); scenario(d.scn); if (isOpen()) $('ov').scrollTop = 0; }
   else if (d.lang) { S.lang = d.lang; document.querySelectorAll('[data-lang]').forEach(x => x.setAttribute('aria-pressed', x === b)); closeSheet(); refresh(); }
   else if (d.open) { renderReport(); $('ov').classList.add('open'); $('ov').scrollTop = 0; $('close').focus(); }
   else if (b.id === 'close') { $('ov').classList.remove('open'); try { speechSynthesis.cancel(); } catch (x) {} }
@@ -606,13 +759,29 @@ document.addEventListener('click', e => {
   else if (d.tech) { S.tech = !S.tech; refresh(); }
   else if (d.jump) $(d.jump).scrollIntoView({block:'start', behavior:'smooth'});
   else if (d.toast) toast(L(...TOASTS[d.toast]));
+  else if (d.update) {
+    if (S.newTest) { S.test = S.newTest; S.newTest = null; S.ver++; S.planSaved = false; refresh(); $('ov').scrollTop = 0; toast(L('Your report has been updated (version ' + S.ver + ').', 'आपकी रिपोर्ट अपडेट हो गई (संस्करण ' + S.ver + ')।')); }
+    else toast(L('Your report is already up to date.', 'आपकी रिपोर्ट पहले से नई है।'));
+  }
+  else if (d.refresh) { refresh(); toast(L('Refreshed with your latest information.', 'आपकी नई जानकारी से ताज़ा किया गया।')); }
+  else if (d.plan) { if (S.planSaved) toast(L('This plan is already saved.', 'यह योजना पहले से सहेजी है।')); else planSheet(); }
+  else if (b.id === 'planOk') { b.disabled = true; S.planSaved = true; closeSheet(); refresh(); toast(L('Saved in your fertilizer plan.', 'आपकी खाद योजना में सहेजा गया।')); }
+  else if (d.form) startForm();
+  else if (d.fd) { S.openD[d.fd] = !S.openD[d.fd]; const y = $('sh').scrollTop; renderForm(); $('sh').scrollTop = y; }
+  else if (b.id === 'cfmSave') confirmSave();
   else if (d.speak) speak(listenText());
   else if (d.speakt) speak(tName(d.speakt) + '. ' + LL(AG(d.speakt)).replace(/\n/g, ' ') + ' ' + LL(PREC(d.speakt)));
 });
+document.addEventListener('input', e => { const t = e.target, d = t.dataset; if (d.fv !== undefined) S.form[+d.fv].v = t.value; });
+document.addEventListener('change', e => { const t = e.target, d = t.dataset;
+  if (d.fu !== undefined) S.form[+d.fu].u = t.value; else if (d.fb !== undefined) S.form[+d.fb].basis = t.value;
+  else if (d.fm !== undefined) S.form[+d.fm].method = t.value;
+  if (d.fb !== undefined || d.fm !== undefined) { const y = $('sh').scrollTop; renderForm(); $('sh').scrollTop = y; } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('sheet').classList.contains('open')) closeSheet(); else $('ov').classList.remove('open'); } });
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 const setDH = () => document.documentElement.style.setProperty('--dh', document.querySelector('.demo').offsetHeight + 'px'); setDH(); addEventListener('resize', setDH);
-refresh();
+scenario('assess');
+
 }
 </script>
 </body>

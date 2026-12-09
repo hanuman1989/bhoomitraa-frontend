@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type {
   SoilReportEvidence,
   SoilReportFinding,
+  SoilReportLight,
   SoilReportSummary,
 } from "@/types/account/cropTimeline";
 import { useReportText } from "./soilReportText";
@@ -43,7 +44,25 @@ const evidenceTones: Record<SoilReportEvidence, ReportChipTone> = {
   lab_supported: "success",
   reported: "warning",
   suspected: "info",
+  requires_confirmation: "orange",
 };
+
+const lightTones: Record<SoilReportLight, string> = {
+  red: "bg-error-500",
+  yellow: "bg-warning-400",
+  green: "bg-success-500",
+  grey: "bg-gray-400 dark:bg-gray-500",
+};
+
+/** A status colour; the word beside it says the status. */
+export function LightDot({ light }: { light: SoilReportLight }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-block size-3 shrink-0 rounded-full ${lightTones[light] ?? lightTones.grey}`}
+    />
+  );
+}
 
 const priorityTones: Record<SoilReportFinding["priority"], ReportChipTone> = {
   critical: "error",
@@ -52,7 +71,7 @@ const priorityTones: Record<SoilReportFinding["priority"], ReportChipTone> = {
   low: "gray",
 };
 
-/** Reported by you / Possible / Confirmed by soil test. */
+/** Reported by you / Possible / Confirmed by soil test / Needs confirmation. */
 export function EvidenceChip({
   finding,
 }: {
@@ -66,7 +85,11 @@ export function EvidenceChip({
   );
 }
 
-export function PriorityChip({ finding }: { finding: SoilReportFinding }) {
+export function PriorityChip({
+  finding,
+}: {
+  finding: Pick<SoilReportFinding, "priority" | "priority_label">;
+}) {
   const text = useReportText();
   return (
     <ReportChip tone={priorityTones[finding.priority] ?? "gray"}>

@@ -6,7 +6,6 @@ import toast from "react-hot-toast";
 import PageBreadcrumb from "@/components/admin/common/PageBreadCrumb";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { MapLayersIcon, PlusIcon } from "@/icons";
-import { getSoilProblemRule } from "@/actions/admin/soilProblemRules";
 import { cn } from "@/utils";
 import type {
   SoilProblemOption,
@@ -82,19 +81,9 @@ export default function SoilProblemRulesManager({
     if (created) setSelection([]);
     if (tab !== "rules") router.push(basePath, { scroll: false });
   }
-  async function editRule(rule: SoilProblemRule) {
-    if (rule.permissions.can_edit) {
-      setDialog({ rule, draft: draftFromRule(rule, "edit") });
-      return;
-    }
-    if (!rule.next_revision_id) return;
-    // A verified rule with an open revision is edited through that revision.
-    const result = await getSoilProblemRule(rule.next_revision_id);
-    if (!result.success || !result.data) {
-      toast.error(result.message || t("feedback.loadFailed"));
-      return;
-    }
-    setDialog({ rule: result.data, draft: draftFromRule(result.data, "edit") });
+  function editRule(rule: SoilProblemRule) {
+    if (!rule.permissions.can_edit) return;
+    setDialog({ rule, draft: draftFromRule(rule, "edit") });
   }
   function duplicateRule(rule: SoilProblemRule) {
     setDialog({ rule, draft: draftFromRule(rule, "duplicate") });

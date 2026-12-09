@@ -39,7 +39,6 @@ export function createDraft(
     evidenceChanged: false,
     source: null,
     sourceReference: "",
-    updatedAt: null,
     tryIt: {},
     dirty: false,
   };
@@ -60,7 +59,6 @@ export function draftFromRule(
     evidence: rule.evidence_status,
     source: rule.source,
     sourceReference: rule.source_reference ?? "",
-    updatedAt: edit ? rule.updated_at : null,
   };
 }
 
@@ -97,7 +95,6 @@ export function toRuleInput(
     evidence_status: draft.evidence,
     source_id: draft.source?.id ?? null,
     source_reference: draft.sourceReference.trim() || null,
-    ...(draft.updatedAt !== null && { updated_at: draft.updatedAt }),
   };
 }
 

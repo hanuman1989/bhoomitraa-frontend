@@ -185,6 +185,7 @@ function parameter(code, group, extra = {}) {
     units: units("ppm", "mg_kg"),
     default_unit: "ppm",
     basis_options: [],
+    method_options: [],
     max: 1000000,
     max_decimals: 6,
     ...extra,
@@ -458,9 +459,11 @@ test("the review is filled only with values that were read; the rest stay blank 
   const form = load(shared + "soilTestForm.ts");
   const drafts = form.draftsFromReading(parameters, [
     candidate("soil_ph", "8.40", { unit_code: "unitless" }),
+    // The basis and method are prefilled as read, to check and edit.
     candidate("phosphorus", "35.00", {
       unit_code: "kg_ha",
       reporting_basis: "p",
+      test_method: "Olsen's method",
     }),
     // A unit that was not read stays "Unit not known".
     candidate("potassium", "280"),
@@ -473,30 +476,26 @@ test("the review is filled only with values that were read; the rest stay blank 
   assert.deepEqual(clone(drafts), {
     soil_ph: { value: "8.40", unit: "", basis: "", method: "" },
     nitrogen: { value: "", unit: "kg_ha", basis: "", method: "" },
-    phosphorus: { value: "35.00", unit: "kg_ha", basis: "p", method: "" },
+    phosphorus: {
+      value: "35.00",
+      unit: "kg_ha",
+      basis: "p",
+      method: "Olsen's method",
+    },
     potassium: { value: "280", unit: "", basis: "", method: "" },
     zinc: { value: "", unit: "ppm", basis: "", method: "" },
     boron: { value: "", unit: "ppm", basis: "", method: "" },
   });
+  // Confirm & Save sends every filled value; a detail not written is left out.
   assert.deepEqual(clone(form.newResults(drafts)), {
-    soil_ph: {
-      reported_value: "8.40",
-      unit_code: null,
-      reporting_basis: null,
-      test_method: null,
-    },
+    soil_ph: { reported_value: "8.40", unit_code: null },
     phosphorus: {
       reported_value: "35.00",
       unit_code: "kg_ha",
       reporting_basis: "p",
-      test_method: null,
+      test_method: "Olsen's method",
     },
-    potassium: {
-      reported_value: "280",
-      unit_code: null,
-      reporting_basis: null,
-      test_method: null,
-    },
+    potassium: { reported_value: "280", unit_code: null },
   });
 
   // Report details: read values prefilled, blank ones sent as null, errors per field.
@@ -584,6 +583,7 @@ test("review mode is the same form with the review wording, a hint per read fiel
   const Field = load(shared + "SoilTestParameterField.tsx", {
     react: { useState: (value) => [value, () => {}] },
     "next-intl": intl,
+    "@/icons": icons,
     "../../../crops/_components/CropUi": cropUi,
     "./SoilTestParameterIcon": "SoilTestParameterIcon",
   }).default;
@@ -1055,7 +1055,13 @@ test("the dialog has the three reading screens, mobile-sized footers, and nothin
     "extraction-failed",
   ])
     assert.match(dialog, new RegExp(`case "${view}"`), view);
-  assert.match(dialog, /t\("review\.verifyAndSave"\)/);
+  // One Confirm & Save for the review, with the check-all line above it.
+  assert.match(
+    dialog,
+    /case "extraction-review":\s+return \(\s+<div[^>]*>\s+\{checkLine\}/,
+  );
+  assert.match(dialog, /t\("confirmAndSave"\)/);
+  assert.doesNotMatch(dialog, /verifyAndSave|t\("saveResults"\)/);
   assert.match(dialog, /mode="review"/);
   // Try again and Enter Manually follow the API's permissions.
   assert.match(dialog, /state\?\.can_retry &&/);

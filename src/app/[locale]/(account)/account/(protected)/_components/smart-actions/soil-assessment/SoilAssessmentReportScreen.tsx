@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowRightIcon, TimeIcon } from "@/icons";
-import type { SoilAssessmentTarget } from "@/types/account/cropTimeline";
+import type { SoilReportTreatment } from "@/types/account/cropTimeline";
 import TimelineDialogShell from "../../../crop-timeline/_components/TimelineDialogShell";
 import CropConfirmDialog from "../../../crops/_components/CropConfirmDialog";
 import {
@@ -10,6 +10,10 @@ import {
   cropButton,
   cropPrimary,
 } from "../../../crops/_components/CropUi";
+import SoilReportHowTo, {
+  howToListenText,
+} from "../soil-report/SoilReportHowTo";
+import SoilReportListenButton from "../soil-report/SoilReportListenButton";
 import {
   SoilReportFailed,
   SoilReportPreparing,
@@ -19,22 +23,63 @@ import SoilReportView from "../soil-report/SoilReportView";
 import { useReportText } from "../soil-report/soilReportText";
 import {
   useSoilReport,
+  type SoilReportSource,
   type SoilReportStart,
 } from "../soil-report/useSoilReport";
 
-const footerButton = "min-h-11 flex-1 sm:flex-none";
+const footerButton = "min-h-12 flex-1 sm:flex-none";
 
 /**
- * One assessment's soil report as a screen of the Soil Assessment dialog,
- * stacked over the screen that opened it (which keeps its scroll position).
- * It loads the report, or creates it, and shows Preparing, the failure with
- * Try again, or the report. Update report asks first, then shows Preparing
- * and the updated report (or the same one after a failure). Done and the
- * close button close the whole dialog.
+ * How to do it: a bottom sheet on phones and a dialog from `sm`, with Listen
+ * and OK. Esc, the backdrop and OK close it.
+ */
+function HowToSheet({
+  treatment,
+  onClose,
+}: {
+  treatment: SoilReportTreatment;
+  onClose: () => void;
+}) {
+  const tr = useTranslations("farmerCropTimeline.smartActions.soilReport");
+  const text = useReportText();
+  return (
+    <TimelineDialogShell
+      title={text.main(treatment.name)}
+      subtitle={text.other(treatment.name)}
+      size="md"
+      onClose={onClose}
+      footer={
+        <>
+          <SoilReportListenButton
+            text={howToListenText(treatment, text.main)}
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            className={`${cropPrimary} ${footerButton}`}
+          >
+            {tr("ok")}
+          </button>
+        </>
+      }
+    >
+      <SoilReportHowTo treatment={treatment} />
+    </TimelineDialogShell>
+  );
+}
+
+/**
+ * A soil report as a screen of the Soil Assessment dialog, stacked over the
+ * screen that opened it (which keeps its scroll position): one assessment's
+ * saved report, or the current report of the crop or farm (`source`). It
+ * loads the report, or creates it, and shows Preparing, the failure with Try
+ * again, or the report. Update report (a saved report) asks first, then
+ * shows Preparing and the updated report (or the same one after a failure);
+ * Refresh (a live report) reads it again. Done and the close button close
+ * the whole dialog.
  */
 export default function SoilAssessmentReportScreen({
-  target,
-  assessmentId,
+  source,
   start,
   icon,
   subtitle,
@@ -42,23 +87,25 @@ export default function SoilAssessmentReportScreen({
   onClose,
   onHistory,
   onOpenReport,
-  onUploadSoilTest,
+  onOpenSoilTest,
+  onNewAssessment,
   onCreated,
   children,
 }: {
-  target: SoilAssessmentTarget;
-  assessmentId: number;
+  source: SoilReportSource;
   start: SoilReportStart;
   icon: ReactNode;
   subtitle?: string;
   /** Returns to the screen below; omitted when this is the first screen. */
   onBack?: () => void;
   onClose: () => void;
-  /** All assessments & reports. */
-  onHistory: () => void;
+  /** All assessments & reports; hidden while the crop or farm has no history. */
+  onHistory?: () => void;
   /** Opens another assessment's report (Open latest report). */
   onOpenReport: (assessmentId: number, create: boolean) => void;
-  onUploadSoilTest?: () => void;
+  onOpenSoilTest?: () => void;
+  /** Leaves the report for the assessment wizard. */
+  onNewAssessment?: () => void;
   /** A report was created or updated. */
   onCreated?: () => void;
   /** A screen opened over this one. */
@@ -68,15 +115,16 @@ export default function SoilAssessmentReportScreen({
   const tt = useTranslations("farmerCropTimeline");
   const text = useReportText();
   const { state, working, reload, create, update } = useSoilReport({
-    target,
-    assessmentId,
+    source,
     start,
     onCreated,
   });
   const [confirmUpdate, setConfirmUpdate] = useState(false);
+  const [howToId, setHowToId] = useState<number | null>(null);
   const preparing = state.status === "preparing";
   const report = state.status === "ready" ? state.report : null;
   const latest = report?.latest_report ?? null;
+  const howTo = howToId === null ? undefined : report?.treatments[howToId];
 
   return (
     <TimelineDialogShell
@@ -105,14 +153,16 @@ export default function SoilAssessmentReportScreen({
           )}
           {state.status === "ready" ? (
             <>
-              <button
-                type="button"
-                onClick={onHistory}
-                className={`${cropButton} ${footerButton}`}
-              >
-                <TimeIcon aria-hidden="true" className="size-4" />
-                {tr("allReports")}
-              </button>
+              {onHistory && (
+                <button
+                  type="button"
+                  onClick={onHistory}
+                  className={`${cropButton} ${footerButton}`}
+                >
+                  <TimeIcon aria-hidden="true" className="size-4" />
+                  {tr("allReports")}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onClose}
@@ -173,15 +223,21 @@ export default function SoilAssessmentReportScreen({
       {report && (
         <SoilReportView
           report={report}
+          onHowTo={setHowToId}
           onOpenLatest={
             latest
               ? () =>
                   onOpenReport(latest.assessment_id, latest.report_id === null)
               : undefined
           }
-          onUploadSoilTest={onUploadSoilTest}
+          onOpenSoilTest={onOpenSoilTest}
+          onNewAssessment={onNewAssessment}
           onUpdateReport={() => setConfirmUpdate(true)}
+          onRefresh={reload}
         />
+      )}
+      {howTo && (
+        <HowToSheet treatment={howTo} onClose={() => setHowToId(null)} />
       )}
       {confirmUpdate && report && (
         <CropConfirmDialog
