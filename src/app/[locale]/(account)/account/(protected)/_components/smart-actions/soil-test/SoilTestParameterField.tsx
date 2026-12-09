@@ -1,17 +1,24 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { ChevronDownIcon } from "@/icons";
 import type { SoilTestParameter } from "@/types/account/cropTimeline";
 import { cropControl } from "../../../crops/_components/CropUi";
 import SoilTestParameterIcon from "./SoilTestParameterIcon";
 import type { ResultDraft } from "./soilTestForm";
 
+/** The method choice that shows the text field for a method the list does not have. */
+const WRITTEN_OTHER = "written_other";
+
 /**
  * One parameter of the results form: its badge and labels, the value as the
  * report writes it ("7.4", "< 0.1", "Trace") and its unit. pH has no unit
- * choice. A reporting basis (P or P₂O₅) is offered only where the registry
- * has one, behind a small link. A `hint` (where a read value came from, or
- * why to check it) shows under the field and is read with it.
+ * choice. More details from your report holds the reporting basis (only
+ * where the parameter has options) and the test method, with the API's
+ * labels; "Not written on report" sends nothing, and a method the list does
+ * not have is typed as written. It opens by itself when a detail is set. A
+ * `hint` (where a read value came from, or why to check it) shows under the
+ * field and is read with it.
  */
 export default function SoilTestParameterField({
   parameter,
@@ -29,10 +36,19 @@ export default function SoilTestParameterField({
   onChange: (draft: ResultDraft) => void;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
-  const [basisOpen, setBasisOpen] = useState(draft.basis !== "");
+  const [detailsOpen, setDetailsOpen] = useState(
+    draft.basis !== "" || draft.method !== "",
+  );
+  // Chosen before the method is typed; a typed method not in the list keeps it chosen.
+  const [otherChosen, setOtherChosen] = useState(false);
+  const methodListed = parameter.method_options.some(
+    (method) => method.code === draft.method,
+  );
+  const writtenOther = otherChosen || (draft.method !== "" && !methodListed);
   const inputId = `soil-test-${parameter.code}`;
   const errorId = `${inputId}-error`;
   const hintId = `${inputId}-hint`;
+  const detailsId = `${inputId}-details`;
   const describedBy =
     [hint ? hintId : "", error ? errorId : ""].filter(Boolean).join(" ") ||
     undefined;
@@ -90,37 +106,102 @@ export default function SoilTestParameterField({
           </select>
         )}
       </div>
-      {parameter.basis_options.length > 0 &&
-        (basisOpen ? (
-          <div className="grid grid-cols-5 items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
-            <span className="col-span-3">{t("basisToggle")}</span>
-            <select
-              aria-label={t("basisLabel", { parameter: parameter.label })}
-              value={draft.basis}
-              disabled={disabled}
-              onChange={(event) =>
-                onChange({ ...draft, basis: event.target.value })
-              }
-              className={`${cropControl} col-span-2 min-h-11`}
+      <button
+        type="button"
+        aria-expanded={detailsOpen}
+        aria-controls={detailsId}
+        onClick={() => setDetailsOpen((open) => !open)}
+        className="text-success-700 dark:text-success-300 inline-flex min-h-12 items-center gap-2 text-sm font-semibold underline"
+      >
+        {t("moreDetailsFromReport")}
+        <ChevronDownIcon
+          aria-hidden="true"
+          className={`size-4 transition ${detailsOpen ? "rotate-180" : ""}`}
+        />
+      </button>
+      {detailsOpen && (
+        <div
+          id={detailsId}
+          className="space-y-3 rounded-xl border border-gray-200 bg-white p-3 text-sm dark:border-gray-700 dark:bg-gray-900"
+        >
+          {parameter.basis_options.length > 0 && (
+            <div className="space-y-1">
+              <label
+                htmlFor={`${inputId}-basis`}
+                className="block font-semibold text-gray-800 dark:text-gray-100"
+              >
+                {t("reportingBasis")}
+              </label>
+              <select
+                id={`${inputId}-basis`}
+                value={draft.basis}
+                disabled={disabled}
+                onChange={(event) =>
+                  onChange({ ...draft, basis: event.target.value })
+                }
+                className={`${cropControl} min-h-12`}
+              >
+                <option value="">{t("notWritten")}</option>
+                {parameter.basis_options.map((basis) => (
+                  <option key={basis.code} value={basis.code}>
+                    {basis.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div className="space-y-1">
+            <label
+              htmlFor={`${inputId}-method`}
+              className="block font-semibold text-gray-800 dark:text-gray-100"
             >
-              <option value="">{t("basisNotStated")}</option>
-              {parameter.basis_options.map((basis) => (
-                <option key={basis.code} value={basis.code}>
-                  {basis.label}
+              {t("testMethod")}
+            </label>
+            <select
+              id={`${inputId}-method`}
+              value={writtenOther ? WRITTEN_OTHER : draft.method}
+              disabled={disabled}
+              onChange={(event) => {
+                const other = event.target.value === WRITTEN_OTHER;
+                setOtherChosen(other);
+                onChange({ ...draft, method: other ? "" : event.target.value });
+              }}
+              className={`${cropControl} min-h-12`}
+            >
+              <option value="">{t("notWritten")}</option>
+              {parameter.method_options.map((method) => (
+                <option key={method.code} value={method.code}>
+                  {method.label}
                 </option>
               ))}
+              <option value={WRITTEN_OTHER}>{t("methodWrittenOther")}</option>
             </select>
           </div>
-        ) : (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => setBasisOpen(true)}
-            className="text-success-700 dark:text-success-300 min-h-11 text-sm font-semibold underline"
-          >
-            {t("basisToggle")}
-          </button>
-        ))}
+          {writtenOther && (
+            <div className="space-y-1">
+              <label
+                htmlFor={`${inputId}-method-text`}
+                className="block font-semibold text-gray-800 dark:text-gray-100"
+              >
+                {t("methodAsWritten")}
+              </label>
+              <input
+                id={`${inputId}-method-text`}
+                type="text"
+                autoComplete="off"
+                maxLength={150}
+                value={draft.method}
+                disabled={disabled}
+                onChange={(event) =>
+                  onChange({ ...draft, method: event.target.value })
+                }
+                className={`${cropControl} min-h-12`}
+              />
+            </div>
+          )}
+          <p className="text-gray-600 dark:text-gray-300">{t("detailsHelp")}</p>
+        </div>
+      )}
       {hint && (
         <div id={hintId} className="text-sm">
           {hint}

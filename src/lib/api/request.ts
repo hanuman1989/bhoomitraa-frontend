@@ -63,7 +63,12 @@ export async function apiRequest<T = unknown>(
     "X-Locale": locale,
   });
   if (idempotencyKey !== undefined) {
-    if (method !== "POST" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+    if (
+      method !== "POST" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        idempotencyKey,
+      )
+    ) {
       throw new Error("Invalid idempotency key");
     }
     headers.set("Idempotency-Key", idempotencyKey);

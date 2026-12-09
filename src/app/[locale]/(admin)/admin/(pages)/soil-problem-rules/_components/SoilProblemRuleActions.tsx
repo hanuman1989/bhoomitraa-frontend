@@ -124,18 +124,6 @@ export default function SoilProblemRuleActions({
               </button>
             </MenuItem>
           )}
-          {!allowed.can_edit && rule.next_revision_id && (
-            <MenuItem>
-              <button
-                type="button"
-                className={itemClass}
-                onClick={() => onEdit(rule)}
-              >
-                <PencilIcon aria-hidden="true" className="size-4" />
-                {t("openRevision", { id: rule.next_revision_id })}
-              </button>
-            </MenuItem>
-          )}
           <MenuItem>
             <button
               type="button"

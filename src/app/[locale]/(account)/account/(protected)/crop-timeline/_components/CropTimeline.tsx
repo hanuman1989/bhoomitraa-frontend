@@ -90,6 +90,17 @@ function timelineEntries(sections: TimelineSection[]): TimelineEntry[] {
   );
 }
 
+/** The Soil Assessment that shows the crop's soil report: the first in the timeline. */
+function soilReportAction(sections: TimelineSection[]) {
+  for (const { activity } of timelineEntries(sections)) {
+    const action = activity.smart_actions.find(
+      (item) => item.key === "soil_assessment",
+    );
+    if (action) return { activity, action };
+  }
+  return null;
+}
+
 /** The farmer's current work: the earliest In progress activity, else the first due one. */
 function currentEntry(entries: TimelineEntry[]): TimelineEntry | undefined {
   const byStart = (a: TimelineEntry, b: TimelineEntry) =>
@@ -400,6 +411,7 @@ export default function CropTimeline({
     () => currentEntry(timelineEntries(data.sections)),
     [data.sections],
   );
+  const soilReport = soilReportAction(data.sections);
 
   /** Shows the current activity: clears filters that hide it, opens it, scrolls and highlights it. */
   function goToCurrent() {
@@ -627,6 +639,16 @@ export default function CropTimeline({
           initialView={dialog.view}
           onClose={() => setDialog(null)}
           onRefresh={() => void reloadTimeline()}
+          onViewSoilReport={
+            soilReport
+              ? () =>
+                  setDialog({
+                    kind: "smart",
+                    ...soilReport,
+                    view: { screen: "current" },
+                  })
+              : undefined
+          }
           onEditCrop={() => {
             setDialog(null);
             setEditingCrop(true);

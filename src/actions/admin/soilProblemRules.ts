@@ -15,7 +15,6 @@ import type {
   BulkResult,
   SoilProblemRule,
   SoilProblemRuleInput,
-  SoilProblemRuleUpdate,
   VerificationAction,
 } from "@/types/admin/soilProblemRule";
 
@@ -45,7 +44,6 @@ function rulePayload(input: SoilProblemRuleInput): SoilProblemRuleInput {
     evidence_status: input.evidence_status,
     source_id: input.source_id,
     source_reference: input.source_reference,
-    ...(input.updated_at !== undefined && { updated_at: input.updated_at }),
   };
 }
 function validInput(input: SoilProblemRuleInput) {
@@ -55,22 +53,6 @@ function validInput(input: SoilProblemRuleInput) {
     !!input.conditions &&
     (input.source_id === null || validId(input.source_id))
   );
-}
-
-export async function getSoilProblemRule(
-  id: number,
-): Promise<ActionResult<SoilProblemRule>> {
-  const t = await getTranslations("soilProblemRules.feedback");
-  try {
-    await requireAdmin();
-    if (!validId(id)) return { success: false, message: t("invalidInput") };
-    const response = await soilProblemRulesAPI.show(id);
-    if (!response.status || !response.data?.id)
-      return { success: false, message: response.message || t("loadFailed") };
-    return { success: true, message: response.message, data: response.data };
-  } catch (error) {
-    return handleActionError<SoilProblemRule>(error, t("loadFailed"));
-  }
 }
 
 export async function createSoilProblemRule(
@@ -94,19 +76,19 @@ export async function createSoilProblemRule(
 export async function updateSoilProblemRule(
   id: number,
   input: SoilProblemRuleInput,
-): Promise<ActionResult<SoilProblemRuleUpdate>> {
+): Promise<ActionResult<SoilProblemRule>> {
   const t = await getTranslations("soilProblemRules.feedback");
   try {
     await requireAdmin();
-    if (!validId(id) || !validInput(input) || !input.updated_at)
+    if (!validId(id) || !validInput(input))
       return { success: false, message: t("invalidInput") };
     const response = await soilProblemRulesAPI.update(id, rulePayload(input));
-    if (!response.status || !response.data?.rule?.id)
+    if (!response.status || !response.data?.id)
       return { success: false, message: response.message || t("saveFailed") };
     invalidate();
     return { success: true, message: response.message, data: response.data };
   } catch (error) {
-    return handleActionError<SoilProblemRuleUpdate>(error, t("saveFailed"));
+    return handleActionError<SoilProblemRule>(error, t("saveFailed"));
   }
 }
 

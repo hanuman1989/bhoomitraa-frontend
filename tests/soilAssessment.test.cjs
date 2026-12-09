@@ -134,6 +134,11 @@ const reportText = {
   main: (text) => text?.en ?? "",
   other: (text) => text?.hi ?? "",
 };
+/** The report screen's key, as useSoilReport builds it. */
+const soilReportKey = (source) =>
+  source.kind === "current"
+    ? `current:${source.target.type}:${source.target.id}`
+    : `${source.target.type}:${source.target.id}:${source.assessmentId}`;
 
 // What the API sends: the registry's six questions with 14/12/7/7/8/16
 // choices (the backend's config/soil_assessment.php).
@@ -640,6 +645,7 @@ function dialog(
     "./SoilAssessmentSkeleton": "SoilAssessmentSkeleton",
     "../soil-report/SoilReportSummaryCard": "SoilReportSummaryCard",
     "../soil-report/soilReportText": { useReportText: () => reportText },
+    "../soil-report/useSoilReport": { soilReportKey },
     "./soilAssessmentWizard": wizard,
     "./useSoilAssessment": hook,
     "../../../crop-timeline/_components/TimelineDialogShell":
@@ -1435,9 +1441,12 @@ test("the saved summary shows its soil report banner and View report; Back retur
   footerButton(tree, "viewReport").props.onClick();
   tree = view.render();
   const screen = screenOf(tree);
-  assert.equal(screen.props.assessmentId, 31);
+  assert.deepEqual(clone(screen.props.source), {
+    kind: "assessment",
+    target: activityTarget,
+    assessmentId: 31,
+  });
   assert.deepEqual(clone(screen.props.start), { mode: "load" });
-  assert.deepEqual(clone(screen.props.target), activityTarget);
   screen.props.onBack();
   tree = view.render();
   assert.equal(screenOf(tree), undefined);
@@ -1497,7 +1506,7 @@ test("Save opens the new report, or the failure with Try again while the assessm
   // The timeline is updated exactly as before, then the report opens.
   assert.equal(ready.saved.length, 1);
   assert.equal(content(tree).props.wizard.view, "summary");
-  assert.equal(screenOf(tree).props.assessmentId, 31);
+  assert.equal(screenOf(tree).props.source.assessmentId, 31);
   assert.deepEqual(clone(screenOf(tree).props.start), { mode: "load" });
 
   const failed = await saveWith({
@@ -1543,7 +1552,7 @@ test("reports open over the history; All assessments & reports goes back to it a
   tree = view.render();
   history = find(tree, "SoilAssessmentHistory");
   assert.equal(history.props.children.type, "SoilAssessmentReportScreen");
-  assert.equal(screenOf(tree).props.assessmentId, 20);
+  assert.equal(screenOf(tree).props.source.assessmentId, 20);
   assert.deepEqual(clone(screenOf(tree).props.start), { mode: "create" });
 
   // A created report reloads the history rows, the summary and the timeline.
@@ -1587,9 +1596,9 @@ test("from the timeline's report panel the dialog opens straight on the report o
   assert.equal(tree.type, "SoilAssessmentReportScreen");
   assert.equal(tree.props.onBack, undefined);
   assert.equal(tree.props.subtitle, payload().subtitle);
-  // Upload soil test report stacks the Soil Test over the report; closing it returns there.
+  // Add / Review soil test stacks the Soil Test over the report; closing it returns there.
   assert.equal(tree.props.children, null);
-  tree.props.onUploadSoilTest();
+  tree.props.onOpenSoilTest();
   tree = report.render();
   assert.equal(tree.type, "SoilAssessmentReportScreen");
   assert.equal(tree.props.children.type, "SoilTest");
@@ -1622,9 +1631,9 @@ test("from the timeline's report panel the dialog opens straight on the report o
   assert.equal(screenOf(tree), undefined);
   tree.props.onClose();
   assert.equal(list.closed(), 1);
-  // Without a Soil Test to open, the report has no upload button.
+  // Without a Soil Test to open, the report has no soil test button.
   list.render().props.onOpenReport(31, false);
-  assert.equal(screenOf(list.render()).props.onUploadSoilTest, undefined);
+  assert.equal(screenOf(list.render()).props.onOpenSoilTest, undefined);
 });
 
 test("a report over the wizard opens the Soil Test on top, and Back from it keeps the wizard and report", async () => {
@@ -1637,15 +1646,98 @@ test("a report over the wizard opens the Soil Test on top, and Back from it keep
   let tree = await opened(view);
   footerButton(tree, "viewReport").props.onClick();
   tree = view.render();
-  screenOf(tree).props.onUploadSoilTest();
+  const before = screenOf(tree).key;
+  screenOf(tree).props.onOpenSoilTest();
   tree = view.render();
   assert.equal(tree.type, "TimelineDialogShell");
   assert.equal(screenOf(tree).props.children.type, "SoilTest");
   screenOf(tree).props.children.props.onClose();
   tree = view.render();
-  assert.equal(screenOf(tree).props.assessmentId, 31);
+  assert.equal(screenOf(tree).props.source.assessmentId, 31);
   assert.equal(screenOf(tree).props.children, null);
+  // Nothing was saved: the report below is the same screen.
+  assert.equal(screenOf(tree).key, before);
   assert.equal(view.closed(), 0);
+});
+
+test("a soil test saved over a report reloads the report below on return; it never creates it again", async () => {
+  const view = dialog({}, savedPayload(missingReport()), activityTarget, {
+    renderSoilTest: (onClose, onSaved) => ({
+      type: "SoilTest",
+      props: { onClose, onSaved },
+    }),
+  });
+  let tree = await opened(view);
+  content(tree).props.reportBanner.props.onCreate();
+  tree = view.render();
+  assert.deepEqual(clone(screenOf(tree).props.start), { mode: "create" });
+  const before = screenOf(tree).key;
+  screenOf(tree).props.onOpenSoilTest();
+  tree = view.render();
+  const soilTest = screenOf(tree).props.children;
+  soilTest.props.onSaved();
+  // Still open after the save: the report below waits for the return.
+  tree = view.render();
+  assert.equal(screenOf(tree).key, before);
+  soilTest.props.onClose();
+  tree = view.render();
+  // A new key remounts the report, which reads it again.
+  assert.notEqual(screenOf(tree).key, before);
+  assert.deepEqual(clone(screenOf(tree).props.start), { mode: "load" });
+  assert.equal(screenOf(tree).props.children, null);
+});
+
+test("the timeline's See what to do opens the crop's current report; New assessment leaves it for the wizard", async () => {
+  const cropReport = { type: "crop", id: 5 };
+  const view = dialog(
+    { getSoilAssessmentSmartAction: [ok(savedPayload(reportSummary()))] },
+    savedPayload(reportSummary()),
+    activityTarget,
+    { initialView: { screen: "current" }, currentReport: cropReport },
+  );
+  let tree = await opened(view);
+  // No wizard below: the current report is the first screen, without Back.
+  assert.equal(tree.type, "SoilAssessmentReportScreen");
+  assert.equal(tree.props.onBack, undefined);
+  assert.deepEqual(clone(tree.props.source), {
+    kind: "current",
+    target: cropReport,
+  });
+  assert.deepEqual(clone(tree.props.start), { mode: "load" });
+  // The crop has saved assessments, so the report offers All assessments & reports.
+  assert.equal(typeof tree.props.onHistory, "function");
+
+  // New assessment shows the wizard and starts a new assessment from its summary.
+  tree.props.onNewAssessment();
+  await settle();
+  tree = view.render();
+  assert.equal(tree.type, "TimelineDialogShell");
+  assert.equal(screenOf(tree), undefined);
+  assert.notEqual(content(tree).props.wizard.view, "summary");
+  assert.equal(view.closed(), 0);
+
+  // Without a crop to read, "current" opens nothing over the wizard.
+  const farm = dialog({}, savedPayload(reportSummary()), activityTarget, {
+    initialView: { screen: "current" },
+  });
+  tree = await opened(farm);
+  assert.equal(screenOf(tree), undefined);
+
+  // No assessment yet: the crop's report still opens (soil test only or
+  // limited), without All assessments & reports, since there is no history.
+  const fresh = dialog(
+    { getSoilAssessmentSmartAction: [ok(payload())] },
+    payload(),
+    activityTarget,
+    { initialView: { screen: "current" }, currentReport: cropReport },
+  );
+  tree = await opened(fresh);
+  assert.equal(tree.type, "SoilAssessmentReportScreen");
+  assert.deepEqual(clone(tree.props.source), {
+    kind: "current",
+    target: cropReport,
+  });
+  assert.equal(tree.props.onHistory, undefined);
 });
 
 test("the question screen renders every option from the API: 14/12/7/7/8/16 cards, radios or checkboxes", () => {
@@ -1886,7 +1978,7 @@ test("the Crop Timeline opens the shared dialog for its activity and applies onl
       title: "Soil and Field Assessment",
       smart_actions: [{ key: "soil_assessment" }],
     },
-    timeline: { crop: { name: "Wheat", farm: "Mall" } },
+    timeline: { id: 5, crop: { name: "Wheat", farm: "Mall" } },
     onClose() {},
     onEditCrop() {},
     onSaved: (result) => applied.push(result.activity.id),
@@ -1896,6 +1988,8 @@ test("the Crop Timeline opens the shared dialog for its activity and applies onl
   const tree = Wrapper(props);
   assert.equal(tree.type, "SoilAssessmentDialog");
   assert.deepEqual(clone(tree.props.target), { type: "activity", id: 8 });
+  // See what to do reads the current report of this crop cycle.
+  assert.deepEqual(clone(tree.props.currentReport), { type: "crop", id: 5 });
   assert.equal(tree.props.title, "Soil Assessment");
   assert.equal(tree.props.icon.type, "IconTile");
   tree.props.onSaved({ activity: { id: 8 }, soil_assessment: record() });
@@ -1925,15 +2019,20 @@ test("the Crop Timeline opens the shared dialog for its activity and applies onl
     create: false,
   });
   const back = () => {};
-  const drawn = fromPanel.props.renderSoilTest(back);
+  let testSaved = 0;
+  const drawn = fromPanel.props.renderSoilTest(back, () => (testSaved += 1));
   assert.equal(drawn.type, "SmartActionDialog");
   assert.equal(drawn.props.action, soilTest);
   assert.equal(drawn.props.activity.id, 8);
   // Closing it returns to the report; it never opens on a Soil Assessment view.
   assert.equal(drawn.props.onClose, back);
   assert.equal(drawn.props.initialView, undefined);
-  // Its saves still update the timeline; it switches no dialog.
-  assert.equal(drawn.props.onSaved, props.onSaved);
+  // View updated report also returns to the report below, which reads it again.
+  assert.equal(drawn.props.onViewSoilReport, back);
+  // Its saves still update the timeline and tell the report; it switches no dialog.
+  drawn.props.onSaved({ activity: { id: 9 } });
+  assert.deepEqual(applied, [8, 9]);
+  assert.equal(testSaved, 1);
   assert.deepEqual(opened, []);
 });
 

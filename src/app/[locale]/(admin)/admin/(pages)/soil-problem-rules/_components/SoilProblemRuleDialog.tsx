@@ -15,7 +15,6 @@ import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog
 import { CloseLineIcon, MapLayersIcon } from "@/icons";
 import {
   createSoilProblemRule,
-  getSoilProblemRule,
   updateSoilProblemRule,
 } from "@/actions/admin/soilProblemRules";
 import type { ActionResult } from "@/types/api";
@@ -44,7 +43,7 @@ import {
   type RuleErrors,
 } from "./soilProblemRuleUtils";
 
-type Failure = { message: string; reload: boolean; errors: RuleErrors };
+type Failure = { message: string; errors: RuleErrors };
 
 export default function SoilProblemRuleDialog({
   rule: loadedRule,
@@ -85,7 +84,7 @@ export default function SoilProblemRuleDialog({
   );
   const errors = failure?.errors ?? emptyRuleErrors();
   const editing = draft.mode === "edit" && rule !== null;
-  const makesRevision = editing && rule.verification_status === "verified";
+  const verified = editing && rule.verification_status === "verified";
   const inputType = builder.input_types.find(
     (type) => type.value === "assessment",
   );
@@ -101,12 +100,10 @@ export default function SoilProblemRuleDialog({
     else onClose();
   }
   function fail(result: ActionResult<unknown>) {
-    const { reload, ...fieldErrors } = result.errors ?? {};
     const message = result.message || t("saveFailed");
     setFailure({
       message,
-      reload: !!reload,
-      errors: placeRuleErrors(fieldErrors, draft),
+      errors: placeRuleErrors(result.errors ?? {}, draft),
     });
     toast.error(message);
   }
@@ -128,41 +125,9 @@ export default function SoilProblemRuleDialog({
       }
       const result = await updateSoilProblemRule(draft.ruleId, input);
       if (!result.success || !result.data) return fail(result);
-      const { mode, rule: saved } = result.data;
-      onSaved(
-        mode === "revision_created"
-          ? t("saved.revision", {
-              version: saved.version,
-              previous: saved.version - 1,
-            })
-          : t("saved.updated"),
-        false,
-      );
+      onSaved(t("saved.updated"), false);
     } catch {
       fail({ success: false, message: t("saveFailed") });
-    } finally {
-      saving.current = false;
-      setBusy(false);
-    }
-  }
-
-  /** After a 409, load the current copy of the rule; local edits are replaced. */
-  async function reload() {
-    if (saving.current || draft.ruleId === null) return;
-    saving.current = true;
-    setBusy(true);
-    try {
-      const result = await getSoilProblemRule(draft.ruleId);
-      if (!result.success || !result.data) {
-        toast.error(result.message || t("reloadFailed"));
-        return;
-      }
-      setRule(result.data);
-      dispatch({ type: "reset", draft: draftFromRule(result.data, "edit") });
-      setFailure(null);
-      setAttempted(false);
-    } catch {
-      toast.error(t("reloadFailed"));
     } finally {
       saving.current = false;
       setBusy(false);
@@ -174,9 +139,7 @@ export default function SoilProblemRuleDialog({
       ? t("titleCreate")
       : draft.mode === "duplicate"
         ? t("titleDuplicate", { id: rule.id })
-        : makesRevision
-          ? t("titleRevision", { id: rule.id, version: rule.version + 1 })
-          : t("titleEdit", { id: rule.id });
+        : t("titleEdit", { id: rule.id });
 
   return (
     <Dialog open onClose={requestClose} className="relative z-99999">
@@ -212,11 +175,6 @@ export default function SoilProblemRuleDialog({
           <div className="custom-scrollbar min-h-0 flex-1 space-y-7 overflow-y-auto p-4 sm:p-5">
             <RuleProblemField
               problem={draft.problem}
-              locked={
-                editing &&
-                (rule.verification_status === "verified" ||
-                  rule.previous_rule_id !== null)
-              }
               errors={[
                 ...errors.problem,
                 ...(attempted && !draft.problem ? [t("issues.noProblem")] : []),
@@ -294,16 +252,6 @@ export default function SoilProblemRuleDialog({
                   {failure.errors.general.map((message) => (
                     <p key={message}>{message}</p>
                   ))}
-                  {failure.reload && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void reload()}
-                      className="text-brand-600 dark:text-brand-400 min-h-9 font-semibold underline disabled:opacity-50"
-                    >
-                      {t("reload")}
-                    </button>
-                  )}
                 </div>
               ) : attempted && issues.length ? (
                 <ul
@@ -324,7 +272,7 @@ export default function SoilProblemRuleDialog({
                 <p className="text-gray-600 dark:text-gray-400">
                   {issues.length
                     ? t("issueCount", { count: issues.length })
-                    : t(makesRevision ? "savesRevision" : "savesPending")}
+                    : t(verified ? "savesVerified" : "savesPending")}
                 </p>
               )}
             </div>
@@ -364,7 +312,7 @@ export default function SoilProblemRuleDialog({
   );
 }
 
-/** Pending · Inactive · v1 for a new rule; the rule's own status when editing. */
+/** Shows the rule's current status, or the defaults for a new rule. */
 function StatusBadges({
   rule,
   builder,
@@ -386,9 +334,6 @@ function StatusBadges({
       </Badge>
       <Badge size="sm" color={rule?.is_active ? "success" : "light"}>
         {t(rule?.is_active ? "active" : "inactive")}
-      </Badge>
-      <Badge size="sm" color="light">
-        {rule ? t("version", { version: rule.version }) : t("newVersion")}
       </Badge>
     </div>
   );

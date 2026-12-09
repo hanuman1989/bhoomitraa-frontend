@@ -20,6 +20,7 @@ import type {
   SoilAssessmentStepInput,
   SoilAssessmentTarget,
   SoilField,
+  SoilHealthReportTarget,
   SoilQuestionHistoryRow,
   SoilReport,
   SoilTestExtractionConfirmRequest,
@@ -52,6 +53,8 @@ const soilDraft = (target: SoilAssessmentTarget, draftId: number) =>
   `${soil(target)}/drafts/${draftId}`;
 const soilTest = (activityId: number) =>
   `/account/crop-activities/${activityId}/smart-actions/soil-test`;
+const soilHealthReport = (target: SoilHealthReportTarget) =>
+  `/account/${target.type === "farm" ? "farms" : "farm-crops"}/${target.id}/soil-health-report`;
 
 export const accountCropTimelineAPI = {
   get: (cycleId: number) =>
@@ -223,6 +226,24 @@ export const accountCropTimelineAPI = {
       `${soil(target)}/history/${assessmentId}/report/regenerate`,
       { method: "POST", audience: "web" },
     ),
+  /**
+   * A crop's or farm's current soil health report: the saved report of its
+   * own latest assessment, or one built now (`live`). Never 404 for an owned
+   * crop or farm.
+   */
+  soilHealthReport: (target: SoilHealthReportTarget) =>
+    apiRequest<ApiResponse<SoilReport>>(soilHealthReport(target), {
+      audience: "web",
+    }),
+  /**
+   * Update report on the current report: a new saved version (201), or the
+   * same report when nothing changed or it is live (200); 429 over the limit.
+   */
+  updateSoilHealthReport: (target: SoilHealthReportTarget) =>
+    apiRequest<ApiResponse<SoilReport>>(soilHealthReport(target), {
+      method: "POST",
+      audience: "web",
+    }),
   soilTest: (activityId: number) =>
     apiRequest<ApiResponse<SoilTestSmartAction>>(soilTest(activityId), {
       audience: "web",

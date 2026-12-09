@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   useFieldArray,
   useForm,
@@ -42,6 +42,7 @@ export default function Step2NutrientComposition({
     values: FertilizerNutrientsPayload,
   ) => Promise<ActionResult<Fertilizer>>;
 }) {
+  const formId = useId();
   const t = useTranslations("fertilizers"),
     [removing, setRemoving] = useState<string | null>(null);
   // Each nutrient and content unit pair may appear once, as in the backend.
@@ -160,11 +161,11 @@ export default function Step2NutrientComposition({
                             ).length <= 1 || t("validation.duplicateNutrient"),
                         },
                       })}
-                      id={`nutrient-${field.id}-code`}
+                      id={`nutrient-${formId}-${index}-code`}
                       label={`${t("composition.nutrient")} *`}
                       aria-required="true"
                       aria-invalid={!!errors.nutrients?.[index]?.nutrient_code}
-                      aria-describedby={`nutrient-${field.id}-code-error`}
+                      aria-describedby={`nutrient-${formId}-${index}-code-error`}
                     >
                       <option value="">
                         {t("composition.selectNutrient")}
@@ -182,7 +183,7 @@ export default function Step2NutrientComposition({
                       ))}
                     </FilterSelect>
                     <p
-                      id={`nutrient-${field.id}-code-error`}
+                      id={`nutrient-${formId}-${index}-code-error`}
                       role="alert"
                       className={errorClass}
                     >
@@ -190,7 +191,7 @@ export default function Step2NutrientComposition({
                     </p>
                   </div>
                   <div className="min-w-0 sm:col-span-2">
-                    <Label htmlFor={`nutrient-${field.id}-value`}>
+                    <Label htmlFor={`nutrient-${formId}-${index}-value`}>
                       {t("composition.value")} *
                     </Label>
                     <Input
@@ -210,16 +211,16 @@ export default function Step2NutrientComposition({
                             t("validation.percentage"),
                         },
                       })}
-                      id={`nutrient-${field.id}-value`}
+                      id={`nutrient-${formId}-${index}-value`}
                       inputMode="decimal"
                       placeholder={t("composition.valuePlaceholder")}
                       error={!!errors.nutrients?.[index]?.content_value}
                       aria-required="true"
                       aria-invalid={!!errors.nutrients?.[index]?.content_value}
-                      aria-describedby={`nutrient-${field.id}-value-error`}
+                      aria-describedby={`nutrient-${formId}-${index}-value-error`}
                     />
                     <p
-                      id={`nutrient-${field.id}-value-error`}
+                      id={`nutrient-${formId}-${index}-value-error`}
                       role="alert"
                       className={errorClass}
                     >
@@ -238,13 +239,13 @@ export default function Step2NutrientComposition({
                           `nutrients.${index}.nutrient_code`,
                         ],
                       })}
-                      id={`nutrient-${field.id}-unit`}
+                      id={`nutrient-${formId}-${index}-unit`}
                       label={`${t("composition.unit")} *`}
                       aria-required="true"
                       aria-invalid={
                         !!errors.nutrients?.[index]?.content_unit_code
                       }
-                      aria-describedby={`nutrient-${field.id}-unit-error`}
+                      aria-describedby={`nutrient-${formId}-${index}-unit-error`}
                     >
                       <option value="">{t("composition.selectUnit")}</option>
                       {nutrientContentUnits.map((unit) => (
@@ -254,7 +255,7 @@ export default function Step2NutrientComposition({
                       ))}
                     </FilterSelect>
                     <p
-                      id={`nutrient-${field.id}-unit-error`}
+                      id={`nutrient-${formId}-${index}-unit-error`}
                       role="alert"
                       className={errorClass}
                     >

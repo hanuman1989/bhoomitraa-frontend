@@ -126,7 +126,8 @@ function TwoLineButton({
  * a report (upload or manual entry), correcting results, all results, history
  * and report pages. Server calls live in useSoilTest and form state in
  * useSoilTestForms; this file chooses the screen, its title and its footer.
- * Every successful save updates the timeline through `onSaved`.
+ * Every successful save updates the timeline through `onSaved`; after saved
+ * values, the summary offers View updated report (`onViewSoilReport`).
  *
  * An uploaded report is read by the backend: Save Report opens the loader,
  * then the results form filled with the values read, to check and Verify &
@@ -140,6 +141,7 @@ export default function SoilTestSmartActionDialog({
   timeline,
   onClose,
   onSaved,
+  onViewSoilReport,
 }: SmartActionDialogProps) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
   const ts = useTranslations("farmerCropTimeline.smartActions");
@@ -167,6 +169,8 @@ export default function SoilTestSmartActionDialog({
   // What to do after the farmer agrees to discard unsaved input.
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // Values were saved here: the soil report now has them to show.
+  const [resultsSaved, setResultsSaved] = useState(false);
 
   const open = (next: SoilTestView) => {
     setUploadNotice("");
@@ -310,7 +314,7 @@ export default function SoilTestSmartActionDialog({
       setUploadNotice(saved?.extraction.reason_label ?? "");
   }
 
-  /** Verify & Save: only filled values are sent; blank ones are never sent as 0. */
+  /** Confirm & Save of the review: every filled value; blank ones are never sent as 0. */
   async function confirmReview() {
     const state = reading.state;
     if (view.name !== "extraction-review" || !state?.attempt_id) return;
@@ -323,6 +327,7 @@ export default function SoilTestSmartActionDialog({
       results: newResults(results.drafts),
     });
     if (outcome.saved) {
+      setResultsSaved(true);
       home();
       return;
     }
@@ -358,17 +363,19 @@ export default function SoilTestSmartActionDialog({
       view.reportId === undefined
         ? await soil.saveNewResults(newResults(results.drafts), results.key)
         : await soil.saveCorrection(view.reportId, {
-            results: results.changes.results,
+            results: results.review.results,
             expected_updated_at: report?.updated_at ?? "",
             confirm_shared_correction: report?.is_shared ?? false,
           });
-    if (outcome.saved) home();
-    else results.failed(outcome.errors);
+    if (outcome.saved) {
+      setResultsSaved(true);
+      home();
+    } else results.failed(outcome.errors);
   }
 
   /** Clearing a saved value removes it from the report, so the farmer confirms first. */
   function requestSaveResults() {
-    if (results.changes.removed.length > 0) setConfirmRemove(true);
+    if (results.review.removed.length > 0) setConfirmRemove(true);
     else void saveResults();
   }
 
@@ -466,6 +473,27 @@ export default function SoilTestSmartActionDialog({
               <CropNotice>{data.permissions.read_only_reason}</CropNotice>
             )}
             {uploadNotice && <CropNotice>{uploadNotice}</CropNotice>}
+            {resultsSaved && onViewSoilReport && (
+              <div
+                role="status"
+                className="border-success-200 bg-success-25 dark:border-success-800 dark:bg-success-950 flex flex-wrap items-center gap-3 rounded-2xl border p-3"
+              >
+                <p className="min-w-0 flex-1 basis-56 text-sm text-gray-700 dark:text-gray-200">
+                  {t("reportUsesResults")}
+                </p>
+                <button
+                  type="button"
+                  onClick={onViewSoilReport}
+                  className={`${cropPrimary} min-h-12`}
+                >
+                  {t("viewUpdatedReport")}
+                  <ArrowRightIcon
+                    aria-hidden="true"
+                    className="size-4 rtl:rotate-180"
+                  />
+                </button>
+              </div>
+            )}
             <SoilTestReportSummary
               data={data}
               onViewReport={() => showPreview(shown.id, shown.files)}
@@ -664,6 +692,13 @@ export default function SoilTestSmartActionDialog({
     </button>
   );
 
+  // Above Confirm & Save: one button confirms every value, so they are checked first.
+  const checkLine = (
+    <p className="w-full text-sm font-semibold text-gray-700 dark:text-gray-200">
+      {t("checkBeforeSave")}
+    </p>
+  );
+
   function footerButtons(): ReactNode {
     if (!data)
       return (
@@ -778,11 +813,14 @@ export default function SoilTestSmartActionDialog({
           </div>
         );
       case "manual-results": {
+        // A saved report is confirmed as a whole, even when nothing changed.
         const canSave =
           results.ready &&
-          (view.reportId === undefined ? results.filled > 0 : results.dirty);
+          (results.filled > 0 ||
+            (view.reportId !== undefined && results.review.removed.length > 0));
         return (
           <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            {checkLine}
             {backButton(() => leaveForm(back))}
             <button
               type="button"
@@ -798,7 +836,7 @@ export default function SoilTestSmartActionDialog({
               onClick={requestSaveResults}
               className={`${cropPrimary} ${footerButton}`}
             >
-              {saving ? t("saving") : t("saveResults")}
+              {saving ? t("saving") : t("confirmAndSave")}
               <CheckLineIcon aria-hidden="true" className="size-4" />
             </button>
           </div>
@@ -876,6 +914,7 @@ export default function SoilTestSmartActionDialog({
       case "extraction-review":
         return (
           <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            {checkLine}
             {backButton(() => leaveForm(leaveReading))}
             <button
               type="button"
@@ -891,7 +930,7 @@ export default function SoilTestSmartActionDialog({
               onClick={() => void confirmReview()}
               className={`${cropPrimary} ${footerButton}`}
             >
-              {saving ? t("saving") : t("review.verifyAndSave")}
+              {saving ? t("saving") : t("confirmAndSave")}
               <CheckLineIcon aria-hidden="true" className="size-4" />
             </button>
           </div>
@@ -953,7 +992,7 @@ export default function SoilTestSmartActionDialog({
     view.name === "extraction-review"
       ? () => leaveForm(() => void openReading(view.reportId))
       : reloadAll;
-  const removedLabels = results.changes.removed
+  const removedLabels = results.review.removed
     .map(
       (code) =>
         data?.parameters.find((parameter) => parameter.code === code)?.label ??

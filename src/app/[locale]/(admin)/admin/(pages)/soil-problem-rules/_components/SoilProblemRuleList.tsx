@@ -28,7 +28,6 @@ const columns = [
   "problem",
   "condition",
   "evidence",
-  "version",
   "verification",
   "active",
   "actions",
@@ -193,16 +192,6 @@ export default function SoilProblemRuleList({
                         {warning}
                       </p>
                     ))}
-                    {rule.previous_rule_id && (
-                      <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                        {t("revisionOf", { id: rule.previous_rule_id })}
-                      </p>
-                    )}
-                    {rule.next_revision_id && (
-                      <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                        {t("hasRevision", { id: rule.next_revision_id })}
-                      </p>
-                    )}
                   </TableCell>
                   <TableCell className={cell}>
                     <Badge
@@ -211,9 +200,6 @@ export default function SoilProblemRuleList({
                     >
                       {rule.evidence_label}
                     </Badge>
-                  </TableCell>
-                  <TableCell className={`${cell} whitespace-nowrap`}>
-                    {t("version", { version: rule.version })}
                   </TableCell>
                   <TableCell className={cell}>
                     <Badge
@@ -259,9 +245,6 @@ export default function SoilProblemRuleList({
           />
         </div>
       </div>
-      <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-        {t("revisionHelp")}
-      </p>
     </section>
   );
 }

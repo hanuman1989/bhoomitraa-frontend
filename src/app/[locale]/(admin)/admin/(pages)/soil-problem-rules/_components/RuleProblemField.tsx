@@ -29,14 +29,11 @@ const ready = (problem: RuleProblem) =>
 
 export default function RuleProblemField({
   problem,
-  locked,
   errors,
   disabled,
   onChange,
 }: {
   problem: RuleProblem | null;
-  /** A verified rule or a revision keeps its soil problem. */
-  locked: boolean;
   errors: string[];
   disabled: boolean;
   onChange: (problem: RuleProblem) => void;
@@ -93,22 +90,15 @@ export default function RuleProblemField({
       </h3>
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
         <ProblemSummary problem={problem} large />
-        {!locked && (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => setChanging(true)}
-            className="min-h-10 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-          >
-            {t("change")}
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setChanging(true)}
+          className="min-h-10 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+        >
+          {t("change")}
+        </button>
       </div>
-      {locked && (
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          {t("locked")}
-        </p>
-      )}
       {errors.map((message) => (
         <p
           key={message}

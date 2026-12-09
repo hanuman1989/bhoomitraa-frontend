@@ -688,7 +688,7 @@ const soilAssessmentAction = (summary) => ({
   soil_report_summary: summary,
 });
 
-test("the soil report panel sits under the Smart Action tiles and opens Soil Assessment on the report or the history", () => {
+test("the soil report panel sits under the Smart Action tiles and opens Soil Assessment on the crop's current report, the history or Create report", () => {
   const opened = [];
   const Panel = load(feature + "ActivitySmartActions.tsx", {
     "next-intl": { useTranslations: translate },
@@ -730,11 +730,8 @@ test("the soil report panel sits under the Smart Action tiles and opens Soil Ass
   assert.deepEqual(
     clone(opened.map(([target, smart, view]) => [target.id, smart.key, view])),
     [
-      [
-        8,
-        "soil_assessment",
-        { screen: "report", assessmentId: 31, create: false },
-      ],
+      // See what to do: the crop's current report, saved or live.
+      [8, "soil_assessment", { screen: "current" }],
       [8, "soil_assessment", { screen: "history" }],
       [
         8,
@@ -744,11 +741,30 @@ test("the soil report panel sits under the Smart Action tiles and opens Soil Ass
     ],
   );
 
-  // No saved assessment yet (null summary): only the tiles.
-  const none = Panel({
-    activity: activity(8, { smart_actions: [soilAssessmentAction(null)] }),
-  });
-  assert.equal(find(none, "SoilReportSummaryCard"), undefined);
+  // No saved assessment yet (null summary): the card still opens the crop's
+  // current report (a soil test alone, or nothing yet); nothing to create.
+  opened.length = 0;
+  const none = find(
+    Panel({
+      activity: activity(8, { smart_actions: [soilAssessmentAction(null)] }),
+    }),
+    "SoilReportSummaryCard",
+  );
+  assert.equal(none.props.summary, null);
+  assert.equal(none.props.onCreate, undefined);
+  none.props.onView();
+  assert.deepEqual(
+    clone(opened.map(([target, smart, view]) => [target.id, smart.key, view])),
+    [[8, "soil_assessment", { screen: "current" }]],
+  );
+  // Without Soil Assessment on the activity there is no report card.
+  assert.equal(
+    find(
+      Panel({ activity: activity(8, { smart_actions: [soilTest] }) }),
+      "SoilReportSummaryCard",
+    ),
+    undefined,
+  );
 });
 
 test("the report panel opens Soil Assessment on that view, and a report created there reloads the timeline", async () => {
@@ -778,6 +794,47 @@ test("the report panel opens Soil Assessment on that view, and a report created 
   find(h.render(), "Provider").props.value.smartAction(target, action);
   dialog = find(h.render(), "SmartActionDialog");
   assert.equal(dialog.props.initialView, undefined);
+});
+
+test("View updated report: a Soil Test opened from the timeline opens the crop's current report in the timeline's Soil Assessment", () => {
+  const soilTest = {
+    ...soilAssessmentAction(undefined),
+    key: "soil_test",
+    label: "Soil Test",
+  };
+  delete soilTest.soil_report_summary;
+  const assessment = soilAssessmentAction(null);
+  const data = timeline();
+  // Soil Test on the first activity, Soil Assessment only on a later one.
+  data.sections[0].activities[0].smart_actions = [soilTest];
+  data.sections[1].activities[1].smart_actions = [assessment];
+  const h = timelineHarness(data);
+  find(h.render(), "Provider").props.value.smartAction(
+    data.sections[0].activities[0],
+    soilTest,
+  );
+  let dialog = find(h.render(), "SmartActionDialog");
+  assert.equal(dialog.props.action.key, "soil_test");
+  dialog.props.onViewSoilReport();
+  dialog = find(h.render(), "SmartActionDialog");
+  assert.equal(dialog.props.action.key, "soil_assessment");
+  assert.equal(dialog.props.activity.id, 9);
+  assert.deepEqual(clone(dialog.props.initialView), { screen: "current" });
+  // Opening the report records nothing.
+  assert.deepEqual(h.calls, []);
+
+  // Without Soil Assessment in the timeline there is nowhere to show it.
+  const bare = timeline();
+  bare.sections[0].activities[0].smart_actions = [soilTest];
+  const plain = timelineHarness(bare);
+  find(plain.render(), "Provider").props.value.smartAction(
+    bare.sections[0].activities[0],
+    soilTest,
+  );
+  assert.equal(
+    find(plain.render(), "SmartActionDialog").props.onViewSoilReport,
+    undefined,
+  );
 });
 
 test("only smart actions with a dialog open it; every other key opens the heading-only placeholder", () => {

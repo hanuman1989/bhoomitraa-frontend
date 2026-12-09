@@ -133,19 +133,18 @@ export default function SoilProblemRuleCoverage({
             {report.waiting_verification.map((rule) => (
               <CoverageRow
                 key={rule.id}
-                title={t("ruleTitle", {
-                  name: rule.soil_problem.name ?? t("unnamed"),
-                  version: rule.version,
-                })}
+                title={rule.soil_problem.name ?? t("unnamed")}
                 detail={rule.expression.en}
               >
-                <button
-                  type="button"
-                  onClick={() => onReview(rule)}
-                  className={fixClass}
-                >
-                  {t("waiting.review")}
-                </button>
+                {rule.permissions.can_edit && (
+                  <button
+                    type="button"
+                    onClick={() => onReview(rule)}
+                    className={fixClass}
+                  >
+                    {t("waiting.review")}
+                  </button>
+                )}
               </CoverageRow>
             ))}
           </CoveragePanel>
@@ -204,18 +203,19 @@ export default function SoilProblemRuleCoverage({
               key={rule.id}
               title={t("brokenTitle", {
                 name: rule.soil_problem.name ?? t("unnamed"),
-                version: rule.version,
                 status: rule.verification_label,
               })}
               detail={rule.warnings.join(" ")}
             >
-              <button
-                type="button"
-                onClick={() => onReview(rule)}
-                className="focus-visible:outline-error-500 border-error-300 text-error-600 hover:bg-error-50 dark:border-error-800 dark:text-error-400 dark:hover:bg-error-500/10 inline-flex h-9 shrink-0 items-center rounded-lg border bg-white px-3 text-sm font-medium focus-visible:outline-2 dark:bg-gray-900"
-              >
-                {t("broken.edit")}
-              </button>
+              {rule.permissions.can_edit && (
+                <button
+                  type="button"
+                  onClick={() => onReview(rule)}
+                  className="focus-visible:outline-error-500 border-error-300 text-error-600 hover:bg-error-50 dark:border-error-800 dark:text-error-400 dark:hover:bg-error-500/10 inline-flex h-9 shrink-0 items-center rounded-lg border bg-white px-3 text-sm font-medium focus-visible:outline-2 dark:bg-gray-900"
+                >
+                  {t("broken.edit")}
+                </button>
+              )}
             </CoverageRow>
           ))}
         </CoveragePanel>

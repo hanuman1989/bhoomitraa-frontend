@@ -34,6 +34,12 @@ export interface SmartActionDialogProps {
   initialView?: SoilAssessmentStartView;
   /** Reloads the timeline after a change that onSaved does not carry. */
   onRefresh?: () => void;
+  /**
+   * Opens the crop's current soil report (View updated report after a soil
+   * test is saved); absent when the timeline has no Soil Assessment to show
+   * it in.
+   */
+  onViewSoilReport?: () => void;
 }
 
 /**

@@ -1,21 +1,17 @@
 "use client";
-import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   AlertIcon,
   ArrowRightIcon,
   CalenderIcon,
-  ChevronDownIcon,
   InfoIcon,
   RefreshIcon,
   UploadIcon,
 } from "@/icons";
 import type {
-  SoilReportContentText,
+  SoilReportProduct,
   SoilReportText,
   SoilReportTreatment,
-  SoilReportTreatmentEntry,
-  SoilReportTreatmentReference,
 } from "@/types/account/cropTimeline";
 import { CropImage, cropButton } from "../../../crops/_components/CropUi";
 import { ReportChip } from "./SoilReportChips";
@@ -35,7 +31,7 @@ function Name({ name }: { name: SoilReportTreatment["name"] }) {
   );
 }
 
-function TimingChip({ treatment }: { treatment: SoilReportTreatment }) {
+export function TimingChip({ treatment }: { treatment: SoilReportTreatment }) {
   const text = useReportText();
   return (
     <ReportChip tone="success">
@@ -77,157 +73,68 @@ function ForProblems({ treatment }: { treatment: SoilReportTreatment }) {
   );
 }
 
-/** One titled block of the details; nothing when the admin left it empty. */
-function Detail({
-  title,
-  value,
-  danger = false,
+/** "Do not use this without a soil test…": always shown, icon and text. */
+export function SoilTestWarning({
+  warning,
 }: {
-  title: string;
-  value: SoilReportContentText | undefined;
-  danger?: boolean;
+  warning: SoilReportText | null;
 }) {
   const text = useReportText();
-  const body = text.main(value);
-  if (!body) return null;
+  if (!warning) return null;
   return (
-    <div>
-      <p
-        className={`text-sm font-bold ${danger ? "text-error-700 dark:text-error-300" : "text-gray-950 dark:text-white"}`}
-      >
-        {title}
-      </p>
-      <p className="mt-0.5 text-sm whitespace-pre-line text-gray-700 dark:text-gray-200">
-        {body}
-      </p>
+    <div className="border-warning-200 bg-warning-50 text-warning-800 dark:border-warning-800 dark:bg-warning-950 dark:text-warning-200 flex items-start gap-2 rounded-xl border p-3">
+      <AlertIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+      <p className="text-sm font-semibold">{text.main(warning)}</p>
     </div>
   );
 }
 
-/** Whether a treatment has anything to show behind its details toggle. */
-function useHasDetails(treatment: SoilReportTreatment, withImages: boolean) {
-  const text = useReportText();
-  const { content } = treatment;
-  return (
-    [
-      content.description,
-      content.benefits,
-      content.application_guidance,
-      content.precautions,
-      content.expected_improvement,
-    ].some((value) => text.main(value)) ||
-    treatment.fertilizer_options.length > 0 ||
-    (withImages && treatment.image_urls.length > 0)
-  );
-}
-
-/** The toggle that shows or hides a treatment's details. */
-function DetailsToggle({
-  open,
-  controls,
-  label,
-  onToggle,
-}: {
-  open: boolean;
-  controls: string;
-  label: string;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      aria-controls={controls}
-      onClick={onToggle}
-      className="text-success-700 hover:bg-success-50 focus-visible:outline-success-600 dark:text-success-300 dark:hover:bg-success-950 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-start text-sm font-semibold focus-visible:outline-2"
-    >
-      {label}
-      <ChevronDownIcon
-        aria-hidden="true"
-        className={`size-4 shrink-0 transition ${open ? "rotate-180" : ""}`}
-      />
-    </button>
-  );
-}
-
-/**
- * What the details toggle shows: description, benefits, how to apply,
- * precautions, expected improvement, the photos (`withImages`) and the
- * product options under `productsTitle`. Never a quantity.
- */
-function TreatmentDetails({
-  id,
+/** "Do this only after a soil test confirms it.": never a task to do now. */
+export function ConditionalLine({
   treatment,
-  productsTitle,
-  withImages = false,
 }: {
-  id: string;
   treatment: SoilReportTreatment;
-  productsTitle: string;
-  withImages?: boolean;
 }) {
-  const t = useTranslations("farmerCropTimeline.smartActions.soilReport");
   const text = useReportText();
-  const { content } = treatment;
+  if (!treatment.conditional || !treatment.conditional_label) return null;
   return (
-    <div
-      id={id}
-      className="space-y-3 border-t border-gray-200 pt-3 dark:border-gray-700"
-    >
-      {text.main(content.description) && (
-        <p className="text-sm whitespace-pre-line text-gray-700 dark:text-gray-200">
-          {text.main(content.description)}
-        </p>
-      )}
-      <Detail title={t("benefits")} value={content.benefits} />
-      <Detail title={t("howToApply")} value={content.application_guidance} />
-      <Detail title={t("precautions")} value={content.precautions} danger />
-      <Detail
-        title={t("expectedImprovement")}
-        value={content.expected_improvement}
-      />
-      {withImages && treatment.image_urls.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
-          {treatment.image_urls.map((src) => (
-            <li key={src}>
-              <CropImage
-                src={src}
-                name={text.main(treatment.name)}
-                className="aspect-video w-36"
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-      {treatment.fertilizer_options.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-sm font-bold text-gray-950 dark:text-white">
-            {productsTitle}
-          </p>
-          <ul className="flex flex-wrap gap-2">
-            {treatment.fertilizer_options.map((product) => (
-              <li
-                key={product.id}
-                className="flex items-center gap-2 rounded-xl border border-gray-200 py-1 ps-1 pe-3 dark:border-gray-700"
-              >
-                <CropImage
-                  src={product.image_url}
-                  name={text.main(product.name)}
-                  className="size-9"
-                />
-                <span className="text-sm font-semibold text-gray-900 dark:text-white">
-                  {text.main(product.name)}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {treatment.products_note && (
-            <p className="text-theme-xs text-gray-600 dark:text-gray-300">
-              {text.main(treatment.products_note)}
-            </p>
-          )}
-        </div>
-      )}
+    <p className="text-warning-800 dark:text-warning-200 flex items-start gap-2 text-sm font-bold">
+      <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      {text.main(treatment.conditional_label)}
+    </p>
+  );
+}
+
+/** The products a treatment can use, by name only; quantities belong to the fertilizer section. */
+export function ProductNames({
+  title,
+  products,
+}: {
+  title: string;
+  products: SoilReportProduct[];
+}) {
+  const text = useReportText();
+  if (products.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-bold text-gray-950 dark:text-white">{title}</p>
+      <ul className="flex flex-wrap gap-2">
+        {products.map((product) => (
+          <li
+            key={product.id}
+            className="flex items-center gap-2 rounded-xl border border-gray-200 py-1 ps-1 pe-3 dark:border-gray-700"
+          >
+            <CropImage
+              src={product.image_url}
+              name={text.main(product.name)}
+              className="size-9"
+            />
+            <span className="text-sm font-semibold text-gray-900 dark:text-white">
+              {text.main(product.name)}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -239,7 +146,7 @@ export function UploadSoilTest({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className={`${cropButton} min-h-11`}
+      className={`${cropButton} min-h-12`}
     >
       <UploadIcon aria-hidden="true" className="size-4" />
       {t("uploadSoilTest")}
@@ -247,111 +154,33 @@ export function UploadSoilTest({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** "Do not use this without a soil test…": always shown, icon and text. */
-function SoilTestWarning({ warning }: { warning: SoilReportText | null }) {
-  const text = useReportText();
-  if (!warning) return null;
-  return (
-    <div className="border-warning-200 bg-warning-50 text-warning-800 dark:border-warning-800 dark:bg-warning-950 dark:text-warning-200 flex items-start gap-2 rounded-xl border p-3">
-      <AlertIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-      <p className="text-sm font-semibold">{text.main(warning)}</p>
-    </div>
-  );
-}
-
 /**
- * Needs a soil test first: everything about the treatment, under a warning
- * not to use it without one. The details stay closed until asked for. A
- * report built before v2 kept only the short description: it offers Update
- * report instead of the details.
+ * A treatment described in full: its name, timing, the short description and
+ * the product names, with How to do it for the steps. Information only
+ * (needs a soil test first) adds its warning and prerequisite; a card kept
+ * from a report built before v2 has only the short description and offers
+ * Update report instead.
  */
-function InformationCard({
+function Card({
   treatment,
-  onUploadSoilTest,
+  onHowTo,
+  onOpenSoilTest,
   onUpdateReport,
 }: {
   treatment: SoilReportTreatment;
-  onUploadSoilTest?: () => void;
+  onHowTo: (treatmentId: number) => void;
+  onOpenSoilTest?: () => void;
   onUpdateReport?: () => void;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilReport");
   const text = useReportText();
-  const detailsId = useId();
-  const [open, setOpen] = useState(false);
-  const hasDetails = useHasDetails(treatment, true);
-  return (
-    <div className="space-y-3 rounded-2xl border border-gray-200 p-3 dark:border-gray-700">
-      <SoilTestWarning warning={treatment.warning} />
-      <Name name={treatment.name} />
-      <div className="flex flex-wrap gap-1.5">
-        <ReportChip tone="warning">
-          <InfoIcon aria-hidden="true" className="size-3.5" />
-          {text.main(treatment.advisory_label)}
-        </ReportChip>
-        <TreatmentChips treatment={treatment} />
-      </div>
-      <ForProblems treatment={treatment} />
-      <p className="text-sm text-gray-700 dark:text-gray-200">
-        {text.main(treatment.content.short_description)}
-      </p>
-      {treatment.details_unavailable ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="text-sm text-gray-600 dark:text-gray-300">
-            {t("detailsInUpdatedReport")}
-          </p>
-          {onUpdateReport && (
-            <button
-              type="button"
-              onClick={onUpdateReport}
-              className="text-success-700 hover:bg-success-50 focus-visible:outline-success-600 dark:text-success-300 dark:hover:bg-success-950 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold underline focus-visible:outline-2"
-            >
-              <RefreshIcon aria-hidden="true" className="size-4" />
-              {t("updateReport")}
-            </button>
-          )}
-        </div>
-      ) : (
-        <>
-          {hasDetails && (
-            <DetailsToggle
-              open={open}
-              controls={detailsId}
-              label={
-                open
-                  ? t("hideDetails")
-                  : text.main(treatment.details_title) || t("showDetails")
-              }
-              onToggle={() => setOpen((shown) => !shown)}
-            />
-          )}
-          {open && (
-            <TreatmentDetails
-              id={detailsId}
-              treatment={treatment}
-              productsTitle={
-                text.main(treatment.fertilizer_title) || t("productOptions")
-              }
-              withImages
-            />
-          )}
-          {onUploadSoilTest && <UploadSoilTest onClick={onUploadSoilTest} />}
-        </>
-      )}
-    </div>
-  );
-}
-
-/** A treatment described in full, with its details behind a toggle. */
-function FullCard({ treatment }: { treatment: SoilReportTreatment }) {
-  const t = useTranslations("farmerCropTimeline.smartActions.soilReport");
-  const text = useReportText();
-  const detailsId = useId();
-  const [open, setOpen] = useState(false);
+  const informationOnly = treatment.advisory === "information_only";
   const photos = treatment.image_urls.length;
-  const hasImage = photos > 0 || treatment.missing_images_count > 0;
-  const hasDetails = useHasDetails(treatment, false);
+  const hasImage =
+    !informationOnly && (photos > 0 || treatment.missing_images_count > 0);
   return (
     <div className="space-y-3 rounded-2xl border border-gray-200 p-3 dark:border-gray-700">
+      {informationOnly && <SoilTestWarning warning={treatment.warning} />}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         {hasImage && (
           <figure className="shrink-0 sm:w-28">
@@ -370,57 +199,85 @@ function FullCard({ treatment }: { treatment: SoilReportTreatment }) {
         <div className="min-w-0 flex-1 space-y-2">
           <Name name={treatment.name} />
           <div className="flex flex-wrap gap-1.5">
+            {informationOnly && (
+              <ReportChip tone="warning">
+                <InfoIcon aria-hidden="true" className="size-3.5" />
+                {text.main(treatment.advisory_label)}
+              </ReportChip>
+            )}
             <TreatmentChips treatment={treatment} />
           </div>
+          <ConditionalLine treatment={treatment} />
           <ForProblems treatment={treatment} />
           <p className="text-sm text-gray-700 dark:text-gray-200">
             {text.main(treatment.content.short_description)}
           </p>
+          <ProductNames
+            title={text.main(treatment.fertilizer_title) || t("anyOneOfThese")}
+            products={treatment.fertilizer_options}
+          />
         </div>
       </div>
-      {hasDetails && (
-        <DetailsToggle
-          open={open}
-          controls={detailsId}
-          label={t(open ? "hideDetails" : "showDetails")}
-          onToggle={() => setOpen((shown) => !shown)}
-        />
-      )}
-      {open && (
-        <TreatmentDetails
-          id={detailsId}
-          treatment={treatment}
-          productsTitle={t("productOptions")}
-        />
-      )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {treatment.details_unavailable ? (
+          <>
+            <p className="text-sm text-gray-600 dark:text-gray-300">
+              {t("detailsInUpdatedReport")}
+            </p>
+            {onUpdateReport && (
+              <button
+                type="button"
+                onClick={onUpdateReport}
+                className={`${cropButton} min-h-12`}
+              >
+                <RefreshIcon aria-hidden="true" className="size-4" />
+                {t("updateReport")}
+              </button>
+            )}
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onHowTo(treatment.treatment_id)}
+            className={`${cropButton} min-h-12`}
+          >
+            {t("howToDo")}
+          </button>
+        )}
+        {informationOnly && onOpenSoilTest && (
+          <UploadSoilTest onClick={onOpenSoilTest} />
+        )}
+      </div>
     </div>
   );
 }
 
 /** Described under another problem: one row that moves there. */
 function ReferenceRow({
-  reference,
+  treatment,
+  owner,
   onShowProblem,
 }: {
-  reference: SoilReportTreatmentReference;
-  onShowProblem: (index: number) => void;
+  treatment: SoilReportTreatment;
+  owner: SoilReportText;
+  onShowProblem: () => void;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilReport");
   const text = useReportText();
   return (
     <button
       type="button"
-      onClick={() => onShowProblem(reference.owner_index)}
+      onClick={onShowProblem}
       className="focus-visible:outline-success-600 flex min-h-12 w-full items-center gap-3 rounded-2xl border border-gray-200 px-3 py-2 text-start transition hover:bg-gray-50 focus-visible:outline-2 dark:border-gray-700 dark:hover:bg-gray-800"
     >
       <span className="min-w-0 flex-1 text-sm text-gray-800 dark:text-gray-100">
         {t("referenceRow", {
-          name: text.main(reference.name),
-          problem: text.main(reference.owner_name),
+          name: text.main(treatment.name),
+          problem: text.main(owner),
         })}
       </span>
       <ReportChip tone="success">
-        {text.main(reference.timing_label)}
+        {text.main(treatment.timing_label)}
       </ReportChip>
       <ArrowRightIcon
         aria-hidden="true"
@@ -431,32 +288,42 @@ function ReferenceRow({
 }
 
 /**
- * One treatment under a problem, by its `advisory`: the full card
- * (recommended), the information-only card (needs a soil test first) or,
- * when another problem already describes it, a reference row.
+ * One treatment under a problem: the card, or, when another problem
+ * describes it (`describedUnder`), a reference row (never a second card).
  */
 export default function SoilReportTreatmentCard({
-  entry,
+  treatment,
+  describedUnder,
   onShowProblem,
-  onUploadSoilTest,
+  onHowTo,
+  onOpenSoilTest,
   onUpdateReport,
 }: {
-  entry: SoilReportTreatmentEntry;
-  onShowProblem: (index: number) => void;
+  treatment: SoilReportTreatment;
+  /** The name of the problem whose card describes it, when that is another one. */
+  describedUnder?: SoilReportText;
+  /** Moves to the problem that describes it. */
+  onShowProblem: () => void;
+  onHowTo: (treatmentId: number) => void;
   /** Opens the Soil Test smart action; the button is hidden without it. */
-  onUploadSoilTest?: () => void;
+  onOpenSoilTest?: () => void;
   /** Update report, offered by a card from an older report version. */
   onUpdateReport?: () => void;
 }) {
-  if (entry.reference)
-    return <ReferenceRow reference={entry} onShowProblem={onShowProblem} />;
-  if (entry.advisory === "information_only")
+  if (describedUnder)
     return (
-      <InformationCard
-        treatment={entry}
-        onUploadSoilTest={onUploadSoilTest}
-        onUpdateReport={onUpdateReport}
+      <ReferenceRow
+        treatment={treatment}
+        owner={describedUnder}
+        onShowProblem={onShowProblem}
       />
     );
-  return <FullCard treatment={entry} />;
+  return (
+    <Card
+      treatment={treatment}
+      onHowTo={onHowTo}
+      onOpenSoilTest={onOpenSoilTest}
+      onUpdateReport={onUpdateReport}
+    />
+  );
 }

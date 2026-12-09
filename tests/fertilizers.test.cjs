@@ -223,6 +223,9 @@ function hooks() {
       slots[i] ??= { current: initial };
       return slots[i];
     },
+    useId() {
+      return "test-fertilizer-form";
+    },
     useEffect(callback) {
       const cleanup = callback();
       if (cleanup) cleanups.push(cleanup);
@@ -735,6 +738,88 @@ test("duplicate slug and code errors remain inline without losing basic draft va
   );
   assert.equal(h.values().brand_name, "Keep me");
 });
+test("nutrient DOM IDs match independent SSR renders despite random field-array keys", () => {
+  const React = require("react");
+  const { renderToString } = require("react-dom/server");
+  const reactHookForm = require("react-hook-form");
+  const fieldArrayKeys = [];
+  const Step = load(root + "Step2NutrientComposition.tsx", {
+    ...ui,
+    react: React,
+    "react-hook-form": {
+      ...reactHookForm,
+      useFieldArray(options) {
+        const result = reactHookForm.useFieldArray(options);
+        fieldArrayKeys.push(result.fields.map((field) => field.id));
+        return result;
+      },
+    },
+    "@/components/admin/common/ComponentCard": {
+      __esModule: true,
+      default: ({ children }) => jsx.jsx("section", { children }),
+    },
+    "@/components/admin/form/input/InputField": {
+      __esModule: true,
+      default: ({ error, ...props }) => jsx.jsx("input", props),
+    },
+    "@/components/admin/common/FilterSelect": {
+      __esModule: true,
+      default: ({ label, id, ...props }) =>
+        jsx.jsxs(React.Fragment, {
+          children: [
+            jsx.jsx("label", { htmlFor: id, children: label }),
+            jsx.jsx("select", { id, ...props }),
+          ],
+        }),
+    },
+    "@/components/admin/ui/badge/Badge": {
+      __esModule: true,
+      default: ({ children }) => jsx.jsx("span", { children }),
+    },
+    "@/components/admin/common/ProductConfirmDialog": {
+      __esModule: true,
+      default: () => null,
+    },
+  }).default;
+  const render = () =>
+    renderToString(
+      jsx.jsxs(React.Fragment, {
+        children: [0, 1].map((key) =>
+          jsx.jsx(
+            Step,
+            {
+              fertilizer,
+              nutrientOptions,
+              busy: false,
+              onDirty() {},
+              onSave: async () => ({ success: true }),
+            },
+            key,
+          ),
+        ),
+      }),
+    );
+  const server = render();
+  const fresh = render();
+  assert.notDeepEqual(fieldArrayKeys.slice(0, 2), fieldArrayKeys.slice(2));
+  const ids = (html) =>
+    Array.from(html.matchAll(/\bid="(nutrient-[^"]+)"/g), (match) => match[1]);
+  const serverIds = ids(server);
+  assert.equal(serverIds.length, 24);
+  assert.equal(new Set(serverIds).size, serverIds.length);
+  assert.deepEqual(ids(fresh), serverIds);
+  for (const html of [server, fresh]) {
+    for (const match of html.matchAll(
+      /(?:for|aria-describedby)="(nutrient-[^"]+)"/g,
+    )) {
+      assert.ok(
+        serverIds.includes(match[1]),
+        `Unmatched field association: ${match[1]}`,
+      );
+    }
+  }
+});
+
 test("nutrient rows preserve explicit zero and four decimals, reject percentages above 100 and duplicate pairs", () => {
   const h = stepHarness("Step2NutrientComposition.tsx");
   assert.equal(h.values().nutrients[1].content_value, "0.0000");

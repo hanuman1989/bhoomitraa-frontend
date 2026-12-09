@@ -8,6 +8,7 @@ import type {
   SoilAssessmentStartView,
   SoilAssessmentTarget,
   SoilField,
+  SoilHealthReportTarget,
 } from "@/types/account/cropTimeline";
 import TimelineDialogShell from "../../../crop-timeline/_components/TimelineDialogShell";
 import CropConfirmDialog from "../../../crops/_components/CropConfirmDialog";
@@ -18,7 +19,11 @@ import {
 } from "../../../crops/_components/CropUi";
 import SoilReportSummaryCard from "../soil-report/SoilReportSummaryCard";
 import { useReportText } from "../soil-report/soilReportText";
-import type { SoilReportStart } from "../soil-report/useSoilReport";
+import {
+  soilReportKey,
+  type SoilReportSource,
+  type SoilReportStart,
+} from "../soil-report/useSoilReport";
 import SoilAssessmentContent from "./SoilAssessmentContent";
 import SoilAssessmentHistory from "./SoilAssessmentHistory";
 import SoilAssessmentReportScreen from "./SoilAssessmentReportScreen";
@@ -36,21 +41,35 @@ const footerButton = "min-h-11 flex-1 sm:flex-none";
 
 /**
  * A screen stacked over the wizard: the history (`null` field: every
- * assessment), one assessment's soil report, or the Soil Test smart action
- * opened from a report.
+ * assessment), a soil report (one assessment's, or the current one), or the
+ * Soil Test smart action opened from a report.
  */
 type Screen =
   | { kind: "history"; field: SoilField | null }
-  | { kind: "report"; assessmentId: number; start: SoilReportStart }
+  | { kind: "report"; source: SoilReportSource; start: SoilReportStart }
   | { kind: "soilTest" };
 
-function startScreens(view: SoilAssessmentStartView | undefined): Screen[] {
+function startScreens(
+  view: SoilAssessmentStartView | undefined,
+  target: SoilAssessmentTarget,
+  currentReport: SoilHealthReportTarget | undefined,
+): Screen[] {
   if (!view) return [];
   if (view.screen === "history") return [{ kind: "history", field: null }];
+  if (view.screen === "current")
+    return currentReport
+      ? [
+          {
+            kind: "report",
+            source: { kind: "current", target: currentReport },
+            start: { mode: "load" },
+          },
+        ]
+      : [];
   return [
     {
       kind: "report",
-      assessmentId: view.assessmentId,
+      source: { kind: "assessment", target, assessmentId: view.assessmentId },
       start: { mode: view.create ? "create" : "load" },
     },
   ];
@@ -69,6 +88,7 @@ export default function SoilAssessmentDialog({
   icon,
   fallbackSubtitle,
   initialView,
+  currentReport,
   onClose,
   onSaved,
   onReportCreated,
@@ -81,17 +101,20 @@ export default function SoilAssessmentDialog({
   fallbackSubtitle?: string;
   /** Opens straight on the history or a report, without the wizard below. */
   initialView?: SoilAssessmentStartView;
+  /** The crop or farm whose current report `initialView` "current" opens. */
+  currentReport?: SoilHealthReportTarget;
   onClose: () => void;
   /** After Save; the timeline applies its activity change. */
   onSaved?: (result: SoilAssessmentFinalizeData | SoilAssessmentSaved) => void;
   /** A soil report was created or updated (Create report, Try again, Update report). */
   onReportCreated?: () => void;
   /**
-   * Draws the Soil Test smart action over a report (Upload soil test
-   * report); its `onClose` returns to the report. Without it, the Upload
-   * soil test report buttons are hidden.
+   * Draws the Soil Test smart action over a report (Add or Review soil
+   * test); its `onClose` returns to the report, and `onSaved` says results
+   * were saved, so the report reads them on return. Without it, the soil
+   * test buttons are hidden.
    */
-  renderSoilTest?: (onClose: () => void) => ReactNode;
+  renderSoilTest?: (onClose: () => void, onSaved: () => void) => ReactNode;
 }) {
   const t = useTranslations("farmerCropTimeline");
   const ts = useTranslations("farmerCropTimeline.smartActions.soilAssessment");
@@ -103,11 +126,14 @@ export default function SoilAssessmentDialog({
   );
   const [confirm, setConfirm] = useState<"close" | "discard" | null>(null);
   const [screens, setScreens] = useState<Screen[]>(() =>
-    startScreens(initialView),
+    startScreens(initialView, target, currentReport),
   );
   // Counts reports created here, so open history sections show them.
   const [reportsCreated, setReportsCreated] = useState(0);
-  const standalone = initialView !== undefined;
+  // A soil test saved over a report (`pending`): the reports below read it again on return.
+  const [reloads, setReloads] = useState({ pending: false, count: 0 });
+  // Opened on a report without the wizard, until New assessment shows it.
+  const [standalone, setStandalone] = useState(initialView !== undefined);
   const working = busy !== null;
   const canEdit = wizard?.payload.permissions.can_edit ?? false;
   const latestReport = wizard?.payload.latest_report ?? null;
@@ -120,7 +146,11 @@ export default function SoilAssessmentDialog({
     if (!report) return;
     push({
       kind: "report",
-      assessmentId: report.summary.assessment_id,
+      source: {
+        kind: "assessment",
+        target,
+        assessmentId: report.summary.assessment_id,
+      },
       start:
         report.status === "ready"
           ? { mode: "load" }
@@ -135,9 +165,35 @@ export default function SoilAssessmentDialog({
   function openReport(assessmentId: number, create: boolean) {
     push({
       kind: "report",
-      assessmentId,
+      source: { kind: "assessment", target, assessmentId },
       start: { mode: create ? "create" : "load" },
     });
+  }
+
+  /**
+   * Closes the Soil Test over a report. After a save the reports below get a
+   * new key, so they read again and show the new results; they never create
+   * again (a start is used only when a screen mounts).
+   */
+  function closeSoilTest(back: () => void) {
+    back();
+    setScreens((current) =>
+      current.map((screen) =>
+        screen.kind === "report"
+          ? { ...screen, start: { mode: "load" } }
+          : screen,
+      ),
+    );
+    setReloads((current) =>
+      current.pending ? { pending: false, count: current.count + 1 } : current,
+    );
+  }
+
+  /** From a report: leaves the reports for the wizard, starting a new assessment when it can. */
+  function newAssessment() {
+    setScreens([]);
+    setStandalone(false);
+    if (wizard?.view === "summary" && canEdit) actions.newAssessment();
   }
 
   /** From a report: back to the full history when it is just below, else open it. */
@@ -179,7 +235,11 @@ export default function SoilAssessmentDialog({
         ? () => setScreens((current) => current.slice(0, index))
         : undefined;
     // Always the top screen, over the report that opened it.
-    if (screen.kind === "soilTest") return renderSoilTest?.(back ?? onClose);
+    if (screen.kind === "soilTest")
+      return renderSoilTest?.(
+        () => closeSoilTest(back ?? onClose),
+        () => setReloads((current) => ({ ...current, pending: true })),
+      );
     if (screen.kind === "history")
       return (
         <SoilAssessmentHistory
@@ -204,19 +264,21 @@ export default function SoilAssessmentDialog({
       );
     return (
       <SoilAssessmentReportScreen
-        key={`${index}:${screen.assessmentId}`}
-        target={target}
-        assessmentId={screen.assessmentId}
+        key={`${index}:${soilReportKey(screen.source)}:${reloads.count}`}
+        source={screen.source}
         start={screen.start}
         icon={icon}
         subtitle={subtitle}
         onBack={back}
         onClose={closeAll}
-        onHistory={showAllHistory}
+        onHistory={
+          wizard?.payload.history.available ? showAllHistory : undefined
+        }
         onOpenReport={openReport}
-        onUploadSoilTest={
+        onOpenSoilTest={
           renderSoilTest ? () => push({ kind: "soilTest" }) : undefined
         }
+        onNewAssessment={wizard && !canEdit ? undefined : newAssessment}
         onCreated={reportCreated}
       >
         {renderScreen(index + 1)}

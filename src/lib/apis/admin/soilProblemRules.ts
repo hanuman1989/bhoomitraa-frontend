@@ -8,7 +8,6 @@ import type {
   RuleBuilderOptions,
   SoilProblemRule,
   SoilProblemRuleInput,
-  SoilProblemRuleUpdate,
   SoilProblemRulesResponse,
   VerificationAction,
 } from "@/types/admin/soilProblemRule";
@@ -22,15 +21,13 @@ export const soilProblemRulesAPI = {
     apiRequest<ApiResponse<RuleBuilderOptions>>(`${endpoint}/builder-options`),
   coverage: () =>
     apiRequest<ApiResponse<CoverageReport>>(`${endpoint}/coverage`),
-  show: (id: number) =>
-    apiRequest<ApiResponse<SoilProblemRule>>(`${endpoint}/${id}`),
   create: (data: SoilProblemRuleInput) =>
     apiRequest<ApiResponse<SoilProblemRule>>(endpoint, {
       method: "POST",
       data,
     }),
   update: (id: number, data: SoilProblemRuleInput) =>
-    apiRequest<ApiResponse<SoilProblemRuleUpdate>>(`${endpoint}/${id}`, {
+    apiRequest<ApiResponse<SoilProblemRule>>(`${endpoint}/${id}`, {
       method: "PUT",
       data,
     }),

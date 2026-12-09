@@ -6,10 +6,20 @@ import type {
   FertilizerRecommendationPayload,
   FertilizerRecommendationsResponse,
   FertilizerRecommendationOptions,
+  FertilizerRecommendationConfiguration,
+  FertilizerRecommendationStatistics,
 } from "@/types/admin/fertilizerRecommendation";
 
 const endpoint = "/admin/fertilizer-recommendations";
 export const fertilizerRecommendationsAPI = {
+  configuration: () =>
+    apiRequest<ApiResponse<FertilizerRecommendationConfiguration>>(
+      `${endpoint}/configuration`,
+    ),
+  statistics: () =>
+    apiRequest<ApiResponse<FertilizerRecommendationStatistics>>(
+      `${endpoint}/statistics`,
+    ),
   options: () =>
     apiRequest<ApiResponse<FertilizerRecommendationOptions>>(
       `${endpoint}/options`,
@@ -38,4 +48,14 @@ export const fertilizerRecommendationsAPI = {
     ),
   delete: (id: number) =>
     apiRequest<ApiResponse<null>>(`${endpoint}/${id}`, { method: "DELETE" }),
+  updateVerification: (id: number, is_verified: boolean) =>
+    apiRequest<ApiResponse<FertilizerRecommendation>>(
+      `${endpoint}/${id}/verification-status`,
+      { method: "PATCH", data: { is_verified } },
+    ),
+  duplicate: (id: number) =>
+    apiRequest<ApiResponse<FertilizerRecommendation>>(
+      `${endpoint}/${id}/duplicate`,
+      { method: "POST" },
+    ),
 };

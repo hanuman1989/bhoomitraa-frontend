@@ -1,7 +1,7 @@
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { PlusIcon } from "@/icons";
 import Badge from "@/components/admin/ui/badge/Badge";
+import ImagePreview from "@/components/common/ImagePreview";
 import UrlPagination from "@/components/admin/common/UrlPagination";
 import {
   Table,
@@ -12,61 +12,41 @@ import {
 } from "@/components/admin/ui/table";
 import type {
   FertilizerRecommendationsResponse,
-  FertilizerRecommendationOptions,
+  FertilizerRecommendationConfiguration,
 } from "@/types/admin/fertilizerRecommendation";
 import FertilizerRecommendationRowActions from "./FertilizerRecommendationRowActions";
+import RecommendationApplicability from "./RecommendationApplicability";
 
 export default function FertilizerRecommendationsList({
   result,
-  options,
   filtered,
-  canReview,
+  configuration,
 }: {
   result: FertilizerRecommendationsResponse;
-  options: FertilizerRecommendationOptions;
   filtered: boolean;
-  canReview: boolean;
+  configuration: FertilizerRecommendationConfiguration;
 }) {
-  const t = useTranslations("fertilizerRecommendations"),
-    locale = useLocale(),
-    numbers = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });
-  const cell = "px-3 py-3 text-start text-sm text-gray-700 dark:text-gray-300";
+  const t = useTranslations("fertilizerRecommendations");
+  const cell = "px-4 py-4 text-start text-sm text-gray-700 dark:text-gray-300";
   return (
     <section
-      aria-labelledby="recommendations-list-title"
+      aria-label={t("title")}
       className="shadow-theme-xs overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2
-            id="recommendations-list-title"
-            className="text-2xl font-semibold text-gray-900 dark:text-white"
-          >
-            {t("title")}
-          </h2>
-          <Badge>{t("count", { count: result.pagination.total })}</Badge>
-        </div>
-        <Link
-          href="/admin/fertilizer-recommendations/create"
-          className="bg-brand-500 hover:bg-brand-600 inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-white"
-        >
-          <PlusIcon aria-hidden="true" className="size-4" />
-          {t("add")}
-        </Link>
-      </div>
       <div className="overflow-x-auto">
         <Table>
           <caption className="sr-only">{t("description")}</caption>
-          <TableHeader className="border-y border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-gray-800/40">
+          <TableHeader className="border-b border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-gray-800/40">
             <TableRow>
               {[
-                "number",
                 "crop",
-                "season_id",
-                "recommendation_type",
+                "varieties",
+                "seasons",
+                "regions",
+                "coverage",
+                "irrigation",
                 "nutrients",
-                "region_scope",
-                "source_id",
+                "verification",
                 "status",
                 "actions",
               ].map((key) => (
@@ -74,7 +54,7 @@ export default function FertilizerRecommendationsList({
                   key={key}
                   isHeader
                   scope="col"
-                  className="px-3 py-3 text-start text-xs font-medium text-gray-600 uppercase dark:text-gray-300"
+                  className="px-4 py-3 text-start text-sm font-semibold whitespace-nowrap text-gray-800 dark:text-gray-200"
                 >
                   {t(`columns.${key}`)}
                 </TableCell>
@@ -82,114 +62,138 @@ export default function FertilizerRecommendationsList({
             </TableRow>
           </TableHeader>
           <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
-            {result.data.map((recommendation, index) => (
+            {result.data.map((recommendation) => (
               <TableRow
                 key={recommendation.id}
                 className="hover:bg-gray-50/70 dark:hover:bg-white/3"
               >
                 <TableCell className={cell}>
-                  {(result.pagination.from ?? 1) + index}
-                </TableCell>
-                <TableCell className={cell}>
-                  <Link
-                    href={`/admin/fertilizer-recommendations/${recommendation.id}`}
-                    className="hover:text-brand-500 block font-semibold text-gray-900 dark:text-gray-100"
-                  >
-                    {recommendation.crop_name ??
-                      t("cropId", { id: recommendation.crop_id })}
-                  </Link>
-                  <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                    {recommendation.crop_variety_id === null
-                      ? t("allVarieties")
-                      : (recommendation.crop_variety_name ??
-                        t("varietyId", { id: recommendation.crop_variety_id }))}
-                  </p>
-                  {recommendation.reference_code && (
-                    <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                      {t("referenceCodeValue", {
-                        code: recommendation.reference_code,
-                      })}
-                    </p>
-                  )}
-                </TableCell>
-                <TableCell className={cell}>
-                  <Badge>
-                    {recommendation.season_id === null
-                      ? t("allSeasons")
-                      : (recommendation.season_name ??
-                        t("seasonId", { id: recommendation.season_id }))}
-                  </Badge>
-                </TableCell>
-                <TableCell className={cell}>
-                  <div className="flex flex-wrap gap-1.5">
-                    <Badge color="info">
-                      {options.recommendation_types.find(
-                        (option) =>
-                          option.value === recommendation.recommendation_type,
-                      )?.label ?? recommendation.recommendation_type}
-                    </Badge>
-                    {recommendation.irrigation_condition && (
-                      <Badge color="light">
-                        {options.irrigation_conditions.find(
-                          (option) =>
-                            option.value ===
-                            recommendation.irrigation_condition,
-                        )?.label ?? recommendation.irrigation_condition}
-                      </Badge>
-                    )}
+                  <div className="flex min-w-36 items-center gap-3">
+                    <ImagePreview
+                      src={recommendation.crop_image_url}
+                      alt={recommendation.crop_name ?? t("fields.crop_id")}
+                      width={48}
+                      height={48}
+                      className="size-12 shrink-0 rounded-lg object-cover"
+                    />
+                    <span className="font-semibold text-gray-900 dark:text-white">
+                      {recommendation.crop_name ??
+                        t("cropId", { id: recommendation.crop_id })}
+                    </span>
                   </div>
                 </TableCell>
                 <TableCell className={cell}>
-                  <div className="flex flex-wrap gap-1.5">
-                    {recommendation.nutrients.map((row) => (
-                      <Badge
-                        key={row.id}
-                        size="sm"
-                        color={
-                          row.nutrient_code === "P2O5"
-                            ? "primary"
-                            : row.nutrient_code === "K2O" ||
-                                row.nutrient_code === "S"
-                              ? "warning"
-                              : "info"
-                        }
-                      >
-                        {t("nutrientValue", {
-                          nutrient: row.nutrient_code,
-                          value: numbers.format(
-                            row.recommended_quantity as Intl.StringNumericLiteral,
+                  <RecommendationApplicability
+                    scope={recommendation.variety_scope}
+                    items={recommendation.varieties}
+                    label={t("columns.varieties")}
+                    allLabel={
+                      configuration.variety_scopes.find(
+                        (option) => option.value === "all",
+                      )?.label ?? t("allVarieties")
+                    }
+                  />
+                </TableCell>
+                <TableCell className={cell}>
+                  <RecommendationApplicability
+                    scope={recommendation.season_scope}
+                    items={recommendation.seasons}
+                    label={t("columns.seasons")}
+                    allLabel={
+                      configuration.season_scopes.find(
+                        (option) => option.value === "all",
+                      )?.label ?? t("allSeasons")
+                    }
+                  />
+                </TableCell>
+                <TableCell className={cell}>
+                  <RecommendationApplicability
+                    scope={recommendation.region_scope}
+                    items={recommendation.regions}
+                    label={t("columns.regions")}
+                    allLabel={
+                      configuration.region_scopes.find(
+                        (option) => option.value === "all",
+                      )?.label ?? t("allRegions")
+                    }
+                  />
+                </TableCell>
+                <TableCell className={cell}>
+                  <Badge
+                    color={
+                      recommendation.has_general &&
+                      recommendation.has_soil_test_based
+                        ? "primary"
+                        : recommendation.has_general
+                          ? "success"
+                          : "info"
+                    }
+                  >
+                    {t(
+                      recommendation.has_general &&
+                        recommendation.has_soil_test_based
+                        ? "coverage.both"
+                        : recommendation.has_general
+                          ? "coverage.generalOnly"
+                          : recommendation.has_soil_test_based
+                            ? "coverage.soilOnly"
+                            : "coverage.none",
+                    )}
+                  </Badge>
+                </TableCell>
+                <TableCell className={cell}>
+                  <Badge color="info">
+                    {recommendation.irrigation_condition_label}
+                  </Badge>
+                </TableCell>
+                <TableCell className={cell}>
+                  <div className="min-w-40 space-y-1 text-xs">
+                    <p>
+                      {[
+                        ...new Set(
+                          recommendation.nutrients.map(
+                            (row) => row.nutrient_code,
                           ),
-                          unit: row.unit_code,
-                          area: row.area_unit_code,
+                        ),
+                      ]
+                        .slice(0, 3)
+                        .join(", ")}
+                    </p>
+                    <p>
+                      {t("nutrientCount", {
+                        count:
+                          recommendation.nutrient_plan_summary.nutrients_count,
+                      })}
+                    </p>
+                    {recommendation.nutrient_plan_summary.nutrients_count >
+                      3 && (
+                      <p className="text-brand-500">
+                        {t("moreNutrients", {
+                          count:
+                            recommendation.nutrient_plan_summary
+                              .nutrients_count - 3,
                         })}
-                      </Badge>
-                    ))}
+                      </p>
+                    )}
                     {!recommendation.nutrients.length && t("notAvailable")}
                   </div>
                 </TableCell>
                 <TableCell className={cell}>
                   <Badge
-                    color={
-                      recommendation.region_scope === "all" ? "info" : "warning"
-                    }
+                    color={recommendation.is_verified ? "success" : "warning"}
                   >
-                    {options.region_scopes.find(
-                      (option) => option.value === recommendation.region_scope,
-                    )?.label ?? recommendation.region_scope}
-                  </Badge>
-                </TableCell>
-                <TableCell className={cell}>
-                  {recommendation.source_title ?? t("notAvailable")}
-                </TableCell>
-                <TableCell className={cell}>
-                  <Badge color={recommendation.is_active ? "success" : "light"}>
-                    {t(recommendation.is_active ? "active" : "inactive")}
+                    {t(recommendation.is_verified ? "verified" : "pending")}
                   </Badge>
                 </TableCell>
                 <TableCell className={cell}>
                   <FertilizerRecommendationRowActions
                     recommendation={recommendation}
-                    canReview={canReview}
+                    statusOnly
+                  />
+                </TableCell>
+                <TableCell className={cell}>
+                  <FertilizerRecommendationRowActions
+                    recommendation={recommendation}
                   />
                 </TableCell>
               </TableRow>

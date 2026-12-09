@@ -18,9 +18,16 @@ export interface AssessmentCondition {
   source: "assessment";
   soil_assessment_type_id: number;
 }
+export interface SoilTestCondition {
+  source: "soil_test";
+  parameter_code: string;
+  operator: string;
+  value: string;
+}
+export type RuleCondition = AssessmentCondition | SoilTestCondition;
 export interface RuleGroup {
   match: RuleMatch;
-  conditions: AssessmentCondition[];
+  conditions: RuleCondition[];
 }
 export interface RuleConditions {
   match: RuleMatch;
@@ -60,6 +67,12 @@ export interface BilingualOption<T extends string> {
   label: string;
   label_hi: string;
 }
+export interface SoilTestParameterOption {
+  code: string;
+  label: string;
+  label_hi: string;
+  statuses: BilingualOption<string>[];
+}
 export interface RuleBuilderOptions {
   categories: BuilderCategory[];
   limits: RuleLimits;
@@ -70,6 +83,8 @@ export interface RuleBuilderOptions {
     available: boolean;
     message: string | null;
   }[];
+  soil_test_parameters: SoilTestParameterOption[];
+  soil_test_operators: BilingualOption<string>[];
   evidence_statuses: (BilingualOption<EvidenceStatus> & { help: string })[];
   input_types: BilingualOption<RuleInputType>[];
   verification_statuses: BilingualOption<VerificationStatus>[];
@@ -106,6 +121,7 @@ export interface ResolvedCondition {
   is_active: boolean;
   is_missing: boolean;
 }
+export type RuleResolvedCondition = ResolvedCondition | SoilTestCondition;
 
 export type ExpressionToken =
   | { type: "option"; id: number; label: string; label_hi: string }
@@ -121,27 +137,14 @@ export interface RulePermissions {
   can_deactivate: boolean;
   can_mark_outdated: boolean;
 }
-export interface RuleRevision {
-  id: number;
-  version: number;
-  verification_status: VerificationStatus;
-  verification_label: string;
-  is_active: boolean;
-  is_current: boolean;
-  created_at: string | null;
-  updated_at: string | null;
-}
 
 export interface SoilProblemRule {
   id: number;
-  version: number;
-  previous_rule_id: number | null;
-  next_revision_id: number | null;
   soil_problem: RuleProblem;
   input_type: RuleInputType;
   input_type_label: string;
   conditions: RuleConditions;
-  groups: { match: RuleMatch; conditions: ResolvedCondition[] }[];
+  groups: { match: RuleMatch; conditions: RuleResolvedCondition[] }[];
   expression: { en: string; hi: string; tokens: ExpressionToken[] };
   evidence_status: EvidenceStatus;
   evidence_label: string;
@@ -153,8 +156,6 @@ export interface SoilProblemRule {
   is_active: boolean;
   warnings: string[];
   permissions: RulePermissions;
-  /** Only in the detail response. */
-  revisions?: RuleRevision[];
   created_at: string | null;
   updated_at: string | null;
 }
@@ -166,12 +167,6 @@ export interface SoilProblemRuleInput {
   evidence_status: EvidenceStatus;
   source_id: number | null;
   source_reference: string | null;
-  /** Required on update: the updated_at the client loaded. */
-  updated_at?: string;
-}
-export interface SoilProblemRuleUpdate {
-  mode: "updated" | "revision_created";
-  rule: SoilProblemRule;
 }
 
 export type VerificationAction = Exclude<VerificationStatus, "pending">;
@@ -217,7 +212,7 @@ export type TryItResult = "match" | "no_match" | "unknown";
 
 export interface RuleDraftGroup {
   match: RuleMatch;
-  optionIds: number[];
+  conditions: RuleCondition[];
 }
 export interface RuleDraft {
   /** null = create. */
@@ -233,8 +228,6 @@ export interface RuleDraft {
   evidenceChanged: boolean;
   source: RuleSource | null;
   sourceReference: string;
-  /** Stale-write check on update. */
-  updatedAt: string | null;
   tryIt: Record<number, TryItValue>;
   dirty: boolean;
 }

@@ -1,9 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { AlertIcon, CheckCircleIcon, CheckLineIcon } from "@/icons";
-import type { SoilReport } from "@/types/account/cropTimeline";
-import { useReportText } from "./soilReportText";
+import { AlertIcon, CheckLineIcon } from "@/icons";
 
 /** Grey blocks shaped like the report while it loads. */
 export function SoilReportSkeleton() {
@@ -75,30 +73,5 @@ export function SoilReportFailed({ message }: { message: string }) {
         {message}
       </p>
     </div>
-  );
-}
-
-/** Nothing the farmer reported points to a known problem (never "healthy soil"). */
-export function SoilReportNoFindings({
-  noFindings,
-}: {
-  noFindings: NonNullable<SoilReport["no_findings"]>;
-}) {
-  const text = useReportText();
-  return (
-    <section className="border-success-200 bg-success-25 dark:border-success-800 dark:bg-success-950 flex items-start gap-3 rounded-2xl border p-4">
-      <CheckCircleIcon
-        aria-hidden="true"
-        className="text-success-700 dark:text-success-300 size-6 shrink-0"
-      />
-      <div>
-        <h3 className="font-bold text-gray-950 dark:text-white">
-          {text.main(noFindings.title)}
-        </h3>
-        <p className="mt-1 text-sm text-gray-700 dark:text-gray-200">
-          {text.main(noFindings.text)}
-        </p>
-      </div>
-    </section>
   );
 }

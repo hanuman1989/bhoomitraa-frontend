@@ -215,7 +215,7 @@ test("draftToConditions leaves out not-used options and empty groups", () => {
   });
 });
 
-test("toRuleInput sends the stale-write check only when editing", () => {
+test("toRuleInput does not send an updated_at value for creates or edits", () => {
   const created = utils.toRuleInput(
     { ...compaction(), sourceReference: "  " },
     problem.id,
@@ -230,7 +230,7 @@ test("toRuleInput sends the stale-write check only when editing", () => {
     },
     problem.id,
   );
-  assert.equal(edited.updated_at, "2026-12-01T10:00:00Z");
+  assert.equal("updated_at" in edited, false);
   assert.equal(edited.source_reference, "p. 21");
 });
 
@@ -352,7 +352,7 @@ test("placeRuleErrors maps saved indices back to draft groups and cards", () => 
   });
 });
 
-test("draftFromRule keeps the revision check only when editing", () => {
+test("draftFromRule creates edit and duplicate drafts without stale-write state", () => {
   const rule = {
     id: 4,
     soil_problem: problem,
@@ -377,10 +377,10 @@ test("draftFromRule keeps the revision check only when editing", () => {
   };
   const edit = utils.draftFromRule(rule, "edit");
   assert.equal(edit.ruleId, 4);
-  assert.equal(edit.updatedAt, "2026-12-01T10:00:00Z");
+  assert.equal("updatedAt" in edit, false);
   assert.deepEqual(plain(edit.groups), [{ match: "all", optionIds: [HARD] }]);
   const copy = utils.draftFromRule(rule, "duplicate");
   assert.equal(copy.ruleId, null);
-  assert.equal(copy.updatedAt, null);
+  assert.equal("updatedAt" in copy, false);
   assert.equal(copy.mode, "duplicate");
 });

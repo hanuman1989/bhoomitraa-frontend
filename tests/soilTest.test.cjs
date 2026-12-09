@@ -133,6 +133,7 @@ function parameter(code, group, extra = {}) {
     units: units("ppm", "mg_kg"),
     default_unit: "ppm",
     basis_options: [],
+    method_options: [],
     max: 1000000,
     max_decimals: 6,
     ...extra,
@@ -158,6 +159,10 @@ const parameters = [
     symbol: "N",
     units: units("kg_ha", "mg_kg", "ppm"),
     default_unit: "kg_ha",
+    basis_options: units("available_n"),
+    method_options: [
+      { code: "alkaline_permanganate", label: "Alkaline permanganate" },
+    ],
   }),
   parameter("phosphorus", "primary", {
     symbol: "P",
@@ -332,66 +337,113 @@ test("the results form starts blank with visible default units, sends only fille
   drafts.soil_ph = { ...drafts.soil_ph, value: " 7.4 " };
   drafts.zinc = { ...drafts.zinc, value: "Trace", unit: "" };
   drafts.phosphorus = { ...drafts.phosphorus, value: "< 5", basis: "p2o5" };
-  assert.equal(filledCount(drafts), 3);
+  // A method typed as the report writes it is sent trimmed.
+  drafts.nitrogen = { ...drafts.nitrogen, value: "210", method: " Kjeldahl " };
+  assert.equal(filledCount(drafts), 4);
   assert.equal(hasMoreValues(parameters, drafts), true);
+  // "Not written on report" (blank) sends no basis or method at all.
   assert.deepEqual(JSON.parse(JSON.stringify(newResults(drafts))), {
-    soil_ph: {
-      reported_value: "7.4",
-      unit_code: null,
-      reporting_basis: null,
-      test_method: null,
+    soil_ph: { reported_value: "7.4", unit_code: null },
+    nitrogen: {
+      reported_value: "210",
+      unit_code: "kg_ha",
+      test_method: "Kjeldahl",
     },
     phosphorus: {
       reported_value: "< 5",
       unit_code: "kg_ha",
       reporting_basis: "p2o5",
-      test_method: null,
     },
-    zinc: {
-      reported_value: "Trace",
-      unit_code: null,
-      reporting_basis: null,
-      test_method: null,
-    },
+    zinc: { reported_value: "Trace", unit_code: null },
   });
 });
 
-test("a correction sends only changed values, removes cleared ones, and keeps a saved unit not known", () => {
-  const { draftsFromReport, changedResults, resultErrors } = formModule();
-  const saved = draftsFromReport(parameters, detail());
+test("Confirm & Save of a saved report sends the whole reviewed form with its details, removes cleared values, and keeps a saved unit not known", () => {
+  const { draftsFromReport, reviewedResults, hasChanges, resultErrors } =
+    formModule();
+  const saved = draftsFromReport(
+    parameters,
+    detail({
+      results: [
+        result("soil_ph", "7.4", "unitless"),
+        {
+          ...result("nitrogen", "210"),
+          reporting_basis: "available_n",
+          test_method: "alkaline_permanganate",
+        },
+        result("zinc", "0.6", null),
+      ],
+    }),
+  );
+  // The saved basis and method are prefilled, to check and edit.
   assert.deepEqual(
     { ...saved.nitrogen },
-    { value: "210", unit: "kg_ha", basis: "", method: "" },
+    {
+      value: "210",
+      unit: "kg_ha",
+      basis: "available_n",
+      method: "alkaline_permanganate",
+    },
   );
   // A saved result without a unit stays "Unit not known", never the default.
   assert.equal(saved.zinc.unit, "");
   assert.equal(saved.soil_ph.unit, "");
 
+  // Nothing changed: Confirm & Save still confirms every saved value.
+  assert.equal(hasChanges(saved, saved), false);
+  assert.deepEqual(clone(reviewedResults(saved, saved).results), {
+    soil_ph: { reported_value: "7.4", unit_code: null },
+    nitrogen: {
+      reported_value: "210",
+      unit_code: "kg_ha",
+      reporting_basis: "available_n",
+      test_method: "alkaline_permanganate",
+    },
+    zinc: { reported_value: "0.6", unit_code: null },
+  });
+
   const drafts = {
     ...saved,
-    nitrogen: { ...saved.nitrogen, value: "215" },
+    nitrogen: { ...saved.nitrogen, value: "215", basis: "" },
     zinc: { ...saved.zinc, value: " " },
     boron: { ...saved.boron, value: "0.4" },
   };
-  const { results, removed } = changedResults(saved, drafts);
-  assert.deepEqual(JSON.parse(JSON.stringify(results)), {
+  assert.equal(hasChanges(saved, drafts), true);
+  // A changed detail alone is a change too.
+  assert.equal(
+    hasChanges(saved, {
+      ...saved,
+      nitrogen: { ...saved.nitrogen, method: "Kjeldahl" },
+    }),
+    true,
+  );
+  const { results, removed } = reviewedResults(saved, drafts);
+  assert.deepEqual(clone(results), {
+    // Untouched values are sent too: the whole reviewed form is confirmed.
+    soil_ph: { reported_value: "7.4", unit_code: null },
+    // A basis changed to "Not written on report" is left out.
     nitrogen: {
       reported_value: "215",
       unit_code: "kg_ha",
-      reporting_basis: null,
-      test_method: null,
+      test_method: "alkaline_permanganate",
     },
     zinc: { remove: true },
-    boron: {
-      reported_value: "0.4",
-      unit_code: "ppm",
-      reporting_basis: null,
-      test_method: null,
-    },
+    boron: { reported_value: "0.4", unit_code: "ppm" },
   });
   assert.deepEqual([...removed], ["zinc"]);
-  // Untouched parameters (pH) are not sent, so the report keeps them.
-  assert.equal(results.soil_ph, undefined);
+
+  // Both details set to "Not written on report" and the unit to "Unit not
+  // known": none is sent or guessed. The backend saves what is left out as
+  // empty, so the old saved basis and method do not stay on the value.
+  const cleared = {
+    ...saved,
+    nitrogen: { ...saved.nitrogen, unit: "", basis: "", method: "  " },
+  };
+  assert.equal(hasChanges(saved, cleared), true);
+  assert.deepEqual(clone(reviewedResults(saved, cleared).results.nitrogen), {
+    reported_value: "210",
+    unit_code: null,
+  });
 
   assert.deepEqual(
     {
@@ -611,17 +663,19 @@ test("manual entry shows 6 main fields, 6 more on request, blank with no example
   const Field = load(shared + "SoilTestParameterField.tsx", {
     react: { useState: (value) => [value, () => {}] },
     "next-intl": intl,
+    "@/icons": icons,
     "../../../crops/_components/CropUi": cropUi,
     "./SoilTestParameterIcon": "SoilTestParameterIcon",
   }).default;
   const drafts = blankDrafts(parameters);
-  const field = (code) =>
+  const changes = [];
+  const field = (code, draft = drafts[code]) =>
     Field({
       parameter: parameters.find((item) => item.code === code),
-      draft: drafts[code],
+      draft,
       error: undefined,
       disabled: false,
-      onChange() {},
+      onChange: (next) => changes.push(next),
     });
   const ph = field("soil_ph");
   assert.equal(find(ph, "select").length, 0);
@@ -638,9 +692,57 @@ test("manual entry shows 6 main fields, 6 more on request, blank with no example
     ["kg_ha", "mg_kg", "ppm", ""],
   );
   assert.match(select.props["aria-label"], /nitrogen label/);
-  // A reporting basis is offered only where the registry has one.
-  assert.match(textOf(field("phosphorus")), /basisToggle/);
-  assert.doesNotMatch(textOf(nitrogen), /basisToggle/);
+  // More details from your report is closed while no detail is set.
+  const toggle = find(nitrogen, "button")[0];
+  assert.equal(textOf(toggle).startsWith("moreDetailsFromReport"), true);
+  assert.equal(toggle.props["aria-expanded"], false);
+  assert.equal(find(nitrogen, "select").length, 1);
+
+  // A set detail opens it: the basis and method with the API's labels,
+  // "Not written on report" first, and the help line.
+  const open = field("nitrogen", {
+    ...drafts.nitrogen,
+    value: "210",
+    basis: "available_n",
+  });
+  const [, basis, method] = find(open, "select");
+  assert.equal(basis.props.value, "available_n");
+  assert.deepEqual(
+    find(basis, "option").map((option) => textOf(option)),
+    ["notWritten", "available_n"],
+  );
+  assert.equal(method.props.value, "");
+  assert.deepEqual(
+    find(method, "option").map((option) => [
+      option.props.value,
+      textOf(option),
+    ]),
+    [
+      ["", "notWritten"],
+      ["alkaline_permanganate", "Alkaline permanganate"],
+      ["written_other", "methodWrittenOther"],
+    ],
+  );
+  assert.match(textOf(open), /detailsHelp/);
+  // "Not written on report" clears the detail; nothing is guessed.
+  basis.props.onChange({ target: { value: "" } });
+  assert.equal(changes.at(-1).basis, "");
+  // Only parameters with basis options have the basis choice.
+  const ec = field("electrical_conductivity", {
+    ...drafts.electrical_conductivity,
+    method: "Conductivity meter",
+  });
+  assert.equal(find(ec, "select").length, 2);
+  // A method the list does not have is shown as written, up to 150 characters.
+  const [, ecMethod] = find(ec, "select");
+  assert.equal(ecMethod.props.value, "written_other");
+  const written = find(ec, "input")[1];
+  assert.deepEqual(
+    [written.props.value, written.props.maxLength],
+    ["Conductivity meter", 150],
+  );
+  ecMethod.props.onChange({ target: { value: "written_other" } });
+  assert.equal(changes.at(-1).method, "");
 
   // The value box takes three fifths of a 5-column row and the unit two
   // fifths; pH's value takes the whole row. The grid sets the widths.
@@ -1043,6 +1145,34 @@ test("the dialog chooses each screen's title and size, and reads files only thro
   assert.doesNotMatch(
     dialog,
     /recordSmartActionUse|markUsed|setLocale|LanguageSwitch/,
+  );
+});
+
+test("after values are saved, the summary offers View updated report when the timeline can show the report", () => {
+  const dialog = fs.readFileSync(
+    timeline + "SoilTestSmartActionDialog.tsx",
+    "utf8",
+  );
+  // Both saves of values mark them saved: the results form and a reading's review.
+  assert.equal(dialog.match(/setResultsSaved\(true\)/g).length, 2);
+  for (const name of ["confirmReview", "saveResults"]) {
+    const start = dialog.indexOf(`async function ${name}(`);
+    const rest = dialog.slice(start);
+    const body = rest.slice(0, rest.search(/\r?\n {2}\}\r?\n/));
+    assert.ok(start > 0 && body.length > 0, name);
+    assert.match(body, /setResultsSaved\(true\);\s*home\(\);/, name);
+  }
+  // Pages alone change no value, so an upload offers nothing.
+  const upload = dialog.slice(
+    dialog.indexOf("async function saveUpload("),
+    dialog.indexOf("async function saveResults("),
+  );
+  assert.doesNotMatch(upload, /setResultsSaved/);
+  // Only with somewhere to open the report: the timeline's Soil Assessment, or the report below.
+  assert.match(dialog, /\{resultsSaved && onViewSoilReport && \(/);
+  assert.match(
+    dialog,
+    /onClick=\{onViewSoilReport\}[\s\S]{0,200}\{t\("viewUpdatedReport"\)\}/,
   );
 });
 

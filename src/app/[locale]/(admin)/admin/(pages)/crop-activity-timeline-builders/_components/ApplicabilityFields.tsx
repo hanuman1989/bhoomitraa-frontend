@@ -17,18 +17,20 @@ export function applicabilityComplete(value: ApplicabilityValues) {
   );
 }
 
-function ScopeCards({
+export function ScopeCards({
   name,
   legend,
   value,
   labels,
   onChange,
+  scopes = applicabilityScopes,
 }: {
   name: string;
   legend: string;
   value: "all" | "specific";
   labels: Record<"all" | "specific", [string, string]>;
   onChange: (scope: "all" | "specific") => void;
+  scopes?: readonly ("all" | "specific")[];
 }) {
   return (
     <fieldset>
@@ -39,7 +41,7 @@ function ScopeCards({
         </span>
       </legend>
       <div className="grid gap-3 sm:grid-cols-2">
-        {applicabilityScopes.map((scope) => (
+        {scopes.map((scope) => (
           <label
             key={scope}
             className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 ${

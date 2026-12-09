@@ -7,11 +7,12 @@ import type { SmartActionDialogProps } from "../smartActionDialogs";
 
 /**
  * Soil Assessment from a timeline activity: the shared dialog for this
- * activity, or straight on a soil report or the history (`initialView`). A
- * save applies the returned activity change to the timeline; a report
- * created or updated later reloads it. Upload soil test report opens this
- * activity's Soil Test over the report, when it has one; closing it returns
- * to the report.
+ * activity, or straight on a soil report, the crop's current report or the
+ * history (`initialView`). A save applies the returned activity change to the
+ * timeline; a report created or updated later reloads it. Add or Review soil
+ * test opens this activity's Soil Test over the report, when it has one;
+ * closing it, or View updated report, returns to the report, which reads the
+ * saved results again.
  */
 export default function SoilAssessmentSmartActionDialog(
   props: SmartActionDialogProps,
@@ -47,16 +48,22 @@ export default function SoilAssessmentSmartActionDialog(
         farm: timeline.crop.farm ?? "",
       })}
       initialView={initialView}
+      currentReport={{ type: "crop", id: timeline.id }}
       onClose={onClose}
       onReportCreated={onRefresh}
       renderSoilTest={
         soilTest
-          ? (close) => (
+          ? (close, saved) => (
               <SmartActionDialog
                 {...props}
                 action={soilTest}
                 initialView={undefined}
                 onClose={close}
+                onViewSoilReport={close}
+                onSaved={(result) => {
+                  onSaved(result);
+                  saved();
+                }}
               />
             )
           : undefined
