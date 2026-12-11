@@ -13,6 +13,7 @@ import {
 } from "@/actions/account/farm-crop-timeline";
 import type {
   SoilTestCreateInput,
+  SoilTestExtractionConfirmData,
   SoilTestExtractionConfirmRequest,
   SoilTestHistoryFilter,
   SoilTestReportDetail,
@@ -260,7 +261,6 @@ export function useSoilTest(
 
   async function writeResults(
     request: () => Promise<ActionResult<SoilTestSaveData>>,
-    savedMessage: "reportSaved" | "toast.resultsVerified" = "reportSaved",
   ): Promise<ResultsOutcome> {
     if (saving) return { saved: false };
     setSaving(true);
@@ -272,7 +272,7 @@ export function useSoilTest(
         return { saved: false, errors: result.errors };
       }
       applied(result.data);
-      toast.success(result.message || t(savedMessage));
+      toast.success(result.message || t("reportSaved"));
       return { saved: true };
     } catch {
       setProblem({ message: t("saveFailed"), reload: false });
@@ -301,11 +301,41 @@ export function useSoilTest(
   function confirmReading(
     reportId: number,
     input: SoilTestExtractionConfirmRequest,
-  ) {
-    return writeResults(
-      () => confirmSoilTestExtraction(activityId, reportId, input),
-      "toast.resultsVerified",
+  ): Promise<ResultsOutcome> {
+    return writeConfirmation(reportId, () =>
+      confirmSoilTestExtraction(activityId, reportId, input),
     );
+  }
+
+  async function writeConfirmation(
+    reportId: number,
+    request: () => Promise<ActionResult<SoilTestExtractionConfirmData>>,
+  ): Promise<ResultsOutcome> {
+    if (saving) return { saved: false };
+    setSaving(true);
+    setProblem(null);
+    try {
+      const result = await request();
+      if (!result.success || !result.data) {
+        showProblem(result);
+        return { saved: false, errors: result.errors };
+      }
+      const { report: confirmedReport } = result.data;
+      setReport(confirmedReport);
+      setData((current) =>
+        current?.displayed_report?.id === reportId
+          ? { ...current, displayed_report: confirmedReport }
+          : current,
+      );
+      if (history.items.length > 0) void loadHistory(history.filter);
+      toast.success(result.message || t("toast.resultsVerified"));
+      return { saved: true };
+    } catch {
+      setProblem({ message: t("saveFailed"), reload: false });
+      return { saved: false };
+    } finally {
+      setSaving(false);
+    }
   }
 
   return {

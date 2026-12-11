@@ -96,6 +96,7 @@ export interface TimelineSmartAction {
   description: string;
   icon: string;
   tone: TimelineTone;
+  required: boolean;
   used_at_label: string | null;
   /**
    * Soil Assessment only: the latest assessment's soil report (with
@@ -1431,7 +1432,7 @@ export type SoilTestExtractionStatus =
   | "completed"
   | "failed";
 
-/** The reading of a report, as every report summary carries it. */
+/** Optional for older or summary resources that do not embed extraction status. */
 export interface SoilTestExtractionSummary {
   status: SoilTestExtractionStatus;
   status_label: string;
@@ -1439,8 +1440,10 @@ export interface SoilTestExtractionSummary {
   /** Why the report is not read (`not_requested` only), e.g. "too_many_pages". */
   reason: string | null;
   reason_label: string | null;
-  /** "Read values from report" is allowed for this report. */
+  /** The backend allows an eligible report to start automatic reading. */
   can_start: boolean;
+  can_retry: boolean;
+  can_confirm: boolean;
 }
 
 /** A code with the API's message, e.g. a warning or a candidate issue. */
@@ -1481,8 +1484,10 @@ export interface SoilTestExtractionState {
   status: SoilTestExtractionStatus;
   status_label: string;
   attempt_id: string | null;
+  reason: string | null;
+  reason_label: string | null;
   /** Sent back with Verify & Save; a newer change of the report is a 409. */
-  report_revision: string;
+  report_revision: string | null;
   attempts: number;
   candidate_count: number;
   metadata: SoilTestExtractionMetadata | null;
@@ -1490,13 +1495,14 @@ export interface SoilTestExtractionState {
   /** Parameter codes the report does not have. */
   not_reported: string[];
   warnings: SoilTestExtractionMessage[];
-  error: SoilTestExtractionMessage | null;
+  error: string | null;
+  error_label: string | null;
+  can_start: boolean;
   can_retry: boolean;
-  can_review: boolean;
-  can_enter_manually: boolean;
+  can_confirm: boolean;
 }
 
-/** A reading started on request (202): the report waits in the queue. */
+/** A reading start or retry response (202): the report waits in the queue. */
 export interface SoilTestExtractionStart {
   soil_test_id: number;
   attempt_id: string | null;
@@ -1508,14 +1514,21 @@ export interface SoilTestExtractionConfirmRequest {
   attempt_id: string;
   report_revision: string;
   confirmed: true;
-  confirm_shared_correction: boolean;
-  metadata: {
+  confirm_shared_correction?: true;
+  metadata?: {
     test_date: string | null;
     sample_collected_at: string | null;
     laboratory_name: string | null;
     report_number: string | null;
   };
   results: Record<string, SoilTestResultInput>;
+}
+
+/** Confirmation returns the refreshed extraction state and report, not a timeline mutation. */
+export interface SoilTestExtractionConfirmData {
+  extraction: SoilTestExtractionState;
+  report: SoilTestReportDetail;
+  activity_id: string;
 }
 
 /** A soil test report as a summary: the report shown in the dialog and each history item. */
@@ -1545,7 +1558,7 @@ export interface SoilTestReportSummary {
   results_count: number;
   primary_results: SoilTestResult[];
   has_more_results: boolean;
-  extraction: SoilTestExtractionSummary;
+  extraction?: SoilTestExtractionSummary;
   /** "farmer_confirmed" while values the farmer checked stand; never an admin review. */
   confirmation_status: "farmer_confirmed" | null;
   /** "Checked by you", from the API; null for manual or unconfirmed reports. */
@@ -1596,9 +1609,9 @@ export interface SoilTestSmartAction {
     max_files: number;
     max_file_kb: number;
   };
-  ocr: SoilTestOcrSettings;
-  /** The report whose reading the dialog resumes when it opens; opening never starts one. */
-  resumable_report_id: number | null;
+  ocr?: SoilTestOcrSettings;
+  /** Optional report whose existing extraction state should be resumed. */
+  resumable_report_id?: number | null;
 }
 
 /** Every Soil Test write: the activity change, the refreshed payload and the saved report. */

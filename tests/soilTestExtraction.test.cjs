@@ -237,8 +237,12 @@ function reading(status, extra = {}) {
     soil_test_id: 41,
     status,
     status_label: status,
-    attempt_id: "6f1c7c3e-2b4a-4a51-9a52-0b1f0f6d2a11",
-    report_revision: "2026-11-24T06:00:00.000000Z",
+    attempt_id:
+      status === "not_requested"
+        ? null
+        : "6f1c7c3e-2b4a-4a51-9a52-0b1f0f6d2a11",
+    report_revision:
+      status === "review_required" ? "2026-11-24T06:00:00.000000Z" : null,
     attempts: 1,
     candidate_count: 0,
     metadata: null,
@@ -246,9 +250,10 @@ function reading(status, extra = {}) {
     not_reported: [],
     warnings: [],
     error: null,
+    error_label: null,
+    can_start: false,
     can_retry: false,
-    can_review: status === "review_required",
-    can_enter_manually: true,
+    can_confirm: status === "review_required",
     ...extra,
   };
 }
@@ -273,7 +278,7 @@ test("the loader waits 3 s at first, then 5 s and 10 s; failed requests wait lon
   assert.equal(pollDelay(200_000, 2), 30000);
 });
 
-test("opening resumes the reading the backend reports: loader, review or failure, else the summary", () => {
+test("opening resumes backend state and starts only eligible legacy reports", () => {
   const { readingScreen, isReading } = extractionHook();
   assert.equal(readingScreen(reading("pending")), "extraction-progress");
   assert.equal(readingScreen(reading("processing")), "extraction-progress");
@@ -283,7 +288,7 @@ test("opening resumes the reading the backend reports: loader, review or failure
   assert.equal(readingScreen(reading("not_requested")), "summary");
   // A crop that is no longer active never opens the review.
   assert.equal(
-    readingScreen(reading("review_required", { can_review: false })),
+    readingScreen(reading("review_required", { can_confirm: false })),
     "summary",
   );
   assert.deepEqual(
@@ -291,7 +296,8 @@ test("opening resumes the reading the backend reports: loader, review or failure
     [true, true, false, false],
   );
 
-  // The dialog resumes only by loading the reading, once, and never starts one.
+  // Upload starts on the backend; opening starts only a legacy not-requested report
+  // when the backend says it is eligible.
   const dialog = fs.readFileSync(
     timeline + "SoilTestSmartActionDialog.tsx",
     "utf8",
@@ -302,14 +308,23 @@ test("opening resumes the reading the backend reports: loader, review or failure
   );
   assert.match(
     dialog,
-    /if \(!data \|\| resumed\.current\) return;\s+resumed\.current = true;\s+if \(data\.resumable_report_id\) resume\(data\.resumable_report_id\);/,
+    /if \(!data \|\| resumed\.current\) return;\s+resumed\.current = true;\s+const reportId =\s+data\.resumable_report_id \?\? data\.displayed_report\?\.id \?\? null;\s+if \(reportId\) resume\(reportId\);/,
   );
   const openReading = dialog.slice(
     dialog.indexOf("async function openReading"),
     dialog.indexOf("function showReading"),
   );
   assert.match(openReading, /reading\.load\(reportId\)/);
-  assert.doesNotMatch(openReading, /reading\.start|readReport/);
+  assert.match(openReading, /state\.status === "not_requested" && state\.can_start/);
+  assert.match(openReading, /reading\.start\(reportId\)/);
+  assert.match(openReading, /state = await reading\.load\(reportId\)/);
+  const afterUpload = dialog.slice(
+    dialog.indexOf("async function afterUpload"),
+    dialog.indexOf("async function confirmReview"),
+  );
+  assert.match(afterUpload, /reading\.load\(saved\.id\)/);
+  assert.doesNotMatch(afterUpload, /saved\.extraction/);
+  assert.doesNotMatch(afterUpload, /reading\.start/);
 });
 
 test("the loader polls one request at a time, pauses while the tab is hidden and stops when the reading ends", async () => {
@@ -410,7 +425,7 @@ test("the loader polls one request at a time, pauses while the tab is hidden and
   assert.deepEqual(time.pending(), []);
 });
 
-test("Try again and Read values start a reading; a refusal shows the API's reason", async () => {
+test("retry starts a reading and a refusal shows the API's reason", async () => {
   const runtime = hooks();
   const responses = [
     {
@@ -514,6 +529,15 @@ test("the review is filled only with values that were read; the rest stay blank 
     laboratory: "State Level Soil Testing Laboratory",
     reportNumber: "",
   });
+  assert.equal(
+    form.detailsInput({
+      testDate: "",
+      sampleDate: "",
+      laboratory: "",
+      reportNumber: "",
+    }),
+    undefined,
+  );
   assert.deepEqual(clone(form.detailsInput({ ...details, laboratory: "  " })), {
     test_date: "2024-04-24",
     sample_collected_at: null,
@@ -638,6 +662,22 @@ test("each read value says where it was found, or why to check it, or that it co
     textOf(unreadable),
     /review\.printedText:\{"text":"Zn 0\.\?2"\}/,
   );
+
+  const repeatedIssues = Hint({
+    candidate: candidate("nitrogen", "210", {
+      reading_status: "ambiguous",
+      issues: [
+        { code: "unit_unrecognized", message: "Choose a unit." },
+        { code: "unit_unrecognized", message: "Check the printed unit." },
+      ],
+    }),
+  });
+  assert.deepEqual(
+    find(repeatedIssues, "span")
+      .filter((node) => node.props.className === "block")
+      .map((node) => node.key),
+    ["unit_unrecognized-0", "unit_unrecognized-1"],
+  );
 });
 
 test("the review shows View Original Report, the API's warnings and the tests the report does not have", () => {
@@ -674,7 +714,7 @@ test("the review shows View Original Report, the API's warnings and the tests th
   );
 });
 
-test("the upload screen is unchanged but for one line while reading is on, and a note for files it cannot read", () => {
+test("the upload screen explains automatic reading and notes files it cannot read", () => {
   const files = load(shared + "soilTestFiles.ts");
   const ocr = {
     enabled: true,
@@ -766,7 +806,7 @@ test("the upload screen is unchanged but for one line while reading is on, and a
   assert.equal(find(three, "button").length, 4);
 });
 
-test("the summary offers to review read values, shows a reading in progress, and can read a file-only report", () => {
+test("the summary follows extraction status and never offers a manual start action", () => {
   const Summary = load(shared + "SoilTestReportSummary.tsx", {
     "next-intl": intl,
     "@/icons": icons,
@@ -781,6 +821,8 @@ test("the summary offers to review read values, shows a reading in progress, and
     reason: null,
     reason_label: null,
     can_start: false,
+    can_retry: false,
+    can_confirm: status === "review_required",
     ...extra,
   });
   const data = (report, permissions = {}) => ({
@@ -806,7 +848,6 @@ test("the summary offers to review read values, shows a reading in progress, and
     onAttach() {},
     onAddResults() {},
     onOpenReading: () => calls.push("open"),
-    onReadValues: () => calls.push("read"),
   };
   const buttonFor = (tree, label) =>
     find(tree, "button").find((button) => textOf(button).includes(label));
@@ -818,7 +859,8 @@ test("the summary offers to review read values, shows a reading in progress, and
 
   let [banner] = banners(
     Summary({
-      data: data({ extraction: extraction("review_required") }),
+      data: data({}),
+      extractionState: extraction("review_required"),
       ...handlers,
     }),
   );
@@ -836,10 +878,8 @@ test("the summary offers to review read values, shows a reading in progress, and
   assert.deepEqual(
     banners(
       Summary({
-        data: data(
-          { extraction: extraction("review_required") },
-          { can_edit_results: false },
-        ),
+        data: data({}, { can_edit_results: false }),
+        extractionState: extraction("review_required", { can_confirm: false }),
         ...handlers,
       }),
     ),
@@ -848,7 +888,8 @@ test("the summary offers to review read values, shows a reading in progress, and
 
   [banner] = banners(
     Summary({
-      data: data({ extraction: extraction("processing") }),
+      data: data({}),
+      extractionState: extraction("processing"),
       ...handlers,
     }),
   );
@@ -861,26 +902,38 @@ test("the summary offers to review read values, shows a reading in progress, and
   let tree;
 
   tree = Summary({
-    data: data({
-      extraction: extraction("not_requested", { can_start: true }),
+    data: data({}),
+    extractionState: extraction("not_requested", {
+      can_start: true,
+      reason_label: null,
     }),
     ...handlers,
   });
-  buttonFor(tree, "summary.readValues").props.onClick();
-  assert.deepEqual(calls, ["open", "open", "read"]);
-  // Not offered when the API does not allow it, or the report has results.
-  for (const report of [
-    { extraction: extraction("not_requested") },
-    {
-      extraction: extraction("not_requested", { can_start: true }),
-      results_count: 2,
+  assert.doesNotMatch(textOf(tree), /summary\.readValues/);
+  assert.deepEqual(calls, ["open", "open"]);
+
+  tree = Summary({
+    data: data({ results_count: 2, primary_results: [] }),
+    extractionState: extraction("not_requested", {
+      can_start: false,
+      reason_label: "This report has no supported file.",
+    }),
+    ...handlers,
+  });
+  assert.equal(buttonFor(tree, "addResults"), undefined);
+  assert.match(textOf(tree), /This report has no supported file/);
+  assert.doesNotMatch(textOf(tree), /summary\.readValues/);
+
+  tree = Summary({
+    data: data({
+      extraction: extraction("completed"),
+      results_count: 1,
       primary_results: [],
-    },
-  ])
-    assert.doesNotMatch(
-      textOf(Summary({ data: data(report), ...handlers })),
-      /summary\.readValues/,
-    );
+    }),
+    extractionState: extraction("review_required"),
+    ...handlers,
+  });
+  assert.deepEqual(banners(tree), []);
 });
 
 test("'Checked by you' shows only for values the farmer confirmed", () => {
@@ -948,18 +1001,38 @@ test("the loader and the failure say what happens, in words for screen readers t
   assert.match(textOf(tree), /failed\.reportSaved/);
 });
 
-test("Verify & Save sends the reading's attempt and revision, updates the timeline once, and keeps errors on the form", async () => {
+test("Verify & Save sends the attempt and revision, refreshes report/history data, and keeps errors on the form", async () => {
   const runtime = hooks();
   const calls = [];
   const saved = [];
   const toasts = [];
-  const saveData = {
-    activity: { id: 8 },
-    soil_test: { permissions: {} },
-    report: { id: 41 },
+  const confirmedData = {
+    activity_id: "8",
+    extraction: reading("completed"),
+    report: {
+      id: 41,
+      extraction: { status: "completed" },
+      results_count: 1,
+      results: [],
+    },
   };
   const responses = {
-    getSoilTestSmartAction: [{ success: true, data: { parameters } }],
+    getSoilTestSmartAction: [
+      {
+        success: true,
+        data: {
+          parameters,
+          displayed_report: {
+            id: 41,
+            extraction: { status: "review_required" },
+          },
+        },
+      },
+    ],
+    getSoilTestHistory: [
+      { success: true, data: { items: [{ id: 41 }], last_page: 1 } },
+      { success: true, data: { items: [{ id: 41 }], last_page: 1 } },
+    ],
     confirmSoilTestExtraction: [
       {
         success: false,
@@ -971,7 +1044,7 @@ test("Verify & Save sends the reading's attempt and revision, updates the timeli
         message: "Validation failed.",
         errors: { "results.soil_ph.reported_value": ["Enter a number."] },
       },
-      { success: true, message: "", data: saveData },
+      { success: true, message: "", data: confirmedData },
     ],
   };
   const action =
@@ -986,6 +1059,7 @@ test("Verify & Save sends the reading's attempt and revision, updates the timeli
     "react-hot-toast": { success: (message) => toasts.push(message) },
     "@/actions/account/farm-crop-timeline": {
       getSoilTestSmartAction: action("getSoilTestSmartAction"),
+      getSoilTestHistory: action("getSoilTestHistory"),
       confirmSoilTestExtraction: action("confirmSoilTestExtraction"),
     },
   });
@@ -993,17 +1067,11 @@ test("Verify & Save sends the reading's attempt and revision, updates the timeli
     runtime.render(() => useSoilTest(8, (result) => saved.push(result)), {});
   render();
   await settle();
+  await render().loadHistory("all");
   const input = {
     attempt_id: "6f1c7c3e-2b4a-4a51-9a52-0b1f0f6d2a11",
     report_revision: "2026-11-24T06:00:00.000000Z",
     confirmed: true,
-    confirm_shared_correction: false,
-    metadata: {
-      test_date: null,
-      sample_collected_at: null,
-      laboratory_name: null,
-      report_number: null,
-    },
     results: {
       soil_ph: {
         reported_value: "8.40",
@@ -1030,7 +1098,17 @@ test("Verify & Save sends the reading's attempt and revision, updates the timeli
 
   outcome = await render().confirmReading(41, input);
   assert.equal(outcome.saved, true);
-  assert.equal(saved.length, 1);
+  assert.equal(saved.length, 0);
+  assert.deepEqual(clone(render().report), confirmedData.report);
+  assert.equal(
+    render().data.displayed_report.extraction.status,
+    "completed",
+  );
+  await settle();
+  assert.equal(
+    calls.filter(([name]) => name === "getSoilTestHistory").length,
+    2,
+  );
   assert.deepEqual(toasts, ["toast.resultsVerified"]);
   assert.deepEqual(
     calls
@@ -1065,7 +1143,11 @@ test("the dialog has the three reading screens, mobile-sized footers, and nothin
   assert.match(dialog, /mode="review"/);
   // Try again and Enter Manually follow the API's permissions.
   assert.match(dialog, /state\?\.can_retry &&/);
-  assert.match(dialog, /state\?\.can_enter_manually &&/);
+  assert.match(dialog, /data\.permissions\.can_edit_results &&/);
+  assert.match(dialog, /!state\?\.can_confirm/);
+  assert.match(dialog, /reading\.state\?\.error_label \?\? null/);
+  assert.match(dialog, /confirm_shared_correction: true as const/);
+  assert.match(dialog, /\.\.\.\(metadata \? \{ metadata \} : \{\}\)/);
   // Focus moves to the title on each screen.
   assert.match(dialog, /focusKey=\{view\.name\}/);
   // New footer buttons use the shared touch-size classes.

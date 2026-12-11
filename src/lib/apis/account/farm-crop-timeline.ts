@@ -23,6 +23,7 @@ import type {
   SoilHealthReportTarget,
   SoilQuestionHistoryRow,
   SoilReport,
+  SoilTestExtractionConfirmData,
   SoilTestExtractionConfirmRequest,
   SoilTestExtractionStart,
   SoilTestExtractionState,
@@ -308,7 +309,7 @@ export const accountCropTimelineAPI = {
     reportId: number,
     data: SoilTestExtractionConfirmRequest,
   ) =>
-    apiRequest<ApiResponse<SoilTestSaveData>>(
+    apiRequest<ApiResponse<SoilTestExtractionConfirmData>>(
       `${soilTest(activityId)}/reports/${reportId}/extraction/confirm`,
       { audience: "web", method: "POST", data },
     ),

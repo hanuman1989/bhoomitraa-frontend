@@ -11,6 +11,7 @@ import {
 import type {
   SoilTestParameter,
   SoilTestResult,
+  SoilTestExtractionState,
   SoilTestSmartAction,
 } from "@/types/account/cropTimeline";
 import { cropButton } from "../../../crops/_components/CropUi";
@@ -89,9 +90,7 @@ function ReadingBanner({
  * The report shown for this crop: the API's banner, the report card and its
  * saved primary results, in registry order. Missing results are not shown as
  * tiles; no value is rated. While the report is being read, or its read values
- * wait for the farmer's check, a banner opens that screen (`onOpenReading`). A
- * report with only files can be read on request (`onReadValues`) when the API
- * allows it.
+ * wait for the farmer's check, a banner opens that screen (`onOpenReading`).
  */
 export default function SoilTestReportSummary({
   data,
@@ -99,22 +98,25 @@ export default function SoilTestReportSummary({
   onAttach,
   onAddResults,
   onOpenReading,
-  onReadValues,
+  extractionState,
 }: {
   data: SoilTestSmartAction;
+  extractionState?: SoilTestExtractionState | null;
   onViewReport: () => void;
   onAttach: () => void;
   onAddResults: () => void;
   onOpenReading?: () => void;
-  onReadValues?: () => void;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
   const report = data.displayed_report;
   if (!report) return null;
   const parameter = (code: string) =>
     data.parameters.find((item) => item.code === code);
-  // Reports saved before reading existed may come without it.
-  const reading = report.extraction?.status;
+  const extraction =
+    report.extraction?.status === "completed"
+      ? report.extraction
+      : (extractionState ?? report.extraction);
+  const reading = extraction?.status;
   return (
     <div className="space-y-4">
       {data.banner && (
@@ -137,7 +139,7 @@ export default function SoilTestReportSummary({
         </div>
       )}
       {reading === "review_required" &&
-        data.permissions.can_edit_results &&
+        extraction?.can_confirm &&
         onOpenReading && (
           <ReadingBanner
             icon={<AlertIcon aria-hidden="true" className="size-6 shrink-0" />}
@@ -157,6 +159,14 @@ export default function SoilTestReportSummary({
           warning={false}
           onAction={onOpenReading}
         />
+      )}
+      {reading === "not_requested" && extraction?.reason_label && (
+        <p
+          role="status"
+          className="rounded-xl bg-gray-50 p-3 text-sm text-gray-700 dark:bg-gray-800 dark:text-gray-200"
+        >
+          {extraction.reason_label}
+        </p>
       )}
       {report.applicability === "uncertain" && (
         <p className="rounded-xl bg-gray-50 p-3 text-sm text-gray-700 dark:bg-gray-800 dark:text-gray-200">
@@ -201,16 +211,6 @@ export default function SoilTestReportSummary({
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              {report.extraction?.can_start && onReadValues && (
-                <button
-                  type="button"
-                  onClick={onReadValues}
-                  className={`${cropButton} min-h-11`}
-                >
-                  <ScanEyeIcon aria-hidden="true" className="size-4" />
-                  {t("summary.readValues")}
-                </button>
-              )}
               {data.permissions.can_edit_results && (
                 <button
                   type="button"

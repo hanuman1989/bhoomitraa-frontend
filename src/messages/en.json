@@ -5154,8 +5154,8 @@
         "keepEditing": "Keep editing",
         "onlyMoreResults": "These results are under More results. Open View All Results to see them.",
         "upload": {
-          "autoReadNotice": "We will read the values from your report automatically. You can check them before saving.",
-          "autoReadNoticeOther": "आपकी रिपोर्ट से मान अपने आप पढ़े जाएंगे। सहेजने से पहले आप उन्हें जांच सकेंगे।",
+          "autoReadNotice": "After your eligible report is saved, it will be read automatically. You can review the values before saving them.",
+          "autoReadNoticeOther": "पात्र रिपोर्ट सहेजने के बाद अपने आप पढ़ी जाएगी। मान सहेजने से पहले आप उनकी जांच कर सकते हैं।",
           "manualOnlyNote": "This report will be saved. Please enter the values yourself."
         },
         "extraction": {
@@ -5197,7 +5197,7 @@
           "readingBanner": "Reading your report…",
           "readingBannerOther": "आपकी रिपोर्ट पढ़ी जा रही है…",
           "viewProgress": "View progress",
-          "readValues": "Read values from report"
+          "readValues": "Extract values"
         },
         "toast": {
           "resultsVerified": "Soil test results saved"

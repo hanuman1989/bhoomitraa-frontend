@@ -5154,8 +5154,8 @@
         "keepEditing": "भरना जारी रखें",
         "onlyMoreResults": "ये परिणाम अन्य परिणामों में हैं। देखने के लिए सभी परिणाम देखें खोलें।",
         "upload": {
-          "autoReadNotice": "आपकी रिपोर्ट से मान अपने आप पढ़े जाएंगे। सहेजने से पहले आप उन्हें जांच सकेंगे।",
-          "autoReadNoticeOther": "We will read the values from your report automatically. You can check them before saving.",
+          "autoReadNotice": "पात्र रिपोर्ट सहेजने के बाद अपने आप पढ़ी जाएगी। मान सहेजने से पहले आप उनकी जांच कर सकते हैं।",
+          "autoReadNoticeOther": "After your eligible report is saved, it will be read automatically. You can review the values before saving them.",
           "manualOnlyNote": "यह रिपोर्ट सहेजी जाएगी। कृपया मान स्वयं भरें।"
         },
         "extraction": {
@@ -5197,7 +5197,7 @@
           "readingBanner": "आपकी रिपोर्ट पढ़ी जा रही है…",
           "readingBannerOther": "Reading your report…",
           "viewProgress": "प्रगति देखें",
-          "readValues": "रिपोर्ट से मान पढ़ें"
+          "readValues": "रिपोर्ट से मान निकालें"
         },
         "toast": {
           "resultsVerified": "मिट्टी जांच के परिणाम सहेजे गए"
