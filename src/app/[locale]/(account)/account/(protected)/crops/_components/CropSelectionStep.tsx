@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, startTransition } from "react";
+import { useEffect, useRef, useState, startTransition } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useLocale, useTranslations } from "next-intl";
 import { getCropCatalog, getCropOptions } from "@/actions/account/farm-crops";
@@ -52,6 +52,7 @@ export default function CropSelectionStep({
   const locale = useLocale();
   const units = useAreaUnits();
   const workspace = useAccountFarms();
+  const initializedLocalDate = useRef(Boolean(crop));
   // A saved crop keeps its farm, season, crop and variety; only the sowing date can change.
   const locked = crop?.status === "active";
   const {
@@ -75,7 +76,7 @@ export default function CropSelectionStep({
           season_id: 0,
           crop_id: 0,
           crop_variety_id: null,
-          sowing_date: localToday(),
+          sowing_date: "",
         },
   });
   const values = useWatch({ control });
@@ -90,6 +91,11 @@ export default function CropSelectionStep({
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [varietiesLoading, setVarietiesLoading] = useState(false);
+  useEffect(() => {
+    if (initializedLocalDate.current) return;
+    initializedLocalDate.current = true;
+    setValue("sowing_date", localToday(), { shouldDirty: false });
+  }, [setValue]);
   useEffect(() => onDirty(isDirty), [isDirty, onDirty]);
   useEffect(() => {
     let active = true;

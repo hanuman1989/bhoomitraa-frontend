@@ -80,7 +80,7 @@ type SoilTestView =
       index: number;
     };
 
-/** The screens of a report's automatic reading: the loader, the review of read values, the failure. */
+/** The screens of a report extraction: the loader, review, or failure. */
 type ReadingView =
   | { name: "extraction-progress"; reportId: number }
   | { name: "extraction-review"; reportId: number }
@@ -129,11 +129,9 @@ function TwoLineButton({
  * Every successful save updates the timeline through `onSaved`; after saved
  * values, the summary offers View updated report (`onViewSoilReport`).
  *
- * An uploaded report is read by the backend: Save Report opens the loader,
- * then the results form filled with the values read, to check and Verify &
- * Save. Opening the dialog resumes such a reading from the backend (loader,
- * review or failure); it never starts one. Reading calls and polling live in
- * useSoilTestExtraction.
+ * Eligible saved reports start extraction on the server. Opening the dialog
+ * resumes eligible legacy reports and displays any active reading state.
+ * Reading calls and polling live in useSoilTestExtraction.
  */
 export default function SoilTestSmartActionDialog({
   action,
@@ -146,7 +144,7 @@ export default function SoilTestSmartActionDialog({
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
   const ts = useTranslations("farmerCropTimeline.smartActions");
   const tt = useTranslations("farmerCropTimeline");
-  // The report of the last successful write: after an upload it says whether the report is being read.
+  // The last saved report is used to load extraction status after upload.
   const lastSaved = useRef<SoilTestReportDetail | null>(null);
   const soil = useSoilTest(activity.id, (result) => {
     lastSaved.current = result.report;
@@ -164,8 +162,6 @@ export default function SoilTestSmartActionDialog({
     view.name === "extraction-progress" ? view.reportId : null,
     (state) => showReading(state),
   );
-  // Why a just-uploaded report is not read, shown on the summary.
-  const [uploadNotice, setUploadNotice] = useState("");
   // What to do after the farmer agrees to discard unsaved input.
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -173,7 +169,6 @@ export default function SoilTestSmartActionDialog({
   const [resultsSaved, setResultsSaved] = useState(false);
 
   const open = (next: SoilTestView) => {
-    setUploadNotice("");
     reading.clearError();
     setViews((stack) => [...stack, next]);
   };
@@ -199,7 +194,7 @@ export default function SoilTestSmartActionDialog({
     (view.name === "manual-results" && results.ready && results.dirty) ||
     (view.name === "extraction-review" && (results.dirty || details.dirty));
 
-  // Opening resumes the reading the backend reports as open; it never starts one.
+  // Open reports resume from the backend; eligible legacy reports start once.
   const resumed = useRef(false);
   const resume = useEffectEvent(
     (reportId: number) => void openReading(reportId),
@@ -207,7 +202,9 @@ export default function SoilTestSmartActionDialog({
   useEffect(() => {
     if (!data || resumed.current) return;
     resumed.current = true;
-    if (data.resumable_report_id) resume(data.resumable_report_id);
+    const reportId =
+      data.resumable_report_id ?? data.displayed_report?.id ?? null;
+    if (reportId) resume(reportId);
   }, [data]);
 
   /** Leaves a form; asks first when it holds unsaved values or pages. */
@@ -256,9 +253,14 @@ export default function SoilTestSmartActionDialog({
     void soil.loadHistory("all");
   }
 
-  /** A report's reading as the backend has it now: loader, review or failure. */
+  /** Resumes an active reading, or starts an eligible legacy report once. */
   async function openReading(reportId: number) {
-    const state = await reading.load(reportId);
+    let state = await reading.load(reportId);
+    if (!state) return;
+    if (state.status === "not_requested" && state.can_start) {
+      if (!(await reading.start(reportId))) return;
+      state = await reading.load(reportId);
+    }
     if (state) showReading(state);
   }
 
@@ -273,7 +275,6 @@ export default function SoilTestSmartActionDialog({
   /** A reading screen opens over the summary, so Back and Skip return there. */
   function openReadingView(next: ReadingView) {
     soil.clearProblem();
-    setUploadNotice("");
     setViews([{ name: "summary" }, next]);
     // View Report needs the report's pages.
     if (!summaryOf(next.reportId)) void soil.openReport(next.reportId);
@@ -296,39 +297,48 @@ export default function SoilTestSmartActionDialog({
     soil.refresh();
   }
 
-  /** Read values from report, or Try again after a failure. */
-  async function readReport(reportId: number) {
+  /** Retries a failed reading when the backend allows it. */
+  async function retryReading(reportId: number) {
     if (await reading.start(reportId))
       openReadingView({ name: "extraction-progress", reportId });
   }
 
-  /** After Save Report: the loader while the report is read, else the summary with the reason it is not. */
-  function afterUpload() {
+  /** Reloads status after saving; the status endpoint never starts a reading. */
+  async function afterUpload() {
     const saved = lastSaved.current;
-    if (saved && isReading(saved.extraction.status)) {
-      openReadingView({ name: "extraction-progress", reportId: saved.id });
+    if (!saved) {
+      home();
       return;
     }
-    home();
-    if (data?.ocr.enabled)
-      setUploadNotice(saved?.extraction.reason_label ?? "");
+    const state = await reading.load(saved.id);
+    if (state) showReading(state);
+    else home();
   }
 
   /** Confirm & Save of the review: every filled value; blank ones are never sent as 0. */
   async function confirmReview() {
     const state = reading.state;
-    if (view.name !== "extraction-review" || !state?.attempt_id) return;
+    if (
+      view.name !== "extraction-review" ||
+      !state?.can_confirm ||
+      !state.attempt_id ||
+      !state.report_revision
+    )
+      return;
+    const metadata = detailsInput(details.details);
+    const shared = summaryOf(view.reportId)?.is_shared ?? false;
     const outcome = await soil.confirmReading(view.reportId, {
       attempt_id: state.attempt_id,
       report_revision: state.report_revision,
       confirmed: true,
-      confirm_shared_correction: summaryOf(view.reportId)?.is_shared ?? false,
-      metadata: detailsInput(details.details),
+      ...(shared ? { confirm_shared_correction: true as const } : {}),
+      ...(metadata ? { metadata } : {}),
       results: newResults(results.drafts),
     });
     if (outcome.saved) {
       setResultsSaved(true);
       home();
+      soil.refresh();
       return;
     }
     results.failed(outcome.errors);
@@ -353,7 +363,7 @@ export default function SoilTestSmartActionDialog({
     upload.setReportId(outcome.reportId);
     if (outcome.saved) {
       upload.reset(null);
-      afterUpload();
+      void afterUpload();
     }
   }
 
@@ -472,7 +482,7 @@ export default function SoilTestSmartActionDialog({
             {data.permissions.read_only_reason && (
               <CropNotice>{data.permissions.read_only_reason}</CropNotice>
             )}
-            {uploadNotice && <CropNotice>{uploadNotice}</CropNotice>}
+            {reading.error && <CropNotice error>{reading.error}</CropNotice>}
             {resultsSaved && onViewSoilReport && (
               <div
                 role="status"
@@ -496,11 +506,13 @@ export default function SoilTestSmartActionDialog({
             )}
             <SoilTestReportSummary
               data={data}
+              extractionState={
+                reading.state?.soil_test_id === shown.id ? reading.state : null
+              }
               onViewReport={() => showPreview(shown.id, shown.files)}
               onAttach={() => startUpload(shown.id)}
               onAddResults={() => void startResults(shown.id)}
               onOpenReading={() => void openReading(shown.id)}
-              onReadValues={() => void readReport(shown.id)}
             />
           </>
         );
@@ -571,7 +583,7 @@ export default function SoilTestSmartActionDialog({
       case "extraction-failed":
         return (
           <SoilTestExtractionFailed
-            message={reading.state?.error?.message ?? null}
+            message={reading.state?.error_label ?? null}
           />
         );
       case "extraction-review": {
@@ -886,7 +898,7 @@ export default function SoilTestSmartActionDialog({
                   {t("viewReport")}
                 </button>
               )}
-              {state?.can_enter_manually && (
+              {data.permissions.can_edit_results && (
                 <button
                   type="button"
                   disabled={reading.busy}
@@ -901,7 +913,7 @@ export default function SoilTestSmartActionDialog({
                 <button
                   type="button"
                   disabled={reading.busy}
-                  onClick={() => void readReport(view.reportId)}
+                  onClick={() => void retryReading(view.reportId)}
                   className={`${cropPrimary} ${footerButton}`}
                 >
                   {t("failed.tryAgain")}
@@ -926,7 +938,9 @@ export default function SoilTestSmartActionDialog({
             </button>
             <button
               type="button"
-              disabled={saving || results.filled === 0}
+              disabled={
+                saving || !reading.state?.can_confirm || results.filled === 0
+              }
               onClick={() => void confirmReview()}
               className={`${cropPrimary} ${footerButton}`}
             >

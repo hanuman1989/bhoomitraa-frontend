@@ -33,7 +33,7 @@ export function readingScreen(
   | "extraction-failed"
   | "summary" {
   if (isReading(state.status)) return "extraction-progress";
-  if (state.status === "review_required" && state.can_review)
+  if (state.status === "review_required" && state.can_confirm)
     return "extraction-review";
   if (state.status === "failed") return "extraction-failed";
   return "summary";
@@ -52,8 +52,8 @@ export function pollDelay(elapsedMs: number, failures: number): number {
 
 /**
  * The reading of Soil Test reports for one activity: loading a reading (to
- * resume it), starting one on request (Read values, Try again), and polling
- * the report in `watchedReportId` while the loader shows it.
+ * resume it), starting an eligible legacy attempt or retrying a failed one,
+ * and polling the report in `watchedReportId` while the loader shows it.
  *
  * Polling sends one request at a time, pauses while the browser tab is hidden,
  * ignores answers that arrive after it stopped, and stops when the reading
@@ -141,7 +141,7 @@ export function useSoilTestExtraction(
     return null;
   }
 
-  /** Reads a saved report, or tries again after a failure. A refusal keeps the API's reason. */
+  /** Starts an eligible attempt or retries a failure. Refusals keep the API's reason. */
   async function start(reportId: number): Promise<boolean> {
     setBusy(true);
     setError("");

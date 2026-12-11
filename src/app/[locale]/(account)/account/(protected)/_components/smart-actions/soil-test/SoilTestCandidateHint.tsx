@@ -38,8 +38,8 @@ export default function SoilTestCandidateHint({
         <AlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         <span>
           <span className="block font-semibold">{t("review.pleaseCheck")}</span>
-          {candidate.issues.map((issue) => (
-            <span key={issue.code} className="block">
+          {candidate.issues.map((issue, index) => (
+            <span key={`${issue.code}-${index}`} className="block">
               {issue.message}
             </span>
           ))}

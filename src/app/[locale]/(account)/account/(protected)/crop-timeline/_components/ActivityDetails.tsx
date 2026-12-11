@@ -4,6 +4,7 @@ import type { TimelineActivity } from "@/types/account/cropTimeline";
 import ActivityRecords from "./ActivityRecords";
 import ActivitySmartActions from "./ActivitySmartActions";
 import ActivityFooter from "./ActivityFooter";
+import ActivityInformaticSmartActions from "./ActivityInformaticSmartActions";
 
 const lastTileTones = {
   time_left:
@@ -67,6 +68,7 @@ export default function ActivityDetails({
       </div>
       <ActivityRecords activity={activity} />
       <ActivitySmartActions activity={activity} />
+      <ActivityInformaticSmartActions activity={activity} />
       <ActivityFooter activity={activity} />
     </div>
   );

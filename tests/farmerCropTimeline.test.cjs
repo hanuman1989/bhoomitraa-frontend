@@ -684,6 +684,7 @@ const soilAssessmentAction = (summary) => ({
   description: "Six questions",
   icon: "ShovelIcon",
   tone: "amber",
+  required: true,
   used_at_label: "25 Nov",
   soil_report_summary: summary,
 });
@@ -702,6 +703,7 @@ test("the soil report panel sits under the Smart Action tiles and opens Soil Ass
     },
     "./ActivityAccordion": { AccordionChip: "AccordionChip" },
     "./CategoryIcon": { IconTile: "IconTile" },
+    "./SmartActionCard": "SmartActionCard",
     "../../_components/smart-actions/soil-report/SoilReportSummaryCard":
       "SoilReportSummaryCard",
   }).default;
@@ -711,8 +713,16 @@ test("the soil report panel sits under the Smart Action tiles and opens Soil Ass
     label: "Soil Test",
   };
   delete soilTest.soil_report_summary;
+  const optionalAction = {
+    ...soilTest,
+    key: "market_prices",
+    label: "Market Prices",
+    required: false,
+  };
   const action = soilAssessmentAction(reportSummary());
-  const item = activity(8, { smart_actions: [action, soilTest] });
+  const item = activity(8, {
+    smart_actions: [action, soilTest, optionalAction],
+  });
   const tree = Panel({ activity: item });
   const grid = nodes(tree).find(
     (node) => node.props?.id === "activity-8-smart-actions",
@@ -720,6 +730,20 @@ test("the soil report panel sits under the Smart Action tiles and opens Soil Ass
   const children = [grid.props.children].flat(2).filter(Boolean);
   // Both tiles first, then the report panel across the whole row.
   assert.equal(children.length, 3);
+  assert.deepEqual(
+    children.slice(0, 2).map((child) => child.type),
+    ["SmartActionCard", "SmartActionCard"],
+  );
+  assert.deepEqual(
+    children.slice(0, 2).map((child) => child.props.action.key),
+    ["soil_assessment", "soil_test"],
+  );
+  assert.equal(children[0].props.action.key, "soil_assessment");
+  children[0].props.onClick();
+  assert.deepEqual(opened.map(([target, smart]) => [target.id, smart.key]), [
+    [8, "soil_assessment"],
+  ]);
+  opened.length = 0;
   assert.equal(children[2].props.className, "sm:col-span-2 xl:col-span-3");
   const card = find(tree, "SoilReportSummaryCard");
   assert.equal(card.props.variant, "timeline");
@@ -764,6 +788,17 @@ test("the soil report panel sits under the Smart Action tiles and opens Soil Ass
       "SoilReportSummaryCard",
     ),
     undefined,
+  );
+  assert.equal(
+    Panel({
+      activity: activity(8, {
+        smart_actions: [
+          optionalAction,
+          { ...action, required: false },
+        ],
+      }),
+    }),
+    null,
   );
 });
 

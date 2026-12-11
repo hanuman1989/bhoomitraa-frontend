@@ -174,12 +174,15 @@ export function detailsInput(
   details: ReportDetailsDraft,
 ): SoilTestExtractionConfirmRequest["metadata"] {
   const filled = (text: string) => text.trim() || null;
-  return {
+  const metadata = {
     test_date: filled(details.testDate),
     sample_collected_at: filled(details.sampleDate),
     laboratory_name: filled(details.laboratory),
     report_number: filled(details.reportNumber),
   };
+  return Object.values(metadata).some((value) => value !== null)
+    ? metadata
+    : undefined;
 }
 
 /** 422 errors keyed `metadata.<field>` → the first message per detail field. */

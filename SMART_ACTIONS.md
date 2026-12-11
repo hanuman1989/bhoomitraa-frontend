@@ -259,10 +259,10 @@ Soil Test rules:
 - **Files:** never linked from storage. The signed-in route passes images and PDFs only; photos show in the dialog, a PDF opens in a new tab.
 - **Data:** parameters, units, labels, dates, areas and the banner come from the API. No ratings and no unit conversion in the browser.
 - **Report reading** (backend: `bhoomitraa-backend/SMART_ACTIONS.md`, `ocr` in the payload):
-  - **Flow:** Save Report uploads as before (no consent field). If the saved report's `extraction.status` is `pending` or `processing`, the loader opens. It then shows the same results form in `mode="review"`, filled only with the values read (`draftsFromReading`).
+  - **Flow:** Saving an eligible report starts local OCR on the backend after the upload commits (no consent field or browser-side start). If the saved report's `extraction.status` is `pending` or `processing`, the loader opens. It then shows the same results form in `mode="review"`, filled only with the values read (`draftsFromReading`).
   - **Saving:** Confirm & Save sends every filled value with its details, keyed by code, with `attempt_id` and `report_revision`. It updates the timeline through `onSaved` once.
   - **Timeline files:** `useSoilTestExtraction.ts` (reading calls and polling) beside `useSoilTest.ts`.
-- **Resuming:** when the dialog opens with `resumable_report_id`, it loads that reading once and shows `readingScreen(state)`: the loader, the review or the failure. Opening never starts a reading.
+- **Resuming:** when the dialog opens with `resumable_report_id`, it loads that reading once and shows `readingScreen(state)`: the loader, the review or the failure. An eligible legacy `not_requested` report starts only when the status response says `can_start`; polling stays GET-only.
 - **Polling:** only while the loader is on screen.
   - **Schedule:** every 3 s for 30 s, then 5 s, and 10 s after 3 minutes ("Still reading").
   - **One request at a time,** paused while the tab is hidden; a late answer is ignored.
@@ -273,4 +273,4 @@ Soil Test rules:
   - **Details:** test date, sample date, lab and report number are folded away; blank ones are sent as null.
   - **Back and Skip:** keep the read values on the server, so the summary shows "Review values".
   - **Conflicts:** a 409 offers Reload, asking first if values were changed.
-- **Summary:** banners for a reading waiting for review or in progress, "Read values from report" for a file-only report when `extraction.can_start`, and the API's `confirmation_label` ("Checked by you") on the report card.
+- **Summary:** banners for a reading waiting for review or in progress, backend eligibility reasons for reports that cannot be read, and the API's `confirmation_label` ("Checked by you") on the report card. There is no manual start button.

@@ -28,6 +28,7 @@ import type {
   SoilQuestionHistoryRow,
   SoilReport,
   SoilTestCreateInput,
+  SoilTestExtractionConfirmData,
   SoilTestExtractionConfirmRequest,
   SoilTestExtractionStart,
   SoilTestExtractionState,
@@ -780,7 +781,7 @@ export async function confirmSoilTestExtraction(
   activityId: number,
   reportId: number,
   input: SoilTestExtractionConfirmRequest,
-): Promise<ActionResult<SoilTestSaveData>> {
+): Promise<ActionResult<SoilTestExtractionConfirmData>> {
   const codes = Object.keys(input.results);
   if (
     !validId(reportId) ||
