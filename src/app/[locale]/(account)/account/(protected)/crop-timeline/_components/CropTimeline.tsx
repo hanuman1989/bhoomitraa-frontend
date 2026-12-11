@@ -42,6 +42,7 @@ import TimelineCalendarList from "./TimelineCalendarList";
 import TimelineEmptyState from "./TimelineEmptyState";
 import TimelineGeneratingLoader from "./TimelineGeneratingLoader";
 import AddNoteDialog from "./AddNoteDialog";
+import AddExpenseDialog from "./activity-configuration/AddExpenseDialog";
 import RescheduleDialog from "./RescheduleDialog";
 import UnderProgressDialog from "./UnderProgressDialog";
 import SmartActionDialog from "./smart-actions/SmartActionDialog";
@@ -50,12 +51,15 @@ import useScrollbarCursor from "./useScrollbarCursor";
 import { scrollBehavior, scrollParent } from "./timelineScroll";
 
 type DialogState =
-  | { kind: "note" | "reschedule" | "reopen"; activity: TimelineActivity }
+  | {
+      kind: "note" | "expenses" | "reschedule" | "reopen";
+      activity: TimelineActivity;
+    }
   | { kind: "deleteNote"; activity: TimelineActivity; note: TimelineNote }
   | {
       kind: "placeholder";
       activity: TimelineActivity;
-      type: Exclude<ActivityRecordType, "notes">;
+      type: Exclude<ActivityRecordType, "notes" | "expenses">;
     }
   | {
       kind: "smart";
@@ -68,7 +72,6 @@ type DialogState =
     };
 
 const placeholderLabels = {
-  expenses: "addExpense",
   labour: "addLabour",
   photos: "addPhoto",
 } as const;
@@ -389,6 +392,7 @@ export default function CropTimeline({
       ),
     askReopen: (activity) => setDialog({ kind: "reopen", activity }),
     addNote: (activity) => setDialog({ kind: "note", activity }),
+    addExpenses: (activity) => setDialog({ kind: "expenses", activity }),
     askDeleteNote: (activity, note) =>
       setDialog({ kind: "deleteNote", activity, note }),
     reschedule: (activity) => setDialog({ kind: "reschedule", activity }),
@@ -567,6 +571,12 @@ export default function CropTimeline({
               t("noteDialog.saved"),
             )
           }
+        />
+      )}
+      {dialog?.kind === "expenses" && (
+        <AddExpenseDialog
+          activity={dialog.activity}
+          onClose={() => setDialog(null)}
         />
       )}
       {dialog?.kind === "reschedule" && (

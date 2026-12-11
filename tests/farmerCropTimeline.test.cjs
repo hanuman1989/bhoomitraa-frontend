@@ -303,11 +303,13 @@ function timelineHarness(data, actionResponses = {}, globals = {}) {
     "TimelineEmptyState",
     "TimelineGeneratingLoader",
     "AddNoteDialog",
+    "AddExpenseDialog",
     "RescheduleDialog",
     "UnderProgressDialog",
     "TimelineScrollButtons",
   ])
     deps[`./${name}`] = name;
+  deps["./activity-configuration/AddExpenseDialog"] = "AddExpenseDialog";
   deps["./smart-actions/SmartActionDialog"] = "SmartActionDialog";
   const Component = load(feature + "CropTimeline.tsx", deps, {
     requestAnimationFrame: () => 0,
@@ -556,7 +558,7 @@ test("an activity change replaces the activity, totals and section progress with
   assert.deepEqual(h.notices, [["success", "Activity marked as done."]]);
 });
 
-test("filters hide unmatched sections, and expense, labour, photo and smart actions open placeholders", () => {
+test("filters hide unmatched sections, expenses open their dialog, and remaining record types stay placeholders", () => {
   const h = timelineHarness(timeline());
   let tree = h.render();
   find(tree, "TimelineToolbar").props.onFilters({
@@ -571,12 +573,15 @@ test("filters hide unmatched sections, and expense, labour, photo and smart acti
     ["before_sowing:7"],
   );
   const actions = find(tree, "Provider").props.value;
-  actions.placeholder(timeline().sections[1].activities[0], "expenses");
+  const target = timeline().sections[1].activities[0];
+  actions.addExpenses(target);
+  assert.equal(find(h.render(), "AddExpenseDialog").props.activity.id, target.id);
+  actions.placeholder(target, "labour");
   assert.equal(
     find(h.render(), "UnderProgressDialog").props.title,
-    "records.addExpense",
+    "records.addLabour",
   );
-  actions.smartAction(timeline().sections[1].activities[0], {
+  actions.smartAction(target, {
     key: "weather_forecast",
     label: "Weather Forecast",
   });
@@ -584,6 +589,47 @@ test("filters hide unmatched sections, and expense, labour, photo and smart acti
     find(h.render(), "SmartActionDialog").props.action.key,
     "weather_forecast",
   );
+});
+
+test("activity record buttons route notes and expenses to their dedicated actions", () => {
+  const calls = [];
+  const actions = {
+    editable: true,
+    busyId: null,
+    isPanelOpen: () => true,
+    togglePanel() {},
+    addNote: (target) => calls.push(["note", target.id]),
+    addExpenses: (target) => calls.push(["expenses", target.id]),
+    placeholder: (target, type) => calls.push([type, target.id]),
+    askDeleteNote() {},
+  };
+  const ActivityRecords = load(feature + "ActivityRecords.tsx", {
+    "next-intl": { useTranslations: translate },
+    "@/icons": new Proxy({}, { get: (_, icon) => icon }),
+    "./TimelineActions": { useTimelineActions: () => actions },
+    "./ActivityAccordion": { AccordionChip: "AccordionChip" },
+  }).default;
+  const current = activity(8, {
+    flags: {
+      ...activity(8).flags,
+      allow_expenses: true,
+      allow_labour: true,
+      allow_attachments: true,
+    },
+  });
+  const buttons = nodes(ActivityRecords({ activity: current })).filter(
+    (node) => node.type === "button",
+  );
+  buttons[2].props.onClick();
+  buttons[1].props.onClick();
+  buttons[3].props.onClick();
+  buttons[4].props.onClick();
+  assert.deepEqual(calls, [
+    ["expenses", 8],
+    ["note", 8],
+    ["labour", 8],
+    ["photos", 8],
+  ]);
 });
 
 const cropDetailsAction = {

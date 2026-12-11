@@ -21,11 +21,12 @@ export interface TimelineActionsValue {
   complete: (activity: TimelineActivity) => void;
   askReopen: (activity: TimelineActivity) => void;
   addNote: (activity: TimelineActivity) => void;
+  addExpenses: (activity: TimelineActivity) => void;
   askDeleteNote: (activity: TimelineActivity, note: TimelineNote) => void;
   reschedule: (activity: TimelineActivity) => void;
   placeholder: (
     activity: TimelineActivity,
-    type: Exclude<ActivityRecordType, "notes">,
+    type: Exclude<ActivityRecordType, "notes" | "expenses">,
   ) => void;
   /** Opens a smart action; `view` opens Soil Assessment on a report or its history. */
   smartAction: (

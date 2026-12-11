@@ -93,11 +93,11 @@ export default function ActivityRecords({
                   key={type}
                   type="button"
                   disabled={disabled}
-                  onClick={() =>
-                    type === "notes"
-                      ? actions.addNote(activity)
-                      : actions.placeholder(activity, type)
-                  }
+                  onClick={() => {
+                    if (type === "notes") actions.addNote(activity);
+                    else if (type === "expenses") actions.addExpenses(activity);
+                    else actions.placeholder(activity, type);
+                  }}
                   className={`focus-visible:outline-success-600 relative inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${count > 0 ? "border-success-300 bg-success-50 text-success-800 dark:border-success-800 dark:bg-success-950 dark:text-success-200" : "border-gray-300 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"}`}
                 >
                   <Icon aria-hidden="true" className="size-4" />
