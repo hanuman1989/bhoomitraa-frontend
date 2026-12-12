@@ -7,7 +7,13 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/userAuth/dal";
 import { handleActionError } from "@/lib/api/handleActionError";
 import { accountCropTimelineAPI } from "@/lib/apis/account/farm-crop-timeline";
-import type { ActionResult, ApiResponse } from "@/types/api";
+import type { FarmCropPhoto } from "@/types/account/farmCropPhoto";
+import type { ActionResult, ApiResponse, PaginatedResponse } from "@/types/api";
+import type {
+  FarmCropLabour,
+  FarmCropLabourInput,
+  LabourContact,
+} from "@/types/account/farmCropLabour";
 import type {
   ActivityMutationData,
   CropDetailsSmartAction,
@@ -46,6 +52,10 @@ import type {
   FieldLayoutSaveInput,
   FieldLayoutSmartAction,
 } from "@/types/account/cropTimeline";
+import type {
+  ExpenseCategory,
+  FarmCropExpense,
+} from "@/types/account/farmCropExpense";
 
 type FallbackKey =
   | "loadFailed"
@@ -63,7 +73,16 @@ type FallbackKey =
   | "smartActions.fieldLayout.previewFailed"
   | "smartActions.fieldLayout.saveFailed"
   | "smartActions.soilTest.loadFailed"
-  | "smartActions.soilTest.saveFailed";
+  | "smartActions.soilTest.saveFailed"
+  | "expenseDialog.categoriesLoadFailed"
+  | "expenseDialog.saveFailed"
+  | "expenseDialog.deleteFailed"
+  | "labourDialog.contactsLoadFailed"
+  | "labourDialog.expensesLoadFailed"
+  | "labourDialog.saveFailed"
+  | "labourDialog.deleteFailed"
+  | "photoDialog.saveFailed"
+  | "photos.deleteFailed";
 
 const soilLoad = "smartActions.soilAssessment.loadFailed";
 const soilSave = "smartActions.soilAssessment.saveFailed";
@@ -98,10 +117,203 @@ async function run<T>(
   }
 }
 
+export async function deleteFarmCropPhoto(
+  photoId: number,
+): Promise<ActionResult<null>> {
+  return run(
+    photoId,
+    () => accountCropTimelineAPI.deletePhoto(photoId),
+    "photos.deleteFailed",
+  );
+}
+
+export async function addFarmCropPhotos(
+  cycleId: number,
+  activityId: number,
+  input: FormData,
+): Promise<ActionResult<FarmCropPhoto[]>> {
+  if (!validId(activityId)) return rejected("photoDialog.saveFailed");
+  const data = new FormData();
+  data.set("farm_crop_cycle_id", String(cycleId));
+  data.set("activity_id", String(activityId));
+  // Keep photo indices intact so Laravel's nested errors identify the same row.
+  for (const [key, value] of input.entries()) {
+    if (/^photos\[\d+\]\[image\]$/.test(key) && value instanceof File)
+      data.append(key, value, value.name);
+    else if (
+      /^photos\[\d+\]\[(photo_date|notes)\]$/.test(key) &&
+      typeof value === "string"
+    )
+      data.append(key, value);
+  }
+  return run(
+    cycleId,
+    () => accountCropTimelineAPI.createPhotos(data),
+    "photoDialog.saveFailed",
+  );
+}
+
 export async function getCropTimeline(
   cycleId: number,
 ): Promise<ActionResult<CropTimelineData>> {
   return run(cycleId, () => accountCropTimelineAPI.get(cycleId), "loadFailed");
+}
+
+export async function getExpenseCategories(): Promise<
+  ActionResult<ExpenseCategory[]>
+> {
+  const t = await getTranslations("farmerCropTimeline");
+  try {
+    await requireUser();
+    const response = await accountCropTimelineAPI.expenseCategories();
+    return {
+      success: response.status,
+      data: response.data,
+      message: response.status
+        ? response.message
+        : t("expenseDialog.categoriesLoadFailed"),
+    };
+  } catch (error) {
+    return handleActionError<ExpenseCategory[]>(
+      error,
+      t("expenseDialog.categoriesLoadFailed"),
+    );
+  }
+}
+
+export async function getLabourContacts(
+  keyword: string,
+  page = 1,
+): Promise<ActionResult<PaginatedResponse<LabourContact>>> {
+  const t = await getTranslations("farmerCropTimeline.labourDialog");
+  if (typeof keyword !== "string" || keyword.length > 150 || !validId(page))
+    return { success: false, message: t("contactsLoadFailed") };
+  try {
+    await requireUser();
+    const response = await accountCropTimelineAPI.labourContacts(keyword, page);
+    return {
+      success: response.status,
+      data: response,
+      message: response.status ? response.message : t("contactsLoadFailed"),
+    };
+  } catch (error) {
+    return handleActionError(error, t("contactsLoadFailed"));
+  }
+}
+
+export async function getActivityLabours(
+  cycleId: number,
+  activityId: number,
+  page = 1,
+): Promise<ActionResult<PaginatedResponse<FarmCropLabour>>> {
+  const t = await getTranslations("farmerCropTimeline.labourDialog");
+  if (![cycleId, activityId, page].every(validId))
+    return { success: false, message: t("expensesLoadFailed") };
+  try {
+    await requireUser();
+    const response = await accountCropTimelineAPI.activityLabours(
+      cycleId,
+      activityId,
+      page,
+    );
+    return {
+      success: response.status,
+      data: response,
+      message: response.status ? response.message : t("expensesLoadFailed"),
+    };
+  } catch (error) {
+    return handleActionError(error, t("expensesLoadFailed"));
+  }
+}
+
+export async function addFarmCropLabour(
+  cycleId: number,
+  activityId: number,
+  input: FarmCropLabourInput,
+): Promise<ActionResult<FarmCropLabour>> {
+  if (!validId(activityId) || !input)
+    return rejected("labourDialog.saveFailed");
+
+  // Only writable record fields cross the API boundary; Laravel validates them.
+  const contact =
+    input.labour_contact_id !== undefined
+      ? { labour_contact_id: input.labour_contact_id }
+      : input.labour_contact
+        ? {
+            labour_contact: {
+              name: input.labour_contact.name,
+              mobile_number: input.labour_contact.mobile_number,
+            },
+          }
+        : {};
+  const payment =
+    input.farm_crop_expense_id !== undefined
+      ? { farm_crop_expense_id: input.farm_crop_expense_id }
+      : { amount: input.amount, payment_date: input.payment_date };
+  return run(
+    cycleId,
+    () =>
+      accountCropTimelineAPI.createLabour({
+        farm_crop_cycle_id: cycleId,
+        activity_id: activityId,
+        work_date: input.work_date,
+        notes: input.notes,
+        ...contact,
+        ...payment,
+      }),
+    "labourDialog.saveFailed",
+  );
+}
+
+export async function deleteFarmCropLabour(
+  labourId: number,
+): Promise<ActionResult<null>> {
+  return run(
+    labourId,
+    () => accountCropTimelineAPI.deleteLabour(labourId),
+    "labourDialog.deleteFailed",
+  );
+}
+
+export async function addFarmCropExpense(
+  cycleId: number,
+  activityId: number,
+  input: FormData,
+): Promise<ActionResult<FarmCropExpense>> {
+  if (!validId(activityId)) return rejected("expenseDialog.saveFailed");
+
+  const data = new FormData();
+  data.set("farm_crop_cycle_id", String(cycleId));
+  data.set("activity_id", String(activityId));
+  for (const field of [
+    "expense_category",
+    "amount",
+    "expense_date",
+    "notes",
+  ] as const) {
+    const value = input.get(field);
+    if (typeof value === "string") data.set(field, value);
+  }
+  for (const attachment of input.getAll("attachments[]")) {
+    if (attachment instanceof File)
+      data.append("attachments[]", attachment, attachment.name);
+  }
+
+  return run(
+    cycleId,
+    () => accountCropTimelineAPI.createExpense(data),
+    "expenseDialog.saveFailed",
+  );
+}
+
+export async function deleteFarmCropExpense(
+  expenseId: number,
+): Promise<ActionResult<null>> {
+  return run(
+    expenseId,
+    () => accountCropTimelineAPI.deleteExpense(expenseId),
+    "expenseDialog.deleteFailed",
+  );
 }
 
 export async function generateCropTimeline(

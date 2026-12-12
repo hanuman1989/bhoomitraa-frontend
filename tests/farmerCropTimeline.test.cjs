@@ -10,16 +10,20 @@ const timelineDir = base + "crop-timeline/";
 const feature = timelineDir + "_components/";
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const clone = (value) => JSON.parse(JSON.stringify(value));
-function load(file, deps = {}, globals = {}) {
+function load(file, deps = {}, globals = {}, expose = []) {
   const mod = { exports: {} };
-  const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      jsx: ts.JsxEmit.ReactJSX,
-      esModuleInterop: true,
+  const code = ts.transpileModule(
+    fs.readFileSync(file, "utf8") +
+      expose.map((name) => `\nexport { ${name} };`).join(""),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+        esModuleInterop: true,
+      },
     },
-  }).outputText;
+  ).outputText;
   vm.runInNewContext(code, {
     module: mod,
     exports: mod.exports,
@@ -155,6 +159,9 @@ function activity(id, overrides = {}) {
     records_total: 0,
     record_types_remaining: 1,
     notes: [],
+    expenses: [],
+    labours: [],
+    photos: [],
     smart_actions: [],
     tools_remaining: 0,
     ...overrides,
@@ -250,6 +257,10 @@ function timelineHarness(data, actionResponses = {}, globals = {}) {
   const actions = Object.fromEntries(
     [
       "addActivityNote",
+      "addFarmCropLabour",
+      "addFarmCropPhotos",
+      "deleteFarmCropLabour",
+      "deleteFarmCropPhoto",
       "deleteActivityNote",
       "generateCropTimeline",
       "getCropTimeline",
@@ -268,7 +279,7 @@ function timelineHarness(data, actionResponses = {}, globals = {}) {
   );
   const deps = {
     react: runtime.react,
-    "next-intl": { useTranslations: translate },
+    "next-intl": { useTranslations: translate, useLocale: () => "en" },
     "react-hot-toast": {
       success: (message) => notices.push(["success", message]),
       error: (message) => notices.push(["error", message]),
@@ -284,7 +295,10 @@ function timelineHarness(data, actionResponses = {}, globals = {}) {
     },
     "../../crops/_components/CropConfirmDialog": "CropConfirmDialog",
     "../../crops/_components/CropWizardDialog": "CropWizardDialog",
-    "../../crops/_components/CropUi": { cropButton: "button" },
+    "../../crops/_components/CropUi": {
+      cropButton: "button",
+      formatCropDate: (date) => date,
+    },
     "./TimelineActions": { TimelineActionsContext: { Provider: "Provider" } },
     "./TimelineToolbar": { __esModule: true, default: "TimelineToolbar" },
     "./TimelineRail": { __esModule: true, default: "TimelineRail" },
@@ -303,11 +317,15 @@ function timelineHarness(data, actionResponses = {}, globals = {}) {
     "TimelineEmptyState",
     "TimelineGeneratingLoader",
     "AddNoteDialog",
+    "AddExpenseDialog",
     "RescheduleDialog",
     "UnderProgressDialog",
     "TimelineScrollButtons",
   ])
     deps[`./${name}`] = name;
+  deps["./activity-configuration/AddExpenseDialog"] = "AddExpenseDialog";
+  deps["./activity-configuration/AddLabourDialog"] = "AddLabourDialog";
+  deps["./activity-configuration/AddPhotoDialog"] = "AddPhotoDialog";
   deps["./smart-actions/SmartActionDialog"] = "SmartActionDialog";
   const Component = load(feature + "CropTimeline.tsx", deps, {
     requestAnimationFrame: () => 0,
@@ -326,6 +344,840 @@ function timelineHarness(data, actionResponses = {}, globals = {}) {
   };
 }
 const find = (tree, type) => nodes(tree).find((node) => node.type === type);
+
+test("crop expenses retain the backend total while deduplicating and filtering activity expenses", () => {
+  const cards = hooks();
+  const dialog = hooks();
+  const icons = new Proxy({}, { get: (_, name) => name });
+  const translations = {
+    useLocale: () => "en",
+    useTranslations: (namespace) =>
+      require("next-intl").createTranslator({
+        locale: "en",
+        messages: require("../src/messages/en.json"),
+        namespace,
+      }),
+  };
+  const shared = { "next-intl": translations, "@/icons": icons };
+  const formatting = load(
+    feature + "activity-configuration/ActivityExpenses.tsx",
+    {
+      ...shared,
+      react: cards.react,
+      "./ExpenseCategoryIcon": "ExpenseCategoryIcon",
+    },
+    { URL },
+  );
+  const Overview = load(feature + "TimelineCropFinancialOverview.tsx", {
+    ...shared,
+    react: cards.react,
+    "./activity-configuration/ActivityExpenses": formatting,
+    "./TimelineCropExpensesDialog": "CropExpensesDialog",
+  }).default;
+  const Expenses = load(feature + "TimelineCropExpensesDialog.tsx", {
+    ...shared,
+    react: dialog.react,
+    "./activity-configuration/ActivityExpenses": formatting,
+    "./activity-configuration/ExpenseCategoryIcon": "ExpenseCategoryIcon",
+    "../../crops/_components/CropUi": {
+      cropControl: "input",
+      formatCropDate: (date) => date,
+    },
+    "./TimelineDialogShell": "TimelineDialogShell",
+  }).default;
+  const seed = {
+    id: 11,
+    amount: "0.10",
+    expense_date: "2026-12-11",
+    notes: "Winter wheat",
+    category: {
+      key: "seeds",
+      label: "Seeds",
+      color: "#123456",
+      icon: "sprout",
+    },
+    attachments: [
+      {
+        id: 9,
+        image:
+          "https://example.test/api/account/farm-crop-expenses/11/attachments/9",
+      },
+    ],
+  };
+  const labour = {
+    id: 12,
+    amount: "0.20",
+    expense_date: "2026-12-12",
+    notes: "Harvest crew",
+    category: {
+      key: "labour",
+      label: "Labour",
+      color: "#654321",
+      icon: "users",
+    },
+    attachments: [],
+  };
+  const crop = { name: "Wheat", variety: "Local" };
+  const sections = [
+    { activities: [{ title: "Sowing", expenses: [seed] }] },
+    { activities: [{ title: "Harvesting", expenses: [labour, seed] }] },
+  ];
+  const renderCards = (totalExpenses, currentSections = sections) =>
+    cards.render(Overview, { crop, sections: currentSections, totalExpenses });
+  const hasText = (tree, value) =>
+    nodes(tree).some((node) => node.props?.children === value);
+  assert.ok(hasText(renderCards("0.00", []), "₹0.00"));
+  assert.ok(hasText(renderCards(undefined), "Not available yet"));
+  const overview = renderCards("4.00");
+  assert.ok(hasText(overview, "₹4.00"));
+  find(overview, "button").props.onClick();
+  const props = find(renderCards("4.00"), "CropExpensesDialog").props;
+  assert.deepEqual(
+    Array.from(props.records, ({ expense }) => expense.id),
+    [11, 12],
+  );
+  const tree = dialog.render(Expenses, props);
+  assert.ok(
+    hasText(
+      tree,
+      "The activity expenses shown total ₹0.30. Some crop expenses may be outside the timeline.",
+    ),
+  );
+  assert.equal(
+    find(tree, "a").props.href,
+    "/account/farm-crop-expenses/11/attachments/9",
+  );
+  assert.deepEqual(
+    nodes(tree)
+      .filter((node) => node.type === "li")
+      .map((node) => node.key),
+    ["labour", "seeds", "12", "11"],
+  );
+  find(tree, "input").props.onChange({ target: { value: "Sowing" } });
+  const filtered = dialog.render(Expenses, props);
+  assert.ok(hasText(filtered, "1 matching expense · Filtered Total ₹0.10"));
+  assert.ok(hasText(filtered, "₹4.00"));
+  find(tree, "select").props.onChange({ target: { value: "labour" } });
+  assert.ok(
+    hasText(dialog.render(Expenses, props), "No expenses match your filters."),
+  );
+  const refreshed = find(renderCards("8.00", []), "CropExpensesDialog").props;
+  assert.equal(refreshed.totalPaise, 800);
+  assert.equal(refreshed.records.length, 0);
+});
+
+function photoRecord(id, overrides = {}) {
+  return {
+    id,
+    farm_crop_cycle_id: 41,
+    activity_id: 8,
+    image: `https://backend.example/api/account/farm-crop-photos/${id}/image`,
+    photo_date: `2026-12-${String(13 - id).padStart(2, "0")}`,
+    notes: `Photo notes ${id}`,
+    ...overrides,
+  };
+}
+
+function photoGalleryHarness(photos, locale = "en") {
+  const runtime = hooks();
+  const requests = [];
+  const { createTranslator } = require("next-intl");
+  const messages = require(`../src/messages/${locale}.json`);
+  const translate = (namespace) =>
+    createTranslator({ locale, messages, namespace });
+  const module = load(
+    feature + "activity-configuration/ActivityPhotos.tsx",
+    {
+      react: runtime.react,
+      "next-intl": { useLocale: () => locale, useTranslations: translate },
+      "@/components/common/ImagePreview": "ImagePreview",
+      "@/components/common/Tooltip": "Tooltip",
+      "@/icons": new Proxy({}, { get: (_, icon) => icon }),
+      "../../../crops/_components/CropUi": {
+        cropButton: "button",
+        formatCropDate: (date) => date,
+      },
+      "../TimelineDialogShell": "TimelineDialogShell",
+    },
+    {},
+    ["PhotoImage"],
+  );
+  return {
+    runtime,
+    requests,
+    ImageComponent: module.PhotoImage,
+    render: (extra = {}) =>
+      runtime.render(module.default, {
+        photos,
+        status: "completed",
+        disabled: false,
+        onDelete: (photo, done) => requests.push({ photo, done }),
+        ...extra,
+      }),
+  };
+}
+const photoImages = (tree) =>
+  nodes(tree).filter(
+    (node) =>
+      typeof node.type === "function" && node.type.name === "PhotoImage",
+  );
+const viewer = (tree) => find(tree, "TimelineDialogShell");
+
+test("photos mount no images while collapsed, show five first, and reveal all from the supplied metadata", () => {
+  assert.equal(photoGalleryHarness([]).render(), null);
+  const records = Array.from({ length: 7 }, (_, index) =>
+    photoRecord(index + 1),
+  );
+  const h = photoGalleryHarness(records);
+  let tree = h.render();
+  assert.equal(photoImages(tree).length, 0);
+  assert.equal(find(tree, "button").props["aria-expanded"], false);
+  assert.ok(nodes(tree).some((node) => node.props?.children === "2026-12-12"));
+  find(tree, "button").props.onClick();
+  tree = h.render();
+  assert.deepEqual(
+    photoImages(tree).map((node) => node.props.photo.id),
+    [1, 2, 3, 4, 5],
+  );
+  nodes(tree)
+    .find((node) => node.props?.children === "View All Photos (7)")
+    .props.onClick();
+  tree = h.render();
+  assert.equal(photoImages(tree).length, 7);
+  nodes(tree)
+    .find((node) => node.props?.children === "Show Less")
+    .props.onClick();
+  assert.equal(photoImages(h.render()).length, 5);
+  find(h.render(), "button").props.onClick();
+  assert.equal(photoImages(h.render()).length, 0);
+});
+
+test("photo viewer selects stable IDs, navigates beyond five by keyboard, and follows changed record positions", () => {
+  const records = Array.from({ length: 7 }, (_, index) =>
+    photoRecord(index + 1),
+  );
+  const h = photoGalleryHarness(records);
+  find(h.render(), "button").props.onClick();
+  photoImages(h.render())[4].props.onOpen();
+  let tree = h.render();
+  assert.equal(viewer(tree).props.subtitle, "5 / 7");
+  const keyboard = nodes(tree).find((node) => node.props?.onKeyDown).props
+    .onKeyDown;
+  keyboard({ key: "ArrowRight", preventDefault() {}, stopPropagation() {} });
+  tree = h.render();
+  assert.equal(viewer(tree).props.subtitle, "6 / 7");
+  assert.ok(
+    nodes(tree).some((node) => node.props?.children === "Photo notes 6"),
+  );
+  tree = h.render({ photos: records.slice(1) });
+  assert.equal(viewer(tree).props.subtitle, "5 / 6");
+  const next = nodes(viewer(tree).props.footer).find(
+    (node) => node.type === "button" && node.props.children?.includes?.("Next"),
+  );
+  next.props.onClick();
+  tree = h.render({ photos: records.slice(1) });
+  assert.equal(viewer(tree).props.subtitle, "6 / 6");
+  assert.equal(
+    nodes(viewer(tree).props.footer).filter((node) => node.type === "button")[1]
+      .props.disabled,
+    true,
+  );
+  viewer(tree).props.onClose();
+  assert.equal(viewer(h.render()), undefined);
+});
+
+test("failed photo deletion keeps its viewer; successful deletion callback closes only the selected viewer", () => {
+  const records = [photoRecord(1), photoRecord(2)];
+  const h = photoGalleryHarness(records);
+  find(h.render(), "button").props.onClick();
+  photoImages(h.render())[0].props.onOpen();
+  let tree = h.render();
+  nodes(viewer(tree))
+    .find(
+      (node) =>
+        node.type === "button" &&
+        node.props["aria-label"]?.startsWith("Delete photo"),
+    )
+    .props.onClick();
+  assert.equal(h.requests[0].photo.id, 1);
+  assert.ok(viewer(h.render()));
+  h.requests[0].done();
+  assert.equal(viewer(h.render()), undefined);
+  photoImages(h.render())[0].props.onOpen();
+  tree = h.render();
+  assert.equal(viewer(h.render({ photos: [records[1]] })), undefined);
+});
+
+test("photo image rendering uses the authorized local URL, a loading placeholder and recoverable retry", () => {
+  const h = photoGalleryHarness([photoRecord(1)]);
+  const imageNode = {
+    type: h.ImageComponent,
+    props: { photo: photoRecord(1) },
+  };
+  const runtime = h.runtime;
+  let tree = runtime.render(imageNode.type, imageNode.props);
+  assert.equal(
+    find(tree, "ImagePreview").props.src,
+    "/account/farm-crop-photos/1/image",
+  );
+  assert.ok(nodes(tree).some((node) => node.props?.role === "status"));
+  find(tree, "ImagePreview").props.onLoad();
+  tree = runtime.render(imageNode.type, imageNode.props);
+  assert.equal(
+    nodes(tree).some((node) => node.props?.role === "status"),
+    false,
+  );
+  find(tree, "ImagePreview").props.onError();
+  tree = runtime.render(imageNode.type, imageNode.props);
+  assert.equal(find(tree, "ImagePreview"), undefined);
+  nodes(tree)
+    .find((node) => node.type === "button" && node.props.children === "Retry")
+    .props.onClick();
+  tree = runtime.render(imageNode.type, imageNode.props);
+  assert.equal(
+    find(tree, "ImagePreview").props.src,
+    "/account/farm-crop-photos/1/image?retry=1",
+  );
+});
+
+test("photo deletion confirms, prevents duplicate requests, closes the viewer on success even if refresh fails", async () => {
+  let finish;
+  let closed = 0;
+  const response = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const h = timelineHarness(timeline(), {
+    deleteFarmCropPhoto: () => response,
+    getCropTimeline: async () => ({ success: false, message: "Reload failed" }),
+  });
+  find(h.render(), "Provider").props.value.askDeletePhoto(
+    activity(8),
+    photoRecord(1),
+    () => {
+      closed++;
+    },
+  );
+  let dialog = find(h.render(), "CropConfirmDialog");
+  assert.equal(h.calls.length, 0);
+  assert.ok(dialog.props.description.includes("2026-12-12"));
+  dialog.props.onClose();
+  assert.equal(h.calls.length, 0);
+  assert.equal(closed, 0);
+  find(h.render(), "Provider").props.value.askDeletePhoto(
+    activity(8),
+    photoRecord(1),
+    () => {
+      closed++;
+    },
+  );
+  dialog = find(h.render(), "CropConfirmDialog");
+  dialog.props.onConfirm();
+  dialog.props.onConfirm();
+  assert.equal(find(h.render(), "CropConfirmDialog").props.busy, true);
+  finish({ success: true, data: null, message: "Deleted photo" });
+  await tick();
+  assert.equal(closed, 1);
+  assert.equal(find(h.render(), "CropConfirmDialog"), undefined);
+  assert.deepEqual(
+    h.calls.map(([name]) => name),
+    ["deleteFarmCropPhoto", "getCropTimeline"],
+  );
+  assert.deepEqual(h.notices, [
+    ["success", "Deleted photo"],
+    ["error", "Reload failed"],
+  ]);
+});
+
+test("photo delete failure preserves the viewer callback for a correction or retry", async () => {
+  let closed = 0;
+  const h = timelineHarness(timeline(), {
+    deleteFarmCropPhoto: async () => ({ success: false, message: "Try again" }),
+  });
+  find(h.render(), "Provider").props.value.askDeletePhoto(
+    activity(8),
+    photoRecord(1),
+    () => {
+      closed++;
+    },
+  );
+  find(h.render(), "CropConfirmDialog").props.onConfirm();
+  await tick();
+  assert.equal(closed, 0);
+  assert.ok(find(h.render(), "CropConfirmDialog"));
+  assert.equal(h.calls.length, 1);
+  assert.deepEqual(h.notices, [["error", "Try again"]]);
+});
+
+test("photo-only records remain visible below labour when creation is disabled and backend counts drive the button", () => {
+  const requested = [];
+  const actions = {
+    editable: false,
+    busyId: null,
+    isPanelOpen: () => true,
+    askDeletePhoto: (...args) => requested.push(args),
+  };
+  const Component = load(feature + "ActivityRecords.tsx", {
+    "next-intl": { useTranslations: translate },
+    "@/icons": new Proxy({}, { get: (_, icon) => icon }),
+    "./TimelineActions": { useTimelineActions: () => actions },
+    "./ActivityAccordion": { AccordionChip: "AccordionChip" },
+    "./activity-configuration/ActivityNotes": "ActivityNotes",
+    "./activity-configuration/ActivityExpenses": "ActivityExpenses",
+    "./activity-configuration/ActivityLabours": "ActivityLabours",
+    "./activity-configuration/ActivityPhotos": "ActivityPhotos",
+  }).default;
+  const record = photoRecord(1);
+  const current = activity(8, {
+    flags: Object.fromEntries(
+      Object.keys(activity(8).flags).map((key) => [key, false]),
+    ),
+    photos: [record],
+    records: { notes: 0, expenses: 0, labour: 0, photos: 3 },
+    records_total: 3,
+    record_types_remaining: 0,
+  });
+  let tree = Component({ activity: current });
+  assert.ok(tree);
+  assert.deepEqual(
+    nodes(tree)
+      .filter((node) =>
+        ["ActivityLabours", "ActivityPhotos"].includes(node.type),
+      )
+      .map((node) => node.type),
+    ["ActivityLabours", "ActivityPhotos"],
+  );
+  const photos = find(tree, "ActivityPhotos");
+  assert.equal(photos.props.photos, current.photos);
+  assert.equal(photos.props.disabled, false);
+  const done = () => {};
+  photos.props.onDelete(record, done);
+  assert.deepEqual(requested, [[current, record, done]]);
+  current.flags.allow_attachments = true;
+  tree = Component({ activity: current });
+  const add = nodes(tree).find(
+    (node) =>
+      node.type === "button" && node.props.children?.includes?.("addPhoto"),
+  );
+  assert.ok(add.props.className.includes("bg-success-50"));
+  assert.ok(nodes(add).some((node) => node.props?.children?.[0] === 3));
+});
+
+test("successful photo deletion refreshes the photo array and authoritative activity record counts", async () => {
+  const original = timeline();
+  const records = [photoRecord(1), photoRecord(2)];
+  Object.assign(original.sections[1].activities[0], {
+    photos: records,
+    records: { notes: 0, expenses: 0, labour: 0, photos: 2 },
+    records_total: 2,
+  });
+  const refreshed = clone(original);
+  Object.assign(refreshed.sections[1].activities[0], {
+    photos: [records[1]],
+    records: { notes: 0, expenses: 0, labour: 0, photos: 1 },
+    records_total: 1,
+    record_types_remaining: 0,
+  });
+  const h = timelineHarness(original, {
+    deleteFarmCropPhoto: async () => ({
+      success: true,
+      data: null,
+      message: "Deleted",
+    }),
+    getCropTimeline: async () => ({
+      success: true,
+      data: refreshed,
+      message: "",
+    }),
+  });
+  find(h.render(), "Provider").props.value.askDeletePhoto(
+    original.sections[1].activities[0],
+    records[0],
+    () => {},
+  );
+  find(h.render(), "CropConfirmDialog").props.onConfirm();
+  await tick();
+  const updated = find(h.render(), "TimelineRail").props.sections[1]
+    .activities[0];
+  assert.deepEqual(updated.photos, [records[1]]);
+  assert.equal(updated.records.photos, 1);
+  assert.equal(updated.records_total, 1);
+  assert.equal(updated.record_types_remaining, 0);
+  assert.equal(updated.photos[0].photo_date, "2026-12-11");
+});
+
+function labourRecord(id, overrides = {}) {
+  return {
+    id,
+    farm_crop_cycle_id: 41,
+    activity_id: 8,
+    labour_contact_id: 1,
+    labour_contact: {
+      id: 1,
+      name: "Ramesh Kumar",
+      mobile_number: "9876543210",
+    },
+    farm_crop_expense_id: 15,
+    expense: { id: 15, amount: "5000.00", expense_category: "labour" },
+    amount: "5000.00",
+    work_date: "2026-12-10",
+    payment_date: "2026-12-12",
+    notes: "Harvesting completed",
+    ...overrides,
+  };
+}
+
+function labourListHarness(labours, locale = "en", extra = {}) {
+  const runtime = hooks();
+  const calls = [];
+  const { createTranslator } = require("next-intl");
+  const messages = require(`../src/messages/${locale}.json`);
+  const translators = new Map();
+  const intl = {
+    useLocale: () => locale,
+    useTranslations: (namespace) => {
+      if (!translators.has(namespace))
+        translators.set(
+          namespace,
+          createTranslator({ locale, messages, namespace }),
+        );
+      return translators.get(namespace);
+    },
+  };
+  const icons = new Proxy({}, { get: (_, icon) => icon });
+  const formatting = load(
+    feature + "activity-configuration/ActivityExpenses.tsx",
+    {
+      react: runtime.react,
+      "next-intl": intl,
+      "@/icons": icons,
+      "./ExpenseCategoryIcon": "ExpenseCategoryIcon",
+    },
+  );
+  const cropUi = load(base + "crops/_components/CropUi.tsx", {
+    react: runtime.react,
+    "next-intl": intl,
+    "next/image": "Image",
+    "@/icons": icons,
+  });
+  const Component = load(
+    feature + "activity-configuration/ActivityLabours.tsx",
+    {
+      react: runtime.react,
+      "next-intl": intl,
+      "@/icons": icons,
+      "@/components/common/Tooltip": "Tooltip",
+      "../../../crops/_components/CropUi": cropUi,
+      "./ActivityExpenses": formatting,
+    },
+  ).default;
+  return {
+    calls,
+    render: (props = {}) =>
+      runtime.render(Component, {
+        labours,
+        status: "pending",
+        disabled: false,
+        onDelete: (record) => calls.push(record),
+        ...extra,
+        ...props,
+      }),
+  };
+}
+
+test("labour listing is absent when empty and starts collapsed with an exact decimal total", () => {
+  assert.equal(labourListHarness([]).render(), null);
+  const h = labourListHarness([
+    labourRecord(2, { amount: "0.10" }),
+    labourRecord(1, { amount: "0.20" }),
+  ]);
+  let tree = h.render();
+  assert.equal(find(tree, "button").props["aria-expanded"], false);
+  assert.equal(find(tree, "ul"), undefined);
+  assert.equal(find(tree, "strong").props.children, "₹0.30");
+  assert.ok(
+    nodes(tree).some((node) => node.props?.children === "2 labour records"),
+  );
+  find(tree, "button").props.onClick();
+  tree = h.render();
+  assert.deepEqual(
+    nodes(tree)
+      .filter((node) => node.type === "li")
+      .map((node) => node.key),
+    ["2", "1"],
+  );
+  find(tree, "button").props.onClick();
+  assert.equal(find(h.render(), "ul"), undefined);
+});
+
+test("labour rows render names, initials, localized dates, notes and without-contact records", () => {
+  for (const locale of ["en", "hi"]) {
+    const h = labourListHarness(
+      [
+        labourRecord(2),
+        labourRecord(1, {
+          labour_contact: null,
+          labour_contact_id: null,
+          notes: null,
+        }),
+      ],
+      locale,
+    );
+    find(h.render(), "button").props.onClick();
+    const tree = h.render();
+    const list = nodes(tree);
+    assert.ok(list.some((node) => node.props?.children === "RK"));
+    assert.ok(list.some((node) => node.props?.children === "Ramesh Kumar"));
+    assert.ok(
+      list.some((node) => node.props?.children === "Harvesting completed"),
+    );
+    assert.ok(
+      list.some(
+        (node) =>
+          node.props?.children ===
+          (locale === "en" ? "Without Contact" : "बिना संपर्क के"),
+      ),
+    );
+    assert.ok(list.some((node) => node.type === "UserIcon"));
+    assert.equal(
+      list.filter(
+        (node) =>
+          node.type === "button" &&
+          node.props["aria-controls"]?.startsWith("labour-contact-"),
+      ).length,
+      1,
+    );
+    assert.equal(
+      list.filter((node) =>
+        node.props?.children?.includes?.(
+          locale === "en" ? "Expense linked" : "खर्च से जुड़ा हुआ",
+        ),
+      ).length,
+      2,
+    );
+    assert.ok(
+      list.some(
+        (node) =>
+          typeof node.props?.children === "string" &&
+          node.props.children.startsWith(
+            locale === "en" ? "Worked · 10 Dec 2026" : "काम किया · ",
+          ),
+      ),
+    );
+    assert.ok(
+      list.some(
+        (node) =>
+          typeof node.props?.children === "string" &&
+          node.props.children.startsWith(
+            locale === "en" ? "Paid · 12 Dec 2026" : "भुगतान किया · ",
+          ),
+      ),
+    );
+  }
+});
+
+test("contact numbers reveal inline without a request and deletion stays callback-only", () => {
+  const record = labourRecord(1);
+  const h = labourListHarness([record], "en", {
+    disabled: true,
+    status: "completed",
+  });
+  find(h.render(), "button").props.onClick();
+  let tree = h.render();
+  const contact = nodes(tree).find(
+    (node) =>
+      node.type === "button" &&
+      node.props["aria-controls"] === "labour-contact-1",
+  );
+  assert.equal(find(tree, "a"), undefined);
+  contact.props.onClick();
+  tree = h.render();
+  assert.equal(find(tree, "a").props.href, "tel:9876543210");
+  assert.equal(
+    find(tree, "a").props["aria-label"],
+    "Call Ramesh Kumar at 9876543210",
+  );
+  assert.equal(h.calls.length, 0);
+  const deleteButton = nodes(tree).find(
+    (node) =>
+      node.type === "button" &&
+      node.props["aria-label"]?.startsWith("Delete labour record"),
+  );
+  assert.equal(deleteButton.props.disabled, true);
+  tree = h.render({ disabled: false });
+  nodes(tree)
+    .find(
+      (node) =>
+        node.type === "button" &&
+        node.props["aria-label"]?.startsWith("Delete labour record"),
+    )
+    .props.onClick();
+  assert.equal(h.calls[0], record);
+  contact.props.onClick();
+  assert.equal(find(h.render(), "a"), undefined);
+});
+
+test("saved labour stays below expenses with adding disabled, and backend counts drive the existing button", () => {
+  const deleted = [];
+  const actions = {
+    editable: false,
+    busyId: null,
+    isPanelOpen: () => true,
+    askDeleteLabour: (...args) => deleted.push(args),
+  };
+  const Component = load(feature + "ActivityRecords.tsx", {
+    "next-intl": { useTranslations: translate },
+    "@/icons": new Proxy({}, { get: (_, icon) => icon }),
+    "./TimelineActions": { useTimelineActions: () => actions },
+    "./ActivityAccordion": { AccordionChip: "AccordionChip" },
+    "./activity-configuration/ActivityNotes": "ActivityNotes",
+    "./activity-configuration/ActivityExpenses": "ActivityExpenses",
+    "./activity-configuration/ActivityLabours": "ActivityLabours",
+    "./activity-configuration/ActivityPhotos": "ActivityPhotos",
+  }).default;
+  const record = labourRecord(1);
+  const current = activity(8, {
+    flags: Object.fromEntries(
+      Object.keys(activity(8).flags).map((key) => [key, false]),
+    ),
+    labours: [record],
+    records: { notes: 1, expenses: 4, labour: 2, photos: 0 },
+    records_total: 7,
+    record_types_remaining: 1,
+  });
+  let tree = Component({ activity: current });
+  assert.ok(tree);
+  assert.deepEqual(
+    nodes(tree)
+      .filter((node) =>
+        ["ActivityExpenses", "ActivityLabours"].includes(node.type),
+      )
+      .map((node) => node.type),
+    ["ActivityExpenses", "ActivityLabours"],
+  );
+  assert.equal(find(tree, "ActivityLabours").props.labours, current.labours);
+  assert.equal(find(tree, "ActivityLabours").props.disabled, false);
+  find(tree, "ActivityLabours").props.onDelete(record);
+  assert.deepEqual(deleted, [[current, record]]);
+  assert.ok(
+    nodes(tree).some(
+      (node) =>
+        node.type === "AccordionChip" &&
+        node.props.children === 'count:{"count":7}',
+    ),
+  );
+  current.flags.allow_labour = true;
+  tree = Component({ activity: current });
+  const add = nodes(tree).find(
+    (node) =>
+      node.type === "button" && node.props.children?.includes?.("addLabour"),
+  );
+  assert.ok(add.props.className.includes("bg-success-50"));
+  assert.ok(nodes(add).some((node) => node.props?.children?.[0] === 2));
+  assert.equal(add.props.disabled, true);
+  actions.busyId = current.id;
+  assert.equal(
+    find(Component({ activity: current }), "ActivityLabours").props.disabled,
+    true,
+  );
+});
+
+test("labour deletion waits for confirmation, blocks duplicates and reloads authoritative counts while preserving the expense", async () => {
+  const record = labourRecord(1);
+  let finish;
+  const response = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const original = timeline();
+  original.sections[1].activities[0] = activity(8, {
+    labours: [record],
+    expenses: [record.expense],
+    records: { notes: 0, expenses: 1, labour: 1, photos: 0 },
+    records_total: 2,
+    record_types_remaining: 0,
+  });
+  const refreshed = clone(original);
+  Object.assign(refreshed.sections[1].activities[0], {
+    labours: [],
+    records: { notes: 0, expenses: 1, labour: 0, photos: 0 },
+    records_total: 1,
+    record_types_remaining: 1,
+  });
+  const h = timelineHarness(original, {
+    deleteFarmCropLabour: () => response,
+    getCropTimeline: async () => ({
+      success: true,
+      data: refreshed,
+      message: "",
+    }),
+  });
+  const target = original.sections[1].activities[0];
+  find(h.render(), "Provider").props.value.askDeleteLabour(target, record);
+  let dialog = find(h.render(), "CropConfirmDialog");
+  assert.equal(h.calls.length, 0);
+  assert.equal(dialog.props.danger, true);
+  assert.ok(dialog.props.description.includes("Ramesh Kumar"));
+  dialog.props.onClose();
+  assert.equal(find(h.render(), "CropConfirmDialog"), undefined);
+  assert.equal(h.notices.length, 0);
+  find(h.render(), "Provider").props.value.askDeleteLabour(target, record);
+  dialog = find(h.render(), "CropConfirmDialog");
+  dialog.props.onConfirm();
+  dialog.props.onConfirm();
+  assert.equal(
+    h.calls.filter(([name]) => name === "deleteFarmCropLabour").length,
+    1,
+  );
+  assert.equal(find(h.render(), "CropConfirmDialog").props.busy, true);
+  finish({ success: true, data: null, message: "Labour removed" });
+  await tick();
+  const tree = h.render();
+  assert.equal(find(tree, "CropConfirmDialog"), undefined);
+  const updated = find(tree, "TimelineRail").props.sections[1].activities[0];
+  assert.equal(updated.labours.length, 0);
+  assert.equal(updated.records.labour, 0);
+  assert.equal(updated.records_total, 1);
+  assert.equal(updated.record_types_remaining, 1);
+  assert.deepEqual(updated.expenses, [record.expense]);
+  assert.equal(record.labour_contact.name, "Ramesh Kumar");
+  assert.deepEqual(h.notices, [["success", "Labour removed"]]);
+  assert.deepEqual(
+    h.calls.map(([name]) => name),
+    ["deleteFarmCropLabour", "getCropTimeline"],
+  );
+});
+
+test("failed labour deletion keeps confirmation open for retry and retains the server record", async () => {
+  let attempt = 0;
+  const h = timelineHarness(timeline(), {
+    deleteFarmCropLabour: async () =>
+      ++attempt === 1
+        ? { success: false, message: "Try again" }
+        : { success: true, message: "Deleted", data: null },
+    getCropTimeline: async () => ({
+      success: true,
+      data: timeline(),
+      message: "",
+    }),
+  });
+  find(h.render(), "Provider").props.value.askDeleteLabour(
+    activity(8),
+    labourRecord(1),
+  );
+  find(h.render(), "CropConfirmDialog").props.onConfirm();
+  await tick();
+  assert.ok(find(h.render(), "CropConfirmDialog"));
+  assert.equal(find(h.render(), "CropConfirmDialog").props.busy, false);
+  assert.deepEqual(h.notices, [["error", "Try again"]]);
+  assert.equal(
+    h.calls.filter(([name]) => name === "getCropTimeline").length,
+    0,
+  );
+  find(h.render(), "CropConfirmDialog").props.onConfirm();
+  await tick();
+  assert.equal(find(h.render(), "CropConfirmDialog"), undefined);
+  assert.equal(attempt, 2);
+  assert.deepEqual(h.notices[1], ["success", "Deleted"]);
+});
 
 test("the crop timeline route is a server page that renders the shared component and hides other farmers' crops", async () => {
   const page = timelineDir + "[id]/page.tsx";
@@ -488,7 +1340,7 @@ test("the timeline has no language switch and uses the app locale", () => {
     const source = fs.readFileSync(file, "utf8");
     assert.doesNotMatch(
       source,
-      /LanguageSwitcher|LanguageIcon|useLocale|setLocale|languages\.ts|i18n\/languages/,
+      /LanguageSwitcher|LanguageIcon|setLocale|languages\.ts|i18n\/languages/,
       file,
     );
   }
@@ -556,7 +1408,7 @@ test("an activity change replaces the activity, totals and section progress with
   assert.deepEqual(h.notices, [["success", "Activity marked as done."]]);
 });
 
-test("filters hide unmatched sections, and expense, labour, photo and smart actions open placeholders", () => {
+test("filters hide unmatched sections and expense, labour and photo actions open their dialogs", () => {
   const h = timelineHarness(timeline());
   let tree = h.render();
   find(tree, "TimelineToolbar").props.onFilters({
@@ -571,12 +1423,20 @@ test("filters hide unmatched sections, and expense, labour, photo and smart acti
     ["before_sowing:7"],
   );
   const actions = find(tree, "Provider").props.value;
-  actions.placeholder(timeline().sections[1].activities[0], "expenses");
+  const target = timeline().sections[1].activities[0];
+  actions.addExpenses(target);
   assert.equal(
-    find(h.render(), "UnderProgressDialog").props.title,
-    "records.addExpense",
+    find(h.render(), "AddExpenseDialog").props.activity.id,
+    target.id,
   );
-  actions.smartAction(timeline().sections[1].activities[0], {
+  actions.addLabour(target);
+  assert.equal(
+    find(h.render(), "AddLabourDialog").props.activity.id,
+    target.id,
+  );
+  actions.addPhotos(target);
+  assert.equal(find(h.render(), "AddPhotoDialog").props.activity.id, target.id);
+  actions.smartAction(target, {
     key: "weather_forecast",
     label: "Weather Forecast",
   });
@@ -584,6 +1444,117 @@ test("filters hide unmatched sections, and expense, labour, photo and smart acti
     find(h.render(), "SmartActionDialog").props.action.key,
     "weather_forecast",
   );
+});
+
+test("a successful photo upload remains successful when timeline refresh fails, preventing another upload", async () => {
+  const h = timelineHarness(timeline(), {
+    addFarmCropPhotos: async () => ({
+      success: true,
+      data: [{ id: 1 }],
+      message: "Photos saved",
+    }),
+    getCropTimeline: async () => ({ success: false, message: "Reload failed" }),
+  });
+  find(h.render(), "Provider").props.value.addPhotos(activity(8));
+  const dialog = find(h.render(), "AddPhotoDialog");
+  const result = await dialog.props.onSave({});
+  assert.equal(result.success, true);
+  assert.deepEqual(
+    h.calls.map(([name]) => name),
+    ["addFarmCropPhotos", "getCropTimeline"],
+  );
+  assert.deepEqual(h.notices, [
+    ["success", "Photos saved"],
+    ["error", "Reload failed"],
+  ]);
+  dialog.props.onClose();
+  assert.equal(find(h.render(), "AddPhotoDialog"), undefined);
+});
+
+test("saving labour refreshes the existing timeline, shows one toast and blocks duplicate requests", async () => {
+  let finish;
+  const request = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const h = timelineHarness(timeline(), {
+    addFarmCropLabour: () => request,
+    getCropTimeline: async () => ({
+      success: true,
+      message: "",
+      data: timeline(),
+    }),
+  });
+  const actions = find(h.render(), "Provider").props.value;
+  const target = timeline().sections[1].activities[0];
+  actions.addLabour(target);
+  const dialog = find(h.render(), "AddLabourDialog");
+  const input = {
+    work_date: "2026-12-10",
+    farm_crop_expense_id: 15,
+    notes: null,
+  };
+  const save = dialog.props.onSave(input);
+  await dialog.props.onSave(input);
+  assert.equal(
+    h.calls.filter(([name]) => name === "addFarmCropLabour").length,
+    1,
+  );
+  finish({ success: true, message: "Labour saved", data: { id: 1 } });
+  await save;
+  assert.deepEqual(
+    h.calls
+      .map(([name]) => name)
+      .filter((name) => name !== "markTimelineAlertSeen"),
+    ["addFarmCropLabour", "getCropTimeline"],
+  );
+  assert.deepEqual(h.notices, [["success", "Labour saved"]]);
+  assert.equal(find(h.render(), "Provider").props.value.busyId, null);
+});
+
+test("activity record buttons route notes, expenses and labour to their dedicated actions", () => {
+  const calls = [];
+  const actions = {
+    editable: true,
+    busyId: null,
+    isPanelOpen: () => true,
+    togglePanel() {},
+    addNote: (target) => calls.push(["note", target.id]),
+    addExpenses: (target) => calls.push(["expenses", target.id]),
+    addLabour: (target) => calls.push(["labour", target.id]),
+    addPhotos: (target) => calls.push(["photos", target.id]),
+    askDeleteNote() {},
+  };
+  const ActivityRecords = load(feature + "ActivityRecords.tsx", {
+    "next-intl": { useTranslations: translate },
+    "@/icons": new Proxy({}, { get: (_, icon) => icon }),
+    "./TimelineActions": { useTimelineActions: () => actions },
+    "./ActivityAccordion": { AccordionChip: "AccordionChip" },
+    "./activity-configuration/ActivityNotes": "ActivityNotes",
+    "./activity-configuration/ActivityExpenses": "ActivityExpenses",
+    "./activity-configuration/ActivityLabours": "ActivityLabours",
+    "./activity-configuration/ActivityPhotos": "ActivityPhotos",
+  }).default;
+  const current = activity(8, {
+    flags: {
+      ...activity(8).flags,
+      allow_expenses: true,
+      allow_labour: true,
+      allow_attachments: true,
+    },
+  });
+  const buttons = nodes(ActivityRecords({ activity: current })).filter(
+    (node) => node.type === "button",
+  );
+  buttons[2].props.onClick();
+  buttons[1].props.onClick();
+  buttons[3].props.onClick();
+  buttons[4].props.onClick();
+  assert.deepEqual(calls, [
+    ["expenses", 8],
+    ["note", 8],
+    ["labour", 8],
+    ["photos", 8],
+  ]);
 });
 
 const cropDetailsAction = {
@@ -740,9 +1711,10 @@ test("the soil report panel sits under the Smart Action tiles and opens Soil Ass
   );
   assert.equal(children[0].props.action.key, "soil_assessment");
   children[0].props.onClick();
-  assert.deepEqual(opened.map(([target, smart]) => [target.id, smart.key]), [
-    [8, "soil_assessment"],
-  ]);
+  assert.deepEqual(
+    opened.map(([target, smart]) => [target.id, smart.key]),
+    [[8, "soil_assessment"]],
+  );
   opened.length = 0;
   assert.equal(children[2].props.className, "sm:col-span-2 xl:col-span-3");
   const card = find(tree, "SoilReportSummaryCard");
@@ -792,10 +1764,7 @@ test("the soil report panel sits under the Smart Action tiles and opens Soil Ass
   assert.equal(
     Panel({
       activity: activity(8, {
-        smart_actions: [
-          optionalAction,
-          { ...action, required: false },
-        ],
+        smart_actions: [optionalAction, { ...action, required: false }],
       }),
     }),
     null,

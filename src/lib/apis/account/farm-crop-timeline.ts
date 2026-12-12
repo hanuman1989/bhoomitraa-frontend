@@ -5,6 +5,16 @@ import type {
 import "server-only";
 import { apiRequest } from "@/lib/api/request";
 import type { ApiResponse, PaginatedResponse } from "@/types/api";
+import type { FarmCropPhoto } from "@/types/account/farmCropPhoto";
+import type {
+  FarmCropLabour,
+  FarmCropLabourInput,
+  LabourContact,
+} from "@/types/account/farmCropLabour";
+import type {
+  ExpenseCategory,
+  FarmCropExpense,
+} from "@/types/account/farmCropExpense";
 import type {
   ActivityMutationData,
   CropDetailsSmartAction,
@@ -58,11 +68,76 @@ const soilHealthReport = (target: SoilHealthReportTarget) =>
   `/account/${target.type === "farm" ? "farms" : "farm-crops"}/${target.id}/soil-health-report`;
 
 export const accountCropTimelineAPI = {
+  photoImage: (photoId: number) =>
+    apiRequest(`/account/farm-crop-photos/${photoId}/image`, {
+      audience: "web",
+      responseType: "binary",
+    }),
+  deletePhoto: (photoId: number) =>
+    apiRequest<ApiResponse<null>>(`/account/farm-crop-photos/${photoId}`, {
+      audience: "web",
+      method: "DELETE",
+    }),
+  createPhotos: (data: FormData) =>
+    apiRequest<ApiResponse<FarmCropPhoto[]>>("/account/farm-crop-photos", {
+      audience: "web",
+      method: "POST",
+      data,
+    }),
+  labourContacts: (keyword: string, page: number) =>
+    apiRequest<PaginatedResponse<LabourContact>>("/account/labour-contacts", {
+      audience: "web",
+      params: { keyword, page, per_page: 15 },
+    }),
+  activityLabours: (cycleId: number, activityId: number, page: number) =>
+    apiRequest<PaginatedResponse<FarmCropLabour>>(
+      "/account/farm-crop-labours",
+      {
+        audience: "web",
+        params: {
+          farm_crop_cycle_id: cycleId,
+          activity_id: activityId,
+          page,
+          per_page: 100,
+        },
+      },
+    ),
+  createLabour: (
+    data: FarmCropLabourInput & {
+      farm_crop_cycle_id: number;
+      activity_id: number;
+    },
+  ) =>
+    apiRequest<ApiResponse<FarmCropLabour>>("/account/farm-crop-labours", {
+      audience: "web",
+      method: "POST",
+      data,
+    }),
+  deleteLabour: (labourId: number) =>
+    apiRequest<ApiResponse<null>>(`/account/farm-crop-labours/${labourId}`, {
+      audience: "web",
+      method: "DELETE",
+    }),
   get: (cycleId: number) =>
     apiRequest<ApiResponse<CropTimelineData>>(
       `/account/farm-crops/${cycleId}/timeline`,
       { audience: "web" },
     ),
+  expenseCategories: () =>
+    apiRequest<ApiResponse<ExpenseCategory[]>>("/account/expense-categories", {
+      audience: "web",
+    }),
+  createExpense: (data: FormData) =>
+    apiRequest<ApiResponse<FarmCropExpense>>("/account/farm-crop-expenses", {
+      audience: "web",
+      method: "POST",
+      data,
+    }),
+  deleteExpense: (expenseId: number) =>
+    apiRequest<ApiResponse<null>>(`/account/farm-crop-expenses/${expenseId}`, {
+      audience: "web",
+      method: "DELETE",
+    }),
   generate: (cycleId: number) =>
     apiRequest<ApiResponse<CropTimelineData>>(
       `/account/farm-crops/${cycleId}/timeline/generate`,
@@ -319,6 +394,12 @@ export const accountCropTimelineAPI = {
       audience: "web",
       responseType: "binary",
     }),
+  /** A private expense attachment, streamed for the authenticated attachment route. */
+  expenseAttachment: (expenseId: number, attachmentId: number) =>
+    apiRequest(
+      `/account/farm-crop-expenses/${expenseId}/attachments/${attachmentId}`,
+      { audience: "web", responseType: "binary" },
+    ),
   /** A private photo, streamed for the authenticated photo route. */
   soilAssessmentPhoto: (
     target: SoilAssessmentTarget,
