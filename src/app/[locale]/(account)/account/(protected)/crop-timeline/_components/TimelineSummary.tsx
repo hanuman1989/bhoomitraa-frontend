@@ -7,8 +7,9 @@ import {
   MapLayersIcon,
   SproutIcon,
 } from "@/icons";
-import type { TimelineCrop, TimelineStats } from "@/types/account/cropTimeline";
+import type { TimelineCrop, TimelineSection, TimelineStats } from "@/types/account/cropTimeline";
 import { CropImage } from "../../crops/_components/CropUi";
+import TimelineCropFinancialOverview from "./TimelineCropFinancialOverview";
 
 function InfoTile({ label, value }: { label: string; value: string }) {
   return (
@@ -57,9 +58,11 @@ function Stat({
 export default function TimelineSummary({
   crop,
   stats,
+  sections,
 }: {
   crop: TimelineCrop;
   stats: TimelineStats;
+  sections: TimelineSection[];
 }) {
   const t = useTranslations("farmerCropTimeline.summary");
   return (
@@ -139,6 +142,7 @@ export default function TimelineSummary({
           label={t("completed")}
         />
       </div>
+      <TimelineCropFinancialOverview crop={crop} totalExpenses={stats.total_expenses} sections={sections} />
     </section>
   );
 }

@@ -3,6 +3,9 @@ import type {
   SoilAssessmentType,
   SoilConcurrency,
 } from "@/types/soilAssessment";
+import type { FarmCropExpense } from "@/types/account/farmCropExpense";
+import type { FarmCropLabour } from "@/types/account/farmCropLabour";
+import type { FarmCropPhoto } from "@/types/account/farmCropPhoto";
 /**
  * Farmer Crop Timeline contracts. Laravel returns every label display-ready in
  * the request locale; the frontend renders them without reformatting.
@@ -75,6 +78,7 @@ export type SmartActionKey =
   | "knowledge_reference";
 
 export interface TimelineStats {
+  total_expenses?: string;
   growth_stages: number;
   activities: number;
   due_now: number;
@@ -161,6 +165,9 @@ export interface TimelineActivity {
   records_total: number;
   record_types_remaining: number;
   notes: TimelineNote[];
+  expenses: FarmCropExpense[];
+  labours: FarmCropLabour[];
+  photos: FarmCropPhoto[];
   smart_actions: TimelineSmartAction[];
   tools_remaining: number;
 }

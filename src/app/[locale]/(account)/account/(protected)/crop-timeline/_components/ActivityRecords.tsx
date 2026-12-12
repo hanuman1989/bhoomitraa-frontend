@@ -8,14 +8,18 @@ import {
   GroupIcon,
   PencilIcon,
   RupeeIcon,
-  TrashBinIcon,
 } from "@/icons";
 import type {
   ActivityRecordType,
   TimelineActivity,
+  TimelineNote,
 } from "@/types/account/cropTimeline";
 import { useTimelineActions } from "./TimelineActions";
 import { AccordionChip } from "./ActivityAccordion";
+import ActivityNotes from "./activity-configuration/ActivityNotes";
+import ActivityExpenses from "./activity-configuration/ActivityExpenses";
+import ActivityLabours from "./activity-configuration/ActivityLabours";
+import ActivityPhotos from "./activity-configuration/ActivityPhotos";
 
 const recordButtons: {
   type: ActivityRecordType;
@@ -39,7 +43,7 @@ const recordButtons: {
   },
 ];
 
-/** "Record for this activity": one button per enabled record type, plus the notes list. */
+/** "Record for this activity": enabled record buttons and the activity's saved records. */
 export default function ActivityRecords({
   activity,
 }: {
@@ -48,10 +52,19 @@ export default function ActivityRecords({
   const t = useTranslations("farmerCropTimeline.records");
   const actions = useTimelineActions();
   const buttons = recordButtons.filter((item) => activity.flags[item.flag]);
-  if (!buttons.length) return null;
+  if (
+    !buttons.length &&
+    activity.notes.length === 0 &&
+    activity.expenses.length === 0 &&
+    activity.labours.length === 0 &&
+    activity.photos.length === 0
+  )
+    return null;
   const open = actions.isPanelOpen(activity.id, "records");
   const panelId = `activity-${activity.id}-records`;
-  const disabled = !actions.editable || actions.busyId === activity.id;
+  const busy = actions.busyId === activity.id;
+  const disabled = !actions.editable || busy;
+  const expenseDisabled = busy || !activity.flags.allow_expenses;
   return (
     <section className="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700">
       <button
@@ -92,11 +105,12 @@ export default function ActivityRecords({
                 <button
                   key={type}
                   type="button"
-                  disabled={disabled}
+                  disabled={type === "expenses" ? expenseDisabled : disabled}
                   onClick={() => {
                     if (type === "notes") actions.addNote(activity);
                     else if (type === "expenses") actions.addExpenses(activity);
-                    else actions.placeholder(activity, type);
+                    else if (type === "labour") actions.addLabour(activity);
+                    else actions.addPhotos(activity);
                   }}
                   className={`focus-visible:outline-success-600 relative inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${count > 0 ? "border-success-300 bg-success-50 text-success-800 dark:border-success-800 dark:bg-success-950 dark:text-success-200" : "border-gray-300 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"}`}
                 >
@@ -123,42 +137,36 @@ export default function ActivityRecords({
               );
             })}
           </div>
-          {activity.notes.length > 0 ? (
-            <div className="rounded-lg border border-gray-200 dark:border-gray-700">
-              <h4 className="text-theme-xs border-b border-gray-200 bg-gray-50 px-3 py-1.5 font-semibold text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
-                {t("notes")}
-              </h4>
-              <ul className="divide-y divide-gray-200 dark:divide-gray-700">
-                {activity.notes.map((note) => (
-                  <li
-                    key={note.id}
-                    className="flex items-start gap-3 px-3 py-2 text-sm"
-                  >
-                    <span className="text-theme-xs w-14 shrink-0 pt-0.5 text-gray-500 dark:text-gray-400">
-                      {note.date_label}
-                    </span>
-                    <p className="min-w-0 flex-1 break-words whitespace-pre-line text-gray-800 dark:text-gray-200">
-                      {note.text}
-                    </p>
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => actions.askDeleteNote(activity, note)}
-                      aria-label={t("deleteNote", { date: note.date_label })}
-                      className="hover:text-error-600 focus-visible:outline-success-600 -my-1.5 flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-500 focus-visible:outline-2 disabled:opacity-40 dark:text-gray-400"
-                    >
-                      <TrashBinIcon aria-hidden="true" className="size-4" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <p className="text-theme-sm text-gray-500 dark:text-gray-400">
-              {t("nothingYet")}{" "}
-              {activity.status === "pending" && t("firstRecordHint")}
-            </p>
+          {(activity.notes.length > 0 || activity.records_total === 0) && (
+            <ActivityNotes
+              notes={activity.notes}
+              status={activity.status}
+              disabled={disabled}
+              onDelete={(note: TimelineNote) =>
+                actions.askDeleteNote(activity, note)
+              }
+            />
           )}
+          <ActivityExpenses
+            expenses={activity.expenses}
+            status={activity.status}
+            disabled={expenseDisabled}
+            onDelete={(expense) => actions.askDeleteExpense(activity, expense)}
+          />
+          <ActivityLabours
+            labours={activity.labours}
+            status={activity.status}
+            disabled={busy}
+            onDelete={(labour) => actions.askDeleteLabour(activity, labour)}
+          />
+          <ActivityPhotos
+            photos={activity.photos}
+            status={activity.status}
+            disabled={busy}
+            onDelete={(photo, onDeleted) =>
+              actions.askDeletePhoto(activity, photo, onDeleted)
+            }
+          />
         </div>
       )}
     </section>

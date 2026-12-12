@@ -1,9 +1,15 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import {
   addActivityNote,
+  addFarmCropExpense,
+  addFarmCropLabour,
+  addFarmCropPhotos,
+  deleteFarmCropExpense,
+  deleteFarmCropLabour,
+  deleteFarmCropPhoto,
   deleteActivityNote,
   generateCropTimeline,
   getCropTimeline,
@@ -14,7 +20,6 @@ import {
 import type { ActionResult } from "@/types/api";
 import type {
   ActivityMutationData,
-  ActivityRecordType,
   CropTimelineData,
   SoilAssessmentStartView,
   TimelineActivity,
@@ -22,10 +27,16 @@ import type {
   TimelineSection,
   TimelineSmartAction,
 } from "@/types/account/cropTimeline";
+import type { FarmCropExpense } from "@/types/account/farmCropExpense";
+import type { FarmCropPhoto } from "@/types/account/farmCropPhoto";
+import type {
+  FarmCropLabour,
+  FarmCropLabourInput,
+} from "@/types/account/farmCropLabour";
 import { useAccountFarms } from "../../_components/AccountFarmContext";
 import CropConfirmDialog from "../../crops/_components/CropConfirmDialog";
 import CropWizardDialog from "../../crops/_components/CropWizardDialog";
-import { cropButton } from "../../crops/_components/CropUi";
+import { cropButton, formatCropDate } from "../../crops/_components/CropUi";
 import {
   TimelineActionsContext,
   type TimelineActionsValue,
@@ -43,8 +54,9 @@ import TimelineEmptyState from "./TimelineEmptyState";
 import TimelineGeneratingLoader from "./TimelineGeneratingLoader";
 import AddNoteDialog from "./AddNoteDialog";
 import AddExpenseDialog from "./activity-configuration/AddExpenseDialog";
+import AddLabourDialog from "./activity-configuration/AddLabourDialog";
 import RescheduleDialog from "./RescheduleDialog";
-import UnderProgressDialog from "./UnderProgressDialog";
+import AddPhotoDialog from "./activity-configuration/AddPhotoDialog";
 import SmartActionDialog from "./smart-actions/SmartActionDialog";
 import TimelineScrollButtons from "./TimelineScrollButtons";
 import useScrollbarCursor from "./useScrollbarCursor";
@@ -52,14 +64,25 @@ import { scrollBehavior, scrollParent } from "./timelineScroll";
 
 type DialogState =
   | {
-      kind: "note" | "expenses" | "reschedule" | "reopen";
+      kind: "note" | "expenses" | "labour" | "photos" | "reschedule" | "reopen";
       activity: TimelineActivity;
     }
   | { kind: "deleteNote"; activity: TimelineActivity; note: TimelineNote }
   | {
-      kind: "placeholder";
+      kind: "deleteExpense";
       activity: TimelineActivity;
-      type: Exclude<ActivityRecordType, "notes" | "expenses">;
+      expense: FarmCropExpense;
+    }
+  | {
+      kind: "deleteLabour";
+      activity: TimelineActivity;
+      labour: FarmCropLabour;
+    }
+  | {
+      kind: "deletePhoto";
+      activity: TimelineActivity;
+      photo: FarmCropPhoto;
+      onDeleted: () => void;
     }
   | {
       kind: "smart";
@@ -70,11 +93,6 @@ type DialogState =
       /** The action that opened this one; it opens again after this one saves. */
       returnTo?: { activity: TimelineActivity; action: TimelineSmartAction };
     };
-
-const placeholderLabels = {
-  labour: "addLabour",
-  photos: "addPhoto",
-} as const;
 
 const noFilters: TimelineFilters = {
   search: "",
@@ -201,6 +219,7 @@ export default function CropTimeline({
   focusActivityId?: number;
 }) {
   const t = useTranslations("farmerCropTimeline");
+  const locale = useLocale();
   const workspace = useAccountFarms();
   const [data, setData] = useState(timeline);
   const [initial] = useState(() => initialOpenState(timeline, focusActivityId));
@@ -328,6 +347,148 @@ export default function CropTimeline({
     return result;
   }
 
+  async function saveExpense(
+    activityId: number,
+    formData: FormData,
+  ): Promise<ActionResult<FarmCropExpense>> {
+    if (pending.current) return { success: false, message: t("saveFailed") };
+    pending.current = true;
+    setBusyId(activityId);
+    try {
+      const result = await addFarmCropExpense(id, activityId, formData);
+      if (result.success) {
+        toast.success(result.message || t("expenseDialog.saved"));
+        await reloadTimeline();
+      } else if (!result.errors) toast.error(result.message);
+      return result;
+    } catch {
+      toast.error(t("saveFailed"));
+      return { success: false, message: t("saveFailed") };
+    } finally {
+      pending.current = false;
+      setBusyId(null);
+    }
+  }
+
+  async function saveLabour(
+    activityId: number,
+    input: FarmCropLabourInput,
+  ): Promise<ActionResult<FarmCropLabour>> {
+    if (pending.current)
+      return { success: false, message: t("labourDialog.saveFailed") };
+    pending.current = true;
+    setBusyId(activityId);
+    try {
+      const result = await addFarmCropLabour(id, activityId, input);
+      if (result.success) {
+        toast.success(result.message || t("labourDialog.saved"));
+        await reloadTimeline();
+      } else if (!result.errors) toast.error(result.message);
+      return result;
+    } catch {
+      const message = t("labourDialog.saveFailed");
+      toast.error(message);
+      return { success: false, message };
+    } finally {
+      pending.current = false;
+      setBusyId(null);
+    }
+  }
+
+  async function savePhotos(
+    activityId: number,
+    input: FormData,
+  ): Promise<ActionResult<FarmCropPhoto[]>> {
+    if (pending.current)
+      return { success: false, message: t("photoDialog.saveFailed") };
+    pending.current = true;
+    setBusyId(activityId);
+    try {
+      const result = await addFarmCropPhotos(id, activityId, input);
+      if (result.success) {
+        toast.success(result.message || t("photoDialog.saved"));
+        await reloadTimeline();
+      } else if (!result.errors) toast.error(result.message);
+      return result;
+    } catch {
+      const message = t("photoDialog.saveFailed");
+      toast.error(message);
+      return { success: false, message };
+    } finally {
+      pending.current = false;
+      setBusyId(null);
+    }
+  }
+
+  async function deleteExpense(activityId: number, expenseId: number) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusyId(activityId);
+    try {
+      const result = await deleteFarmCropExpense(expenseId);
+      if (!result.success) {
+        toast.error(result.message);
+        return;
+      }
+
+      toast.success(result.message || t("toasts.expenseDeleted"));
+      setDialog(null);
+      await reloadTimeline();
+    } catch {
+      toast.error(t("expenseDialog.deleteFailed"));
+    } finally {
+      pending.current = false;
+      setBusyId(null);
+    }
+  }
+
+  async function deletePhoto(
+    activityId: number,
+    photoId: number,
+    onDeleted: () => void,
+  ) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusyId(activityId);
+    try {
+      const result = await deleteFarmCropPhoto(photoId);
+      if (!result.success) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success(result.message || t("photos.deleted"));
+      onDeleted();
+      setDialog(null);
+      await reloadTimeline();
+    } catch {
+      toast.error(t("photos.deleteFailed"));
+    } finally {
+      pending.current = false;
+      setBusyId(null);
+    }
+  }
+
+  async function deleteLabour(activityId: number, labourId: number) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusyId(activityId);
+    try {
+      const result = await deleteFarmCropLabour(labourId);
+      if (!result.success) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success(result.message || t("toasts.labourDeleted"));
+      setDialog(null);
+      await reloadTimeline();
+    } catch {
+      toast.error(t("labourDialog.deleteFailed"));
+    } finally {
+      pending.current = false;
+      setBusyId(null);
+    }
+  }
+
   /**
    * After Edit Crop saves, reload the timeline so its summary and dates match
    * the updated crop. A failed reload keeps the current timeline on screen.
@@ -393,11 +554,17 @@ export default function CropTimeline({
     askReopen: (activity) => setDialog({ kind: "reopen", activity }),
     addNote: (activity) => setDialog({ kind: "note", activity }),
     addExpenses: (activity) => setDialog({ kind: "expenses", activity }),
+    addLabour: (activity) => setDialog({ kind: "labour", activity }),
+    addPhotos: (activity) => setDialog({ kind: "photos", activity }),
     askDeleteNote: (activity, note) =>
       setDialog({ kind: "deleteNote", activity, note }),
+    askDeleteExpense: (activity, expense) =>
+      setDialog({ kind: "deleteExpense", activity, expense }),
+    askDeleteLabour: (activity, labour) =>
+      setDialog({ kind: "deleteLabour", activity, labour }),
+    askDeletePhoto: (activity, photo, onDeleted) =>
+      setDialog({ kind: "deletePhoto", activity, photo, onDeleted }),
     reschedule: (activity) => setDialog({ kind: "reschedule", activity }),
-    placeholder: (activity, type) =>
-      setDialog({ kind: "placeholder", activity, type }),
     smartAction: (activity, action, view) =>
       setDialog({ kind: "smart", activity, action, view }),
   };
@@ -461,7 +628,7 @@ export default function CropTimeline({
           onDismiss={dismissAlert}
         />
       )}
-      <TimelineSummary crop={data.crop} stats={data.stats} />
+      <TimelineSummary crop={data.crop} stats={data.stats} sections={data.sections} />
       {data.stats.activities === 0 ? (
         <p className="rounded-2xl border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
           {t("empty.noActivities")}
@@ -576,6 +743,17 @@ export default function CropTimeline({
       {dialog?.kind === "expenses" && (
         <AddExpenseDialog
           activity={dialog.activity}
+          busy={busyId === dialog.activity.id}
+          onSave={(formData) => saveExpense(dialog.activity.id, formData)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === "labour" && (
+        <AddLabourDialog
+          activity={dialog.activity}
+          cycleId={id}
+          busy={busyId === dialog.activity.id}
+          onSave={(values) => saveLabour(dialog.activity.id, values)}
           onClose={() => setDialog(null)}
         />
       )}
@@ -634,10 +812,68 @@ export default function CropTimeline({
           }
         />
       )}
-      {dialog?.kind === "placeholder" && (
-        <UnderProgressDialog
-          title={t(`records.${placeholderLabels[dialog.type]}`)}
-          subtitle={dialog.activity.title ?? undefined}
+      {dialog?.kind === "deleteExpense" && (
+        <CropConfirmDialog
+          title={t("confirm.deleteExpenseTitle")}
+          description={t("confirm.deleteExpenseDescription", {
+            category: dialog.expense.category.label,
+          })}
+          busy={busyId === dialog.activity.id}
+          cancelLabel={t("confirm.cancel")}
+          confirmLabel={t("confirm.delete")}
+          danger
+          onClose={() => setDialog(null)}
+          onConfirm={() =>
+            void deleteExpense(dialog.activity.id, dialog.expense.id)
+          }
+        />
+      )}
+      {dialog?.kind === "deleteLabour" && (
+        <CropConfirmDialog
+          title={t("confirm.deleteLabourTitle")}
+          description={t("confirm.deleteLabourDescription", {
+            name:
+              dialog.labour.labour_contact?.name ??
+              t("labourDialog.withoutContact"),
+            date: formatCropDate(dialog.labour.work_date, locale),
+          })}
+          busy={busyId === dialog.activity.id}
+          busyLabel={t("confirm.deletingLabour")}
+          cancelLabel={t("confirm.cancel")}
+          confirmLabel={t("confirm.delete")}
+          danger
+          onClose={() => setDialog(null)}
+          onConfirm={() =>
+            void deleteLabour(dialog.activity.id, dialog.labour.id)
+          }
+        />
+      )}
+      {dialog?.kind === "deletePhoto" && (
+        <CropConfirmDialog
+          title={t("photos.deleteTitle")}
+          description={t("photos.deleteDescription", {
+            date: formatCropDate(dialog.photo.photo_date, locale),
+          })}
+          busy={busyId === dialog.activity.id}
+          busyLabel={t("photos.deleting")}
+          cancelLabel={t("confirm.cancel")}
+          confirmLabel={t("confirm.delete")}
+          danger
+          onClose={() => setDialog(null)}
+          onConfirm={() =>
+            void deletePhoto(
+              dialog.activity.id,
+              dialog.photo.id,
+              dialog.onDeleted,
+            )
+          }
+        />
+      )}
+      {dialog?.kind === "photos" && (
+        <AddPhotoDialog
+          activity={dialog.activity}
+          busy={busyId === dialog.activity.id}
+          onSave={(input) => savePhotos(dialog.activity.id, input)}
           onClose={() => setDialog(null)}
         />
       )}
