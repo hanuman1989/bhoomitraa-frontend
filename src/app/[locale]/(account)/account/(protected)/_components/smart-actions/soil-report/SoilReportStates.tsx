@@ -32,14 +32,9 @@ function SavedPill({ children }: { children: ReactNode }) {
   );
 }
 
-function StateHeading({ title, other }: { title: string; other: string }) {
+function StateHeading({ title }: { title: string }) {
   return (
-    <div>
-      <h3 className="text-xl font-bold text-gray-950 dark:text-white">
-        {title}
-      </h3>
-      <p className="text-base text-gray-500 dark:text-gray-400">{other}</p>
-    </div>
+    <h3 className="text-xl font-bold text-gray-950 dark:text-white">{title}</h3>
   );
 }
 
@@ -48,10 +43,7 @@ export function SoilReportPreparing() {
   const t = useTranslations("farmerCropTimeline.smartActions.soilReport");
   return (
     <div role="status" className="space-y-4">
-      <StateHeading
-        title={t("preparingTitle")}
-        other={t("preparingTitleOther")}
-      />
+      <StateHeading title={t("preparingTitle")} />
       <SavedPill>{t("answersSaved")}</SavedPill>
       <SoilReportSkeleton />
     </div>
@@ -63,7 +55,7 @@ export function SoilReportFailed({ message }: { message: string }) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilReport");
   return (
     <div className="space-y-4">
-      <StateHeading title={t("failedTitle")} other={t("failedTitleOther")} />
+      <StateHeading title={t("failedTitle")} />
       <SavedPill>{t("assessmentSaved")}</SavedPill>
       <p
         role="alert"

@@ -744,18 +744,31 @@ export async function getSoilAssessmentHistoryItem(
   );
 }
 
-/** The soil report of a saved assessment, for an activity or a whole farm. */
+/**
+ * The soil report of a saved assessment, for an activity or a whole farm.
+ * `missing`: the assessment has no report yet (404), so the screen offers
+ * Create report instead of Retry.
+ */
 export async function getSoilReport(
   target: SoilAssessmentTarget,
   assessmentId: number,
-): Promise<ActionResult<SoilReport>> {
+): Promise<ActionResult<SoilReport> & { missing?: boolean }> {
   const fallback = "smartActions.soilReport.loadFailed";
   if (!validId(assessmentId)) return rejected(fallback);
-  return soilRun(
+  let missing = false;
+  const result = await soilRun(
     target,
-    () => accountCropTimelineAPI.soilReport(target, assessmentId),
+    async () => {
+      try {
+        return await accountCropTimelineAPI.soilReport(target, assessmentId);
+      } catch (error) {
+        missing = error instanceof ApiError && error.status === 404;
+        throw error;
+      }
+    },
     fallback,
   );
+  return missing ? { ...result, missing } : result;
 }
 
 /**

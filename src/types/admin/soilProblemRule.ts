@@ -212,7 +212,7 @@ export type TryItResult = "match" | "no_match" | "unknown";
 
 export interface RuleDraftGroup {
   match: RuleMatch;
-  conditions: RuleCondition[];
+  optionIds: number[];
 }
 export interface RuleDraft {
   /** null = create. */

@@ -5,12 +5,15 @@ import SmartActionShell from "./SmartActionShell";
 import {
   hasSmartActionDialog,
   smartActionDialogs,
+  soilReportDialog,
   type SmartActionDialogProps,
 } from "./smartActionDialogs";
 
 /**
  * Opens the dialog built for the action's key. While its code downloads, and
  * for actions not built yet, the shared frame shows only the action's heading.
+ * A Soil Test opened on the crop's report (no Soil Assessment to host it)
+ * shows that report on its own.
  */
 export default function SmartActionDialog(props: SmartActionDialogProps) {
   const { action, activity, timeline, onClose } = props;
@@ -34,7 +37,10 @@ export default function SmartActionDialog(props: SmartActionDialogProps) {
     </SmartActionShell>
   );
   if (!hasSmartActionDialog(action.key)) return placeholder(false);
-  const Dialog = smartActionDialogs[action.key];
+  const Dialog =
+    action.key === "soil_test" && props.initialView?.screen === "current"
+      ? soilReportDialog
+      : smartActionDialogs[action.key];
   if (!Dialog) return placeholder(false);
   return (
     <Suspense fallback={placeholder(true)}>

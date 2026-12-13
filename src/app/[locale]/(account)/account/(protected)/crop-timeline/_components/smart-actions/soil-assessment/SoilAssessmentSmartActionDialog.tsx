@@ -48,7 +48,12 @@ export default function SoilAssessmentSmartActionDialog(
         farm: timeline.crop.farm ?? "",
       })}
       initialView={initialView}
-      currentReport={{ type: "crop", id: timeline.id }}
+      currentReport={{
+        type: "crop",
+        id:
+          (initialView?.screen === "current" && initialView.cropCycleId) ||
+          timeline.id,
+      }}
       onClose={onClose}
       onReportCreated={onRefresh}
       renderSoilTest={

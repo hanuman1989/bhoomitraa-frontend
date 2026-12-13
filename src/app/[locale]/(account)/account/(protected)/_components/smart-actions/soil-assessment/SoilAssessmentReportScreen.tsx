@@ -2,7 +2,10 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowRightIcon, TimeIcon } from "@/icons";
-import type { SoilReportTreatment } from "@/types/account/cropTimeline";
+import type {
+  SoilReport,
+  SoilReportTreatment,
+} from "@/types/account/cropTimeline";
 import TimelineDialogShell from "../../../crop-timeline/_components/TimelineDialogShell";
 import CropConfirmDialog from "../../../crops/_components/CropConfirmDialog";
 import {
@@ -45,7 +48,6 @@ function HowToSheet({
   return (
     <TimelineDialogShell
       title={text.main(treatment.name)}
-      subtitle={text.other(treatment.name)}
       size="md"
       onClose={onClose}
       footer={
@@ -68,12 +70,22 @@ function HowToSheet({
   );
 }
 
+/** "Wheat · My farm · 1 Hectare": the report's own crop, farm and area. */
+function cropLine(
+  report: SoilReport,
+  main: ReturnType<typeof useReportText>["main"],
+) {
+  const { crop, farm, crop_area_label: area } = report.context;
+  return [main(crop?.name), farm.name, main(area)].filter(Boolean).join(" · ");
+}
+
 /**
  * A soil report as a screen of the Soil Assessment dialog, stacked over the
  * screen that opened it (which keeps its scroll position): one assessment's
  * saved report, or the current report of the crop or farm (`source`). It
  * loads the report, or creates it, and shows Preparing, the failure with Try
- * again, or the report. Update report (a saved report) asks first, then
+ * again, No report yet with Create report (an assessment without one), or
+ * the report. Update report (a saved report) asks first, then
  * shows Preparing and the updated report (or the same one after a failure);
  * Refresh (a live report) reads it again. Done and the close button close
  * the whole dialog.
@@ -88,7 +100,7 @@ export default function SoilAssessmentReportScreen({
   onHistory,
   onOpenReport,
   onOpenSoilTest,
-  onNewAssessment,
+  onAssessment,
   onCreated,
   children,
 }: {
@@ -104,8 +116,8 @@ export default function SoilAssessmentReportScreen({
   /** Opens another assessment's report (Open latest report). */
   onOpenReport: (assessmentId: number, create: boolean) => void;
   onOpenSoilTest?: () => void;
-  /** Leaves the report for the assessment wizard. */
-  onNewAssessment?: () => void;
+  /** Do / New assessment: leaves the report for the assessment wizard. */
+  onAssessment?: () => void;
   /** A report was created or updated. */
   onCreated?: () => void;
   /** A screen opened over this one. */
@@ -129,7 +141,7 @@ export default function SoilAssessmentReportScreen({
   return (
     <TimelineDialogShell
       title={tr("title")}
-      subtitle={subtitle}
+      subtitle={(report && cropLine(report, text.main)) || subtitle}
       icon={icon}
       size="xl"
       busy={preparing}
@@ -148,7 +160,7 @@ export default function SoilAssessmentReportScreen({
                 aria-hidden="true"
                 className="size-4 rotate-180 rtl:rotate-0"
               />
-              {tr("back")} · {tr("backOther")}
+              {tr("back")}
             </button>
           )}
           {state.status === "ready" ? (
@@ -181,14 +193,15 @@ export default function SoilAssessmentReportScreen({
               >
                 {tt("close")}
               </button>
-              {state.status === "createFailed" && (
+              {(state.status === "createFailed" ||
+                state.status === "missing") && (
                 <button
                   type="button"
                   disabled={working}
                   onClick={create}
                   className={`${cropPrimary} ${footerButton}`}
                 >
-                  {tr("tryAgain")}
+                  {tr(state.status === "missing" ? "createReport" : "tryAgain")}
                 </button>
               )}
             </>
@@ -207,6 +220,9 @@ export default function SoilAssessmentReportScreen({
       {preparing && <SoilReportPreparing />}
       {state.status === "createFailed" && (
         <SoilReportFailed message={state.message} />
+      )}
+      {state.status === "missing" && (
+        <CropNotice>{tr("noReportYet")}</CropNotice>
       )}
       {state.status === "loadFailed" && (
         <CropNotice error>
@@ -231,7 +247,7 @@ export default function SoilAssessmentReportScreen({
               : undefined
           }
           onOpenSoilTest={onOpenSoilTest}
-          onNewAssessment={onNewAssessment}
+          onAssessment={onAssessment}
           onUpdateReport={() => setConfirmUpdate(true)}
           onRefresh={reload}
         />

@@ -33,6 +33,7 @@ import {
 } from "@/actions/admin/soilProblemRules";
 import type { ActionResult } from "@/types/api";
 import type { SoilProblemRule } from "@/types/admin/soilProblemRule";
+import { hasSoilTestConditions } from "./soilProblemRuleUtils";
 
 type Confirm = "reject" | "outdated" | "delete";
 const itemClass =
@@ -53,6 +54,9 @@ export default function SoilProblemRuleActions({
   const [busy, setBusy] = useState(false),
     [failure, setFailure] = useState("");
   const allowed = rule.permissions;
+  // Duplicating would drop the soil-test conditions the builder cannot edit.
+  const duplicateBlocked = hasSoilTestConditions(rule);
+  const duplicateReasonId = `rule-${rule.id}-duplicate-reason`;
   const name = t("ruleName", {
     id: rule.id,
     name: rule.soil_problem.name ?? "",
@@ -124,14 +128,29 @@ export default function SoilProblemRuleActions({
               </button>
             </MenuItem>
           )}
-          <MenuItem>
+          <MenuItem disabled={duplicateBlocked}>
             <button
               type="button"
-              className={itemClass}
-              onClick={() => onDuplicate(rule)}
+              aria-describedby={
+                duplicateBlocked ? duplicateReasonId : undefined
+              }
+              className={`${itemClass} data-disabled:cursor-not-allowed data-disabled:opacity-60`}
+              onClick={() => {
+                if (!duplicateBlocked) onDuplicate(rule);
+              }}
             >
-              <CopyIcon aria-hidden="true" className="size-4" />
-              {t("duplicate")}
+              <CopyIcon aria-hidden="true" className="size-4 shrink-0" />
+              <span className="flex min-w-0 flex-col">
+                {t("duplicate")}
+                {duplicateBlocked && (
+                  <span
+                    id={duplicateReasonId}
+                    className="text-theme-xs text-gray-500 dark:text-gray-400"
+                  >
+                    {t("duplicateUnavailable")}
+                  </span>
+                )}
+              </span>
             </button>
           </MenuItem>
           {allowed.can_verify && (

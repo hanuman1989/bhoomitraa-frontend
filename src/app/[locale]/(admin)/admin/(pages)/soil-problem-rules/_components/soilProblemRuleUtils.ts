@@ -3,6 +3,7 @@
 import type { ApiValidationErrors } from "@/types/api";
 import type { SoilProblemListItem } from "@/types/admin/soilProblem";
 import type {
+  AssessmentCondition,
   EvidenceStatus,
   ExpressionToken,
   RuleConditions,
@@ -62,12 +63,27 @@ export function draftFromRule(
   };
 }
 
+/** The builder edits assessment conditions only; rules with soil-test conditions open read-only. */
+export function hasSoilTestConditions(rule: SoilProblemRule): boolean {
+  return (
+    rule.input_type === "soil_test" ||
+    rule.input_type === "combined" ||
+    rule.conditions.groups.some((group) =>
+      group.conditions.some((leaf) => leaf.source === "soil_test"),
+    )
+  );
+}
+
 export function conditionsToDraftGroups(
   conditions: RuleConditions,
 ): RuleDraftGroup[] {
   return conditions.groups.map((group) => ({
     match: group.match,
-    optionIds: group.conditions.map((leaf) => leaf.soil_assessment_type_id),
+    // Rule builder handles assessment conditions only in this phase; a saved
+    // soil-test condition yields no option id here.
+    optionIds: group.conditions.map(
+      (leaf) => (leaf as AssessmentCondition).soil_assessment_type_id,
+    ),
   }));
 }
 

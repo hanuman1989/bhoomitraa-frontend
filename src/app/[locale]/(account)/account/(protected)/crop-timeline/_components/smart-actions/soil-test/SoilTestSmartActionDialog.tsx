@@ -700,7 +700,7 @@ export default function SoilTestSmartActionDialog({
         aria-hidden="true"
         className="size-4 rotate-180 rtl:rotate-0"
       />
-      {t("back")} · {t("backOther")}
+      {t("back")}
     </button>
   );
 

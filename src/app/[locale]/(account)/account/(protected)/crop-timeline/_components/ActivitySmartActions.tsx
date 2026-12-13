@@ -1,17 +1,31 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { BoltIcon, ChevronDownIcon } from "@/icons";
-import type { TimelineActivity } from "@/types/account/cropTimeline";
+import type {
+  SoilReportSummary,
+  TimelineActivity,
+} from "@/types/account/cropTimeline";
 import SoilReportSummaryCard from "../../_components/smart-actions/soil-report/SoilReportSummaryCard";
 import { useTimelineActions } from "./TimelineActions";
 import { AccordionChip } from "./ActivityAccordion";
 import SmartActionCard from "./SmartActionCard";
 
 /**
- * One card per smart action configured on the activity template, then, with
- * Soil Assessment, the crop's soil report: the latest assessment's summary,
- * or View soil report before the first one. Both open the crop's current
- * report, which works with an assessment, a soil test, both or neither.
+ * The timeline shows the soil report card only when there is soil evidence:
+ * a report ("ready") or a saved assessment without one yet ("missing").
+ */
+export function shouldShowSoilReportSummary(
+  summary: SoilReportSummary | null,
+): summary is SoilReportSummary {
+  return summary !== null && summary.status !== "none";
+}
+
+/**
+ * One card per smart action configured on the activity template, then the
+ * crop's soil report summary, once, when Soil Assessment or Soil Test carries
+ * it (both carry the same one) and there is soil evidence. See full report
+ * opens the crop's current report; Create report creates a saved
+ * assessment's missing report.
  */
 export default function ActivitySmartActions({
   activity,
@@ -24,13 +38,15 @@ export default function ActivitySmartActions({
     (action) => action.required,
   );
   if (!requiredActions.length) return null;
-  const reportAction = requiredActions.find(
+  const report =
+    requiredActions.find((action) => action.soil_report_summary)
+      ?.soil_report_summary ?? null;
+  const assessment = requiredActions.find(
     (action) => action.key === "soil_assessment",
   );
-  const report = reportAction?.soil_report_summary ?? null;
+  const assessmentId = report?.assessment_id ?? null;
   const open = actions.isPanelOpen(activity.id, "actions");
   const panelId = `activity-${activity.id}-smart-actions`;
-  console.log(activity.smart_actions, "activity.smart_actions--");
   return (
     <section className="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700">
       <button
@@ -73,30 +89,26 @@ export default function ActivitySmartActions({
               />
             );
           })}
-          {reportAction && (
+          {shouldShowSoilReportSummary(report) && (
             <div className="sm:col-span-2 xl:col-span-3">
               <SoilReportSummaryCard
-                variant="timeline"
+                variant="full"
                 summary={report}
                 onView={() =>
-                  actions.smartAction(activity, reportAction, {
-                    screen: "current",
-                  })
+                  actions.soilReport(
+                    activity,
+                    report.report_route.crop_cycle_id,
+                  )
                 }
                 onCreate={
-                  report
+                  assessment && assessmentId !== null
                     ? () =>
-                        actions.smartAction(activity, reportAction, {
+                        actions.smartAction(activity, assessment, {
                           screen: "report",
-                          assessmentId: report.assessment_id,
+                          assessmentId,
                           create: true,
                         })
                     : undefined
-                }
-                onHistory={() =>
-                  actions.smartAction(activity, reportAction, {
-                    screen: "history",
-                  })
                 }
               />
             </div>

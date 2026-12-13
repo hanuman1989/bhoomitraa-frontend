@@ -1,37 +1,66 @@
 "use client";
-import { useId, useState } from "react";
-import type { SoilReportProblemsSection } from "@/types/account/cropTimeline";
-import SoilReportProblemSection from "./SoilReportProblemSection";
+import { useState } from "react";
+import { useTranslations } from "next-intl";
+import type {
+  SoilReportProblem,
+  SoilReportTreatment,
+} from "@/types/account/cropTimeline";
+import SoilReportProblemCard from "./SoilReportProblemCard";
 
-/** Section 4, the soil problems: one collapsible row per problem, all closed at first. */
+/**
+ * ② Problems: every problem the API lists, each with its own treatments;
+ * the first is open. Problems the soil test disagrees with are already here
+ * with their message, so `not_confirmed` is not listed again.
+ */
 export default function SoilReportProblems({
-  section,
+  count,
+  problems,
+  treatments,
+  onHowTo,
 }: {
-  section: SoilReportProblemsSection;
+  /** The API's problem count. */
+  count: number;
+  problems: SoilReportProblem[];
+  treatments: Record<string, SoilReportTreatment>;
+  onHowTo: (treatmentId: number) => void;
 }) {
-  const idPrefix = useId();
-  const [open, setOpen] = useState<number[]>([]);
-
-  function toggle(index: number) {
-    setOpen((current) =>
-      current.includes(index)
-        ? current.filter((item) => item !== index)
-        : [...current, index],
+  const t = useTranslations("farmerCropTimeline.smartActions.soilReport");
+  const [open, setOpen] = useState<ReadonlySet<number>>(
+    () =>
+      new Set(problems.slice(0, 1).map((problem) => problem.soil_problem_id)),
+  );
+  if (problems.length === 0)
+    return (
+      <p className="rounded-2xl border border-dashed border-gray-300 p-4 text-gray-700 dark:border-gray-600 dark:text-gray-200">
+        {t("noProblems")}
+      </p>
     );
+
+  function toggle(id: number) {
+    setOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   }
 
-  if (section.findings.length === 0) return null;
   return (
     <div className="space-y-3">
-      {section.findings.map((finding) => (
-        <SoilReportProblemSection
-          key={finding.index}
-          finding={finding}
-          headingId={`${idPrefix}-problem-${finding.index}`}
-          open={open.includes(finding.index)}
-          onToggle={() => toggle(finding.index)}
-        />
-      ))}
+      <p className="text-gray-700 dark:text-gray-200">
+        {t("problemsIntro", { count })}
+      </p>
+      <ul className="space-y-3">
+        {problems.map((problem) => (
+          <SoilReportProblemCard
+            key={problem.soil_problem_id}
+            problem={problem}
+            treatments={treatments}
+            open={open.has(problem.soil_problem_id)}
+            onToggle={() => toggle(problem.soil_problem_id)}
+            onHowTo={onHowTo}
+          />
+        ))}
+      </ul>
     </div>
   );
 }
