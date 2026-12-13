@@ -1181,7 +1181,6 @@ test("the history panel loads its first page, appends Load more, and retries a f
     "./SoilAssessmentImage": "SoilAssessmentImage",
     "./soilAssessmentImages": { soilPhotoUrl: () => "/photo" },
     "./soilAssessmentWizard": wizardModule(),
-    "../soil-report/SoilReportChips": { SummaryCountChip: "SummaryCountChip" },
     "../soil-report/SoilReportSummaryCard": "SoilReportSummaryCard",
   }).default;
   let closed = 0;
@@ -1275,7 +1274,6 @@ test("every assessment's history section has its report count and View report or
     "./SoilAssessmentImage": "SoilAssessmentImage",
     "./soilAssessmentImages": { soilPhotoUrl: () => "/photo" },
     "./soilAssessmentWizard": wizardModule(),
-    "../soil-report/SoilReportChips": { SummaryCountChip: "SummaryCountChip" },
     "../soil-report/SoilReportSummaryCard": "SoilReportSummaryCard",
   }).default;
   const opened = [];
@@ -1313,14 +1311,15 @@ test("every assessment's history section has its report count and View report or
       footer.props.summary.status,
     ]),
     [
-      ["history", "ready"],
-      ["history", "missing"],
-      ["history", "missing"],
+      ["compact", "ready"],
+      ["compact", "missing"],
+      ["compact", "missing"],
     ],
   );
+  // The counts are in each row's report card, not in its header.
   assert.equal(
     nodes(tree).filter((node) => node.type === "SummaryCountChip").length,
-    3,
+    0,
   );
   // "Latest" is on the first (newest) assessment only.
   const sources = nodes(tree).filter((node) => node.type?.name === "Source");
@@ -1381,25 +1380,18 @@ test("a completed crop shows only its summary and history, with no New Assessmen
   );
 });
 
-/** A soil report summary as history rows, the dialog and finalize send it. */
+/** A soil report summary as history rows, the dialog and finalize send it (v4). */
 function reportSummary(overrides = {}) {
   return {
+    ...JSON.parse(
+      fs.readFileSync(
+        "docs/soil-report/v4/examples/summary-assessment.json",
+        "utf8",
+      ),
+    ),
+    newer_evidence_available: null,
     assessment_id: 31,
     report_id: 7,
-    status: "ready",
-    assessed_at: "2026-11-25T06:00:00+00:00",
-    assessed_at_label: { en: "25 Nov 2026", hi: "25 नव. 2026" },
-    area_scope: "crop_area",
-    area_label: { en: "Crop area", hi: "फसल क्षेत्र" },
-    generated_at: "2026-11-25T06:00:00+00:00",
-    generated_at_label: { en: "25 Nov 2026", hi: "25 नव. 2026" },
-    findings_count: 1,
-    treatments_count: 2,
-    locked_count: 0,
-    summary_label: { en: "1 problem found", hi: "1 समस्या मिली" },
-    top_findings: [],
-    more_count: 0,
-    can_create: false,
     ...overrides,
   };
 }
@@ -1408,8 +1400,11 @@ const missingReport = (assessmentId = 31) =>
     assessment_id: assessmentId,
     report_id: null,
     status: "missing",
-    findings_count: null,
-    summary_label: { en: "No report yet", hi: "अभी कोई रिपोर्ट नहीं" },
+    basis: null,
+    basis_line: null,
+    counts: null,
+    top_problems: [],
+    version_label: null,
     can_create: true,
   });
 const savedPayload = (latest) =>
@@ -1428,7 +1423,7 @@ test("the saved summary shows its soil report banner and View report; Back retur
   let tree = await opened(view);
   const banner = content(tree).props.reportBanner;
   assert.equal(banner.type, "SoilReportSummaryCard");
-  assert.equal(banner.props.variant, "banner");
+  assert.equal(banner.props.variant, "compact");
   assert.equal(banner.props.summary.assessment_id, 31);
   // Footer: History · New Assessment · View report (primary) · Close.
   const labels = nodes(tree.props.footer)
@@ -1708,7 +1703,7 @@ test("the timeline's See what to do opens the crop's current report; New assessm
   assert.equal(typeof tree.props.onHistory, "function");
 
   // New assessment shows the wizard and starts a new assessment from its summary.
-  tree.props.onNewAssessment();
+  tree.props.onAssessment();
   await settle();
   tree = view.render();
   assert.equal(tree.type, "TimelineDialogShell");

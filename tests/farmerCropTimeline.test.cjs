@@ -1629,23 +1629,15 @@ test("Edit Crop from a smart action opens the crop wizard over the timeline and 
 /** The timeline's soil_report_summary: the latest assessment's report. */
 function reportSummary(overrides = {}) {
   return {
+    ...JSON.parse(
+      fs.readFileSync(
+        "docs/soil-report/v4/examples/summary-combined.json",
+        "utf8",
+      ),
+    ),
     assessment_id: 31,
     report_id: 7,
-    status: "ready",
-    assessed_at: "2026-11-25T06:00:00+00:00",
-    assessed_at_label: { en: "25 Nov 2026", hi: "25 नव. 2026" },
-    area_scope: "crop_area",
-    area_label: { en: "Crop area", hi: "फसल क्षेत्र" },
-    generated_at: "2026-11-25T06:00:00+00:00",
-    generated_at_label: { en: "25 Nov 2026", hi: "25 नव. 2026" },
-    findings_count: 1,
-    treatments_count: 2,
-    locked_count: 0,
-    summary_label: { en: "1 problem found", hi: "1 समस्या मिली" },
-    top_findings: [],
-    more_count: 0,
-    can_create: false,
-    changes: null,
+    report_route: { crop_cycle_id: 41, farm_id: 3 },
     ...overrides,
   };
 }
@@ -1660,8 +1652,9 @@ const soilAssessmentAction = (summary) => ({
   soil_report_summary: summary,
 });
 
-test("the soil report panel sits under the Smart Action tiles and opens Soil Assessment on the crop's current report, the history or Create report", () => {
+test("the soil report card sits under the Smart Action tiles, once, from Soil Assessment or Soil Test; See full report and Create report", () => {
   const opened = [];
+  const reports = [];
   const Panel = load(feature + "ActivitySmartActions.tsx", {
     "next-intl": { useTranslations: translate },
     "@/icons": new Proxy({}, { get: (_, icon) => icon }),
@@ -1670,6 +1663,8 @@ test("the soil report panel sits under the Smart Action tiles and opens Soil Ass
         isPanelOpen: () => true,
         togglePanel() {},
         smartAction: (...args) => opened.push(args),
+        soilReport: (target, cropCycleId) =>
+          reports.push([target.id, cropCycleId]),
       }),
     },
     "./ActivityAccordion": { AccordionChip: "AccordionChip" },
@@ -1678,38 +1673,36 @@ test("the soil report panel sits under the Smart Action tiles and opens Soil Ass
     "../../_components/smart-actions/soil-report/SoilReportSummaryCard":
       "SoilReportSummaryCard",
   }).default;
-  const soilTest = {
-    ...soilAssessmentAction(undefined),
+  const soilTest = (summary) => ({
+    ...soilAssessmentAction(summary),
     key: "soil_test",
     label: "Soil Test",
-  };
-  delete soilTest.soil_report_summary;
+  });
   const optionalAction = {
-    ...soilTest,
+    ...soilTest(undefined),
     key: "market_prices",
     label: "Market Prices",
     required: false,
   };
-  const action = soilAssessmentAction(reportSummary());
+  const summary = reportSummary();
+  // Both actions carry the same summary: one card.
   const item = activity(8, {
-    smart_actions: [action, soilTest, optionalAction],
+    smart_actions: [
+      soilAssessmentAction(summary),
+      soilTest(summary),
+      optionalAction,
+    ],
   });
   const tree = Panel({ activity: item });
   const grid = nodes(tree).find(
     (node) => node.props?.id === "activity-8-smart-actions",
   );
   const children = [grid.props.children].flat(2).filter(Boolean);
-  // Both tiles first, then the report panel across the whole row.
   assert.equal(children.length, 3);
-  assert.deepEqual(
-    children.slice(0, 2).map((child) => child.type),
-    ["SmartActionCard", "SmartActionCard"],
-  );
   assert.deepEqual(
     children.slice(0, 2).map((child) => child.props.action.key),
     ["soil_assessment", "soil_test"],
   );
-  assert.equal(children[0].props.action.key, "soil_assessment");
   children[0].props.onClick();
   assert.deepEqual(
     opened.map(([target, smart]) => [target.id, smart.key]),
@@ -1717,18 +1710,20 @@ test("the soil report panel sits under the Smart Action tiles and opens Soil Ass
   );
   opened.length = 0;
   assert.equal(children[2].props.className, "sm:col-span-2 xl:col-span-3");
+  assert.equal(
+    nodes(tree).filter((node) => node.type === "SoilReportSummaryCard").length,
+    1,
+  );
   const card = find(tree, "SoilReportSummaryCard");
-  assert.equal(card.props.variant, "timeline");
-  assert.equal(card.props.summary.assessment_id, 31);
+  assert.equal(card.props.variant, "full");
+  assert.equal(card.props.onHistory, undefined);
+  // See full report: the crop route of report_route.
   card.props.onView();
-  card.props.onHistory();
+  assert.deepEqual(reports, [[8, 41]]);
   card.props.onCreate();
   assert.deepEqual(
     clone(opened.map(([target, smart, view]) => [target.id, smart.key, view])),
     [
-      // See what to do: the crop's current report, saved or live.
-      [8, "soil_assessment", { screen: "current" }],
-      [8, "soil_assessment", { screen: "history" }],
       [
         8,
         "soil_assessment",
@@ -1737,26 +1732,35 @@ test("the soil report panel sits under the Smart Action tiles and opens Soil Ass
     ],
   );
 
-  // No saved assessment yet (null summary): the card still opens the crop's
-  // current report (a soil test alone, or nothing yet); nothing to create.
-  opened.length = 0;
-  const none = find(
+  // Soil Test alone carries the summary: the same card; nothing to create there.
+  reports.length = 0;
+  const alone = find(
+    Panel({ activity: activity(8, { smart_actions: [soilTest(summary)] }) }),
+    "SoilReportSummaryCard",
+  );
+  assert.equal(alone.props.onCreate, undefined);
+  alone.props.onView();
+  assert.deepEqual(reports, [[8, 41]]);
+  // A live summary has no assessment to create a report for.
+  const liveCard = find(
     Panel({
-      activity: activity(8, { smart_actions: [soilAssessmentAction(null)] }),
+      activity: activity(8, {
+        smart_actions: [
+          soilAssessmentAction(reportSummary({ assessment_id: null })),
+        ],
+      }),
     }),
     "SoilReportSummaryCard",
   );
-  assert.equal(none.props.summary, null);
-  assert.equal(none.props.onCreate, undefined);
-  none.props.onView();
-  assert.deepEqual(
-    clone(opened.map(([target, smart, view]) => [target.id, smart.key, view])),
-    [[8, "soil_assessment", { screen: "current" }]],
-  );
-  // Without Soil Assessment on the activity there is no report card.
+  assert.equal(liveCard.props.onCreate, undefined);
+  // No summary on either action: no card.
   assert.equal(
     find(
-      Panel({ activity: activity(8, { smart_actions: [soilTest] }) }),
+      Panel({
+        activity: activity(8, {
+          smart_actions: [soilAssessmentAction(null), soilTest(undefined)],
+        }),
+      }),
       "SoilReportSummaryCard",
     ),
     undefined,
@@ -1764,11 +1768,100 @@ test("the soil report panel sits under the Smart Action tiles and opens Soil Ass
   assert.equal(
     Panel({
       activity: activity(8, {
-        smart_actions: [optionalAction, { ...action, required: false }],
+        smart_actions: [
+          optionalAction,
+          { ...soilAssessmentAction(summary), required: false },
+        ],
       }),
     }),
     null,
   );
+  assert.doesNotMatch(
+    fs.readFileSync(feature + "ActivitySmartActions.tsx", "utf8"),
+    /console\.log/,
+  );
+});
+
+test("the soil report card shows only with soil evidence: none or no summary hides it, ready and missing show it", () => {
+  const opened = [];
+  const panelModule = load(feature + "ActivitySmartActions.tsx", {
+    "next-intl": { useTranslations: translate },
+    "@/icons": new Proxy({}, { get: (_, icon) => icon }),
+    "./TimelineActions": {
+      useTimelineActions: () => ({
+        isPanelOpen: () => true,
+        togglePanel() {},
+        smartAction: (...args) => opened.push(args),
+        soilReport() {},
+      }),
+    },
+    "./ActivityAccordion": { AccordionChip: "AccordionChip" },
+    "./SmartActionCard": "SmartActionCard",
+    "../../_components/smart-actions/soil-report/SoilReportSummaryCard":
+      "SoilReportSummaryCard",
+  });
+  const Panel = panelModule.default;
+  const example = (name) =>
+    JSON.parse(
+      fs.readFileSync(`docs/soil-report/v4/examples/${name}.json`, "utf8"),
+    );
+  const render = (summary) => {
+    const tree = Panel({
+      activity: activity(8, {
+        smart_actions: [
+          soilAssessmentAction(summary),
+          { ...soilAssessmentAction(summary), key: "soil_test" },
+        ],
+      }),
+    });
+    const grid = nodes(tree).find(
+      (node) => node.props?.id === "activity-8-smart-actions",
+    );
+    return {
+      card: find(tree, "SoilReportSummaryCard"),
+      // Only the two Smart Action tiles remain: no empty cell, heading or error.
+      cells: [grid.props.children].flat(2).filter(Boolean),
+    };
+  };
+
+  assert.equal(panelModule.shouldShowSoilReportSummary(null), false);
+  assert.equal(
+    panelModule.shouldShowSoilReportSummary(example("summary-none")),
+    false,
+  );
+  assert.equal(panelModule.shouldShowSoilReportSummary(reportSummary()), true);
+
+  // status "none": no card, and the tiles stay as they are.
+  const none = render(example("summary-none"));
+  assert.equal(none.card, undefined);
+  assert.deepEqual(
+    none.cells.map((cell) => [cell.type, cell.props.action.key]),
+    [
+      ["SmartActionCard", "soil_assessment"],
+      ["SmartActionCard", "soil_test"],
+    ],
+  );
+  // No summary at all: no card.
+  const empty = render(null);
+  assert.equal(empty.card, undefined);
+  assert.equal(empty.cells.length, 2);
+
+  // "ready": the full card.
+  const ready = render(reportSummary());
+  assert.equal(ready.cells.length, 3);
+  assert.equal(ready.card.props.variant, "full");
+  assert.equal(ready.card.props.summary.status, "ready");
+
+  // "missing": the card that offers Create report for the saved assessment.
+  const missing = render(
+    reportSummary({ status: "missing", counts: null, report_id: null }),
+  );
+  assert.equal(missing.card.props.variant, "full");
+  assert.equal(missing.card.props.summary.status, "missing");
+  missing.card.props.onCreate();
+  assert.deepEqual(clone(opened.map(([, smart, view]) => [smart.key, view])), [
+    ["soil_assessment", { screen: "report", assessmentId: 31, create: true }],
+  ]);
 });
 
 test("the report panel opens Soil Assessment on that view, and a report created there reloads the timeline", async () => {
@@ -1800,7 +1893,7 @@ test("the report panel opens Soil Assessment on that view, and a report created 
   assert.equal(dialog.props.initialView, undefined);
 });
 
-test("View updated report: a Soil Test opened from the timeline opens the crop's current report in the timeline's Soil Assessment", () => {
+test("View updated report and See full report open the crop's current report in the first Soil Assessment, or on their own over the Soil Test", () => {
   const soilTest = {
     ...soilAssessmentAction(undefined),
     key: "soil_test",
@@ -1824,10 +1917,22 @@ test("View updated report: a Soil Test opened from the timeline opens the crop's
   assert.equal(dialog.props.action.key, "soil_assessment");
   assert.equal(dialog.props.activity.id, 9);
   assert.deepEqual(clone(dialog.props.initialView), { screen: "current" });
+  // See full report passes the summary's crop cycle.
+  find(h.render(), "Provider").props.value.soilReport(
+    data.sections[0].activities[0],
+    41,
+  );
+  dialog = find(h.render(), "SmartActionDialog");
+  assert.equal(dialog.props.activity.id, 9);
+  assert.deepEqual(clone(dialog.props.initialView), {
+    screen: "current",
+    cropCycleId: 41,
+  });
   // Opening the report records nothing.
   assert.deepEqual(h.calls, []);
 
-  // Without Soil Assessment in the timeline there is nowhere to show it.
+  // Without Soil Assessment in the timeline the report opens on its own,
+  // over this activity's Soil Test.
   const bare = timeline();
   bare.sections[0].activities[0].smart_actions = [soilTest];
   const plain = timelineHarness(bare);
@@ -1835,10 +1940,11 @@ test("View updated report: a Soil Test opened from the timeline opens the crop's
     bare.sections[0].activities[0],
     soilTest,
   );
-  assert.equal(
-    find(plain.render(), "SmartActionDialog").props.onViewSoilReport,
-    undefined,
-  );
+  find(plain.render(), "SmartActionDialog").props.onViewSoilReport();
+  dialog = find(plain.render(), "SmartActionDialog");
+  assert.equal(dialog.props.action.key, "soil_test");
+  assert.equal(dialog.props.activity.id, bare.sections[0].activities[0].id);
+  assert.deepEqual(clone(dialog.props.initialView), { screen: "current" });
 });
 
 test("only smart actions with a dialog open it; every other key opens the heading-only placeholder", () => {
@@ -1849,6 +1955,7 @@ test("only smart actions with a dialog open it; every other key opens the headin
     "./SmartActionShell": "SmartActionShell",
     "./smartActionDialogs": {
       smartActionDialogs: registry,
+      soilReportDialog: "SoilReportSmartActionDialog",
       hasSmartActionDialog: (key) => Object.hasOwn(registry, key),
     },
   }).default;
@@ -1868,6 +1975,20 @@ test("only smart actions with a dialog open it; every other key opens the headin
   assert.equal(built.props.children.type, "CropDetailsSmartActionDialog");
   assert.equal(built.props.children.props.activity.id, 8);
   assert.equal(built.props.children.props.timeline.id, 41);
+
+  // A Soil Test opened on the crop's report shows that report on its own.
+  registry.soil_test = "SoilTestSmartActionDialog";
+  const soilTest = props("soil_test");
+  assert.equal(
+    Dialog(soilTest).props.children.type,
+    "SoilTestSmartActionDialog",
+  );
+  assert.equal(
+    Dialog({ ...soilTest, initialView: { screen: "current" } }).props.children
+      .type,
+    "SoilReportSmartActionDialog",
+  );
+  delete registry.soil_test;
 
   for (const key of ["weather_forecast", "not_a_tool"]) {
     const placeholder = Dialog(props(key));

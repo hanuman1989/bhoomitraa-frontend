@@ -384,3 +384,299 @@ test("draftFromRule creates edit and duplicate drafts without stale-write state"
   assert.equal("updatedAt" in copy, false);
   assert.equal(copy.mode, "duplicate");
 });
+
+// ---- Rules with soil-test conditions (the builder edits assessment conditions only) ----
+
+const componentsDir =
+  "src/app/[locale]/(admin)/admin/(pages)/soil-problem-rules/_components/";
+
+/** Loads a component with JSX and the given stand-ins for its imports. */
+function loadComponent(file, deps) {
+  const mod = { exports: {} };
+  vm.runInNewContext(
+    ts.transpileModule(fs.readFileSync(componentsDir + file, "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+        esModuleInterop: true,
+      },
+    }).outputText,
+    {
+      module: mod,
+      exports: mod.exports,
+      Promise,
+      require: (name) => {
+        if (name === "react/jsx-runtime") return require("react/jsx-runtime");
+        // Marked as ES modules, so default imports get the stand-in itself.
+        if (Object.hasOwn(deps, name))
+          return { __esModule: true, ...deps[name] };
+        throw Error(`Unexpected dependency ${name} in ${file}`);
+      },
+    },
+  );
+  return mod.exports.default;
+}
+// Renders once: state keeps its first value, nothing re-renders.
+const onceReact = {
+  useState: (initial) => [
+    typeof initial === "function" ? initial() : initial,
+    () => {},
+  ],
+  useRef: (current) => ({ current }),
+  useMemo: (fn) => fn(),
+  useReducer: (_reducer, initial) => [initial, () => {}],
+};
+const stub = (name) => ({ [name]: () => null })[name];
+const stubs = (...names) =>
+  Object.fromEntries(names.map((name) => [name, stub(name)]));
+const intl = { useTranslations: () => (key) => key };
+const treeNodes = (tree) =>
+  !tree || typeof tree !== "object"
+    ? []
+    : Array.isArray(tree)
+      ? tree.flatMap(treeNodes)
+      : [tree, ...treeNodes(tree.props?.children)];
+const treeText = (tree) =>
+  tree === null || tree === undefined || typeof tree === "boolean"
+    ? ""
+    : typeof tree !== "object"
+      ? String(tree)
+      : Array.isArray(tree)
+        ? tree.map(treeText).join("")
+        : treeText(tree.props?.children);
+
+const assessmentRule = () => ({
+  id: 4,
+  soil_problem: problem,
+  input_type: "assessment",
+  input_type_label: "Assessment",
+  conditions: {
+    match: "all",
+    groups: [
+      {
+        match: "all",
+        conditions: [{ source: "assessment", soil_assessment_type_id: HARD }],
+      },
+    ],
+  },
+  expression: {
+    en: "Hard Soil",
+    hi: "कठोर मिट्टी",
+    tokens: [{ type: "option", id: HARD, label: "Hard Soil", label_hi: "" }],
+  },
+  evidence_status: "suspected",
+  source: null,
+  source_reference: null,
+  verification_status: "pending",
+  verification_label: "Pending",
+  is_active: false,
+  permissions: {
+    can_edit: true,
+    can_delete: true,
+    can_verify: true,
+    can_activate: true,
+    can_deactivate: true,
+    can_mark_outdated: true,
+  },
+});
+const soilTestRule = () => ({
+  ...assessmentRule(),
+  id: 5,
+  input_type: "combined",
+  input_type_label: "Combined",
+  conditions: {
+    match: "all",
+    groups: [
+      {
+        match: "all",
+        conditions: [
+          { source: "assessment", soil_assessment_type_id: HARD },
+          {
+            source: "soil_test",
+            parameter_code: "ph",
+            operator: "equals",
+            value: "high",
+          },
+        ],
+      },
+    ],
+  },
+  expression: {
+    en: "Hard Soil AND pH is High",
+    hi: "",
+    tokens: [
+      { type: "option", id: HARD, label: "Hard Soil", label_hi: "" },
+      { type: "operator", value: "AND" },
+      { type: "soil_test", label: "pH is High", label_hi: "" },
+    ],
+  },
+});
+
+test("a rule with a soil_test condition opens read-only and cannot be saved", async () => {
+  const calls = [];
+  const fields = stubs(
+    "RuleConditionBuilder",
+    "RuleConditionPreview",
+    "RuleEvidenceField",
+    "RuleProblemField",
+    "RuleSourceFields",
+    "RuleTryItPanel",
+  );
+  const SoilProblemRuleExpression = stub("SoilProblemRuleExpression");
+  const headless = stubs(
+    "Description",
+    "Dialog",
+    "DialogBackdrop",
+    "DialogPanel",
+    "DialogTitle",
+  );
+  const Dialog = loadComponent("SoilProblemRuleDialog.tsx", {
+    react: onceReact,
+    "@headlessui/react": headless,
+    "next-intl": intl,
+    "react-hot-toast": { default: { error: () => {} } },
+    "@/components/admin/ui/badge/Badge": { default: stub("Badge") },
+    "@/components/admin/common/ProductConfirmDialog": {
+      default: stub("ProductConfirmDialog"),
+    },
+    "@/icons": stubs("CloseLineIcon", "MapLayersIcon"),
+    "@/actions/admin/soilProblemRules": {
+      createSoilProblemRule: async (input) => {
+        calls.push(["create", input]);
+        return { success: true };
+      },
+      updateSoilProblemRule: async (id, input) => {
+        calls.push(["update", id, input]);
+        return { success: true, data: {} };
+      },
+    },
+    "./RuleConditionBuilder": { default: fields.RuleConditionBuilder },
+    "./RuleConditionPreview": { default: fields.RuleConditionPreview },
+    "./RuleEvidenceField": { default: fields.RuleEvidenceField },
+    "./RuleProblemField": { default: fields.RuleProblemField },
+    "./RuleSourceFields": { default: fields.RuleSourceFields },
+    "./RuleTryItPanel": { default: fields.RuleTryItPanel },
+    "./SoilProblemRuleExpression": { default: SoilProblemRuleExpression },
+    "./soilProblemRuleUtils": utils,
+  });
+  const builder = {
+    categories: [],
+    limits: { max_groups: 5, max_conditions_per_group: 5, max_conditions: 10 },
+    evidence_statuses: [],
+    input_types: [],
+    verification_statuses: [],
+  };
+  let closed = 0;
+  const open = (rule) =>
+    treeNodes(
+      Dialog({
+        rule,
+        initialDraft: utils.draftFromRule(rule, "edit"),
+        builder,
+        onClose: () => closed++,
+        onSaved: () => calls.push(["saved"]),
+      }),
+    );
+  const saveButton = (tree) =>
+    tree.find((node) => node.type === "button" && treeText(node) === "save");
+  const has = (tree, type) => tree.some((node) => node.type === type);
+
+  const locked = open(soilTestRule());
+  const note = locked.find((node) => node.type === headless.Description);
+  assert.equal(treeText(note), "readOnly.note");
+  const expression = locked.find(
+    (node) => node.type === SoilProblemRuleExpression,
+  );
+  assert.deepEqual(
+    plain(expression.props.tokens),
+    plain(soilTestRule().expression.tokens),
+  );
+  for (const field of Object.values(fields))
+    assert.equal(has(locked, field), false, field.name);
+  assert.equal(saveButton(locked).props.disabled, true);
+  saveButton(locked).props.onClick();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(calls, []);
+  // Cancel closes at once: nothing can change, so there is nothing to discard.
+  locked
+    .find((node) => node.type === "button" && treeText(node) === "cancel")
+    .props.onClick();
+  assert.equal(closed, 1);
+
+  // An assessment-only rule still opens the full builder with Save enabled.
+  const editable = open(assessmentRule());
+  assert.equal(has(editable, fields.RuleConditionBuilder), true);
+  assert.equal(has(editable, fields.RuleTryItPanel), true);
+  assert.equal(has(editable, SoilProblemRuleExpression), false);
+  assert.equal(saveButton(editable).props.disabled, false);
+  assert.equal(
+    treeText(editable.find((node) => node.type === headless.Description)),
+    "description",
+  );
+});
+
+test("Duplicate is disabled for a soil-test rule and enabled for an assessment rule", () => {
+  const headless = stubs(
+    "Description",
+    "Dialog",
+    "DialogBackdrop",
+    "DialogPanel",
+    "DialogTitle",
+    "Menu",
+    "MenuButton",
+    "MenuItem",
+    "MenuItems",
+  );
+  const Actions = loadComponent("SoilProblemRuleActions.tsx", {
+    react: onceReact,
+    "@headlessui/react": headless,
+    "next-intl": intl,
+    "react-hot-toast": { default: { error: () => {}, success: () => {} } },
+    "@/components/common/Tooltip": { default: stub("Tooltip") },
+    "@/components/admin/common/ProductConfirmDialog": {
+      default: stub("ProductConfirmDialog"),
+    },
+    "@/components/admin/form/input/TextArea": { default: stub("TextArea") },
+    "@/components/admin/form/Label": { default: stub("Label") },
+    "@/icons": stubs(
+      "CheckCircleIcon",
+      "CloseLineIcon",
+      "CopyIcon",
+      "MoreDotIcon",
+      "PencilIcon",
+      "TimeIcon",
+      "TrashBinIcon",
+    ),
+    "@/actions/admin/soilProblemRules": {
+      deleteSoilProblemRule: async () => ({ success: true }),
+      setSoilProblemRuleVerification: async () => ({ success: true }),
+    },
+    "./soilProblemRuleUtils": utils,
+  });
+  const duplicateItem = (rule, onDuplicate) =>
+    treeNodes(Actions({ rule, onEdit: () => {}, onDuplicate })).find(
+      (node) =>
+        node.type === headless.MenuItem &&
+        treeText(node).startsWith("duplicate"),
+    );
+
+  const copied = [];
+  const blocked = duplicateItem(soilTestRule(), (rule) => copied.push(rule));
+  assert.equal(blocked.props.disabled, true);
+  const blockedButton = blocked.props.children;
+  assert.equal(treeText(blocked), "duplicateduplicateUnavailable");
+  const reason = treeNodes(blockedButton).find(
+    (node) => node.props?.id === blockedButton.props["aria-describedby"],
+  );
+  assert.equal(treeText(reason), "duplicateUnavailable");
+  blockedButton.props.onClick();
+  assert.deepEqual(copied, []);
+
+  const open = duplicateItem(assessmentRule(), (rule) => copied.push(rule.id));
+  assert.equal(open.props.disabled, false);
+  assert.equal(open.props.children.props["aria-describedby"], undefined);
+  assert.equal(treeText(open), "duplicate");
+  open.props.children.props.onClick();
+  assert.deepEqual(copied, [4]);
+});

@@ -27,7 +27,11 @@ import SoilProblemRuleCoverage from "./SoilProblemRuleCoverage";
 import SoilProblemRuleDialog from "./SoilProblemRuleDialog";
 import SoilProblemRuleFilters from "./SoilProblemRuleFilters";
 import SoilProblemRuleList from "./SoilProblemRuleList";
-import { createDraft, draftFromRule } from "./soilProblemRuleUtils";
+import {
+  createDraft,
+  draftFromRule,
+  hasSoilTestConditions,
+} from "./soilProblemRuleUtils";
 
 export type RulesPanel =
   | {
@@ -86,6 +90,7 @@ export default function SoilProblemRulesManager({
     setDialog({ rule, draft: draftFromRule(rule, "edit") });
   }
   function duplicateRule(rule: SoilProblemRule) {
+    if (hasSoilTestConditions(rule)) return;
     setDialog({ rule, draft: draftFromRule(rule, "duplicate") });
     toast(t("feedback.duplicateHint"));
   }

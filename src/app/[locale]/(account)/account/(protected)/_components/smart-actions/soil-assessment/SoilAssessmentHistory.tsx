@@ -20,7 +20,6 @@ import type {
 } from "@/types/account/cropTimeline";
 import TimelineDialogShell from "../../../crop-timeline/_components/TimelineDialogShell";
 import { CropNotice, cropButton } from "../../../crops/_components/CropUi";
-import { SummaryCountChip } from "../soil-report/SoilReportChips";
 import SoilReportSummaryCard from "../soil-report/SoilReportSummaryCard";
 import SoilAssessmentImage from "./SoilAssessmentImage";
 import { soilPhotoUrl } from "./soilAssessmentImages";
@@ -226,7 +225,6 @@ export default function SoilAssessmentHistory({
                       field === null ? index === 0 : row.id === referenceId
                     }
                   />
-                  {row.report && <SummaryCountChip summary={row.report} />}
                   <ChevronDownIcon
                     aria-hidden="true"
                     className={`size-5 shrink-0 transition ${openId === row.id ? "rotate-180" : ""}`}
@@ -282,7 +280,7 @@ export default function SoilAssessmentHistory({
                 )}
                 {row.report && (
                   <SoilReportSummaryCard
-                    variant="history"
+                    variant="compact"
                     summary={row.report}
                     onView={onOpenReport && (() => onOpenReport(row.id, false))}
                     onCreate={

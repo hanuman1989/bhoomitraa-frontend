@@ -36,8 +36,7 @@ export interface SmartActionDialogProps {
   onRefresh?: () => void;
   /**
    * Opens the crop's current soil report (View updated report after a soil
-   * test is saved); absent when the timeline has no Soil Assessment to show
-   * it in.
+   * test is saved), in the crop's first Soil Assessment or on its own.
    */
   onViewSoilReport?: () => void;
 }
@@ -67,6 +66,14 @@ export const smartActionDialogs: Partial<
   ),
   soil_test: lazy(() => import("./soil-test/SoilTestSmartActionDialog")),
 };
+
+/**
+ * The crop's current soil report on its own: a Soil Test opened on the
+ * report (`initialView` "current") when the crop has no Soil Assessment.
+ */
+export const soilReportDialog = lazy(
+  () => import("./soil-report/SoilReportSmartActionDialog"),
+);
 
 /** The API sends keys as strings; only listed keys have a dialog. */
 export function hasSmartActionDialog(key: string): key is SmartActionKey {

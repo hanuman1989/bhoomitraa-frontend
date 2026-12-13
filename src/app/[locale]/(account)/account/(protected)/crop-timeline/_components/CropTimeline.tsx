@@ -534,6 +534,28 @@ export default function CropTimeline({
     return next;
   };
 
+  /**
+   * The crop's current soil report, always from the crop route: shown in the
+   * crop's first Soil Assessment, else on its own over this activity's Soil
+   * Test (no Soil Assessment to show it in).
+   */
+  function openSoilReport(
+    activity: TimelineActivity,
+    cropCycleId?: number | null,
+  ) {
+    const view = {
+      screen: "current" as const,
+      ...(cropCycleId ? { cropCycleId } : {}),
+    };
+    const host = soilReportAction(data.sections);
+    if (host) return setDialog({ kind: "smart", ...host, view });
+    const soilTest = activity.smart_actions.find(
+      (item) => item.key === "soil_test",
+    );
+    if (soilTest)
+      setDialog({ kind: "smart", activity, action: soilTest, view });
+  }
+
   const actions: TimelineActionsValue = {
     editable: data.editable,
     busyId,
@@ -565,6 +587,7 @@ export default function CropTimeline({
     askDeletePhoto: (activity, photo, onDeleted) =>
       setDialog({ kind: "deletePhoto", activity, photo, onDeleted }),
     reschedule: (activity) => setDialog({ kind: "reschedule", activity }),
+    soilReport: openSoilReport,
     smartAction: (activity, action, view) =>
       setDialog({ kind: "smart", activity, action, view }),
   };
@@ -628,7 +651,11 @@ export default function CropTimeline({
           onDismiss={dismissAlert}
         />
       )}
-      <TimelineSummary crop={data.crop} stats={data.stats} sections={data.sections} />
+      <TimelineSummary
+        crop={data.crop}
+        stats={data.stats}
+        sections={data.sections}
+      />
       {data.stats.activities === 0 ? (
         <p className="rounded-2xl border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
           {t("empty.noActivities")}
@@ -886,13 +913,11 @@ export default function CropTimeline({
           onClose={() => setDialog(null)}
           onRefresh={() => void reloadTimeline()}
           onViewSoilReport={
-            soilReport
-              ? () =>
-                  setDialog({
-                    kind: "smart",
-                    ...soilReport,
-                    view: { screen: "current" },
-                  })
+            soilReport ||
+            dialog.activity.smart_actions.some(
+              (item) => item.key === "soil_test",
+            )
+              ? () => openSoilReport(dialog.activity)
               : undefined
           }
           onEditCrop={() => {

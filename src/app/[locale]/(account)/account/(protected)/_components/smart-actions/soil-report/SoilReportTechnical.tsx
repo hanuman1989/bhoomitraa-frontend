@@ -2,7 +2,11 @@
 import { useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDownIcon } from "@/icons";
-import type { SoilReportTechnicalSection } from "@/types/account/cropTimeline";
+import type {
+  SoilReportLabTile,
+  SoilReportTechnical as Technical,
+} from "@/types/account/cropTimeline";
+import { useReportText } from "./soilReportText";
 
 /** A part's heading and content; nothing when it is empty. */
 function Part({
@@ -29,28 +33,35 @@ const join = (...parts: (string | number | null | undefined)[]) =>
     .join(" · ") || "—";
 
 /**
- * Section 8, technical details, closed until asked for: the soil-test values
- * as the report used them, the standards, the matched rules, the fertilizer
- * recommendation rows and the engine versions, as the API recorded them.
+ * Technical details, closed until asked for: the measurements with their
+ * reasons, the standards, the matched rules, the recommendation rows with
+ * their reasons and the engine versions, as the API recorded them.
  */
 export default function SoilReportTechnical({
-  section,
+  technical,
+  lab,
 }: {
-  section: SoilReportTechnicalSection;
+  technical: Technical;
+  /** The farmer tiles, whose reason is shown only here. */
+  lab: SoilReportLabTile[];
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilReport");
+  const text = useReportText();
   const panelId = useId();
-  const [open, setOpen] = useState(!section.collapsed);
+  const [open, setOpen] = useState(false);
+  const recommendation = technical.recommendation;
+  const tileReason = (code: string) =>
+    text.main(lab.find((tile) => tile.parameter_code === code)?.reason);
   return (
-    <div className="space-y-3">
+    <section className="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((shown) => !shown)}
-        className="text-success-700 hover:bg-success-50 focus-visible:outline-success-600 dark:text-success-300 dark:hover:bg-success-950 inline-flex min-h-12 items-center gap-2 rounded-lg px-2 font-semibold focus-visible:outline-2"
+        className="focus-visible:outline-success-600 flex min-h-12 w-full items-center gap-2 rounded-lg px-2 text-start font-semibold text-gray-700 hover:bg-gray-50 focus-visible:outline-2 dark:text-gray-200 dark:hover:bg-gray-800"
       >
-        {t(open ? "hideDetails" : "showTechnical")}
+        <span className="flex-1">{t("technicalDetails")}</span>
         <ChevronDownIcon
           aria-hidden="true"
           className={`size-4 transition ${open ? "rotate-180" : ""}`}
@@ -59,14 +70,14 @@ export default function SoilReportTechnical({
       {open && (
         <div
           id={panelId}
-          className="space-y-4 text-sm break-words text-gray-700 dark:text-gray-200"
+          className="space-y-4 text-sm wrap-break-word text-gray-700 dark:text-gray-200"
         >
           <Part
             title={t("technical.measurements")}
-            show={section.measurements.length > 0}
+            show={technical.measurements.length > 0}
           >
             <ul className="space-y-1">
-              {section.measurements.map((value) => (
+              {technical.measurements.map((value) => (
                 <li key={value.parameter_code}>
                   <span className="font-semibold text-gray-950 dark:text-white">
                     {value.parameter_code}
@@ -86,7 +97,7 @@ export default function SoilReportTechnical({
                     value.state,
                     value.status,
                     value.standard_code,
-                    value.reason,
+                    text.main(value.reason) || tileReason(value.parameter_code),
                   )}
                 </li>
               ))}
@@ -94,15 +105,18 @@ export default function SoilReportTechnical({
           </Part>
           <Part
             title={t("technical.standards")}
-            show={section.standards.length > 0}
+            show={technical.standards.length > 0}
           >
             <ul className="space-y-1">
-              {section.standards.map((standard) => (
+              {technical.standards.map((standard) => (
                 <li key={standard.code}>
                   {join(
                     standard.code,
                     standard.source,
                     standard.source_reference,
+                    standard.unit_code,
+                    standard.reporting_basis,
+                    standard.test_method,
                   )}
                 </li>
               ))}
@@ -110,16 +124,20 @@ export default function SoilReportTechnical({
           </Part>
           <Part
             title={t("technical.matchedRules")}
-            show={section.matched_rules.length > 0}
+            show={technical.matched_rules.length > 0}
           >
             <ul className="space-y-1">
-              {section.matched_rules.map((match) => (
+              {technical.matched_rules.map((match) => (
                 <li key={match.soil_problem_id}>
                   {t("technical.problemRules", {
                     problem: match.soil_problem_id,
                     evidence: match.evidence,
                     rules: match.rules
-                      .map((rule) => `#${rule.id} v${rule.version}`)
+                      .map((rule) =>
+                        rule.version === null
+                          ? `#${rule.id}`
+                          : `#${rule.id} v${rule.version}`,
+                      )
                       .join(", "),
                   })}
                 </li>
@@ -128,34 +146,47 @@ export default function SoilReportTechnical({
           </Part>
           <Part
             title={t("technical.recommendation")}
-            show={section.recommendation !== null}
+            show={recommendation !== null}
           >
-            {section.recommendation && (
-              <p>
-                {t("technical.recommendationRows", {
-                  id: section.recommendation.id,
-                  rows:
-                    section.recommendation.rows_used
-                      .map(
-                        (row) =>
-                          `${row.nutrient_code} = ${join(row.soil_status, row.standard_code)} (#${row.row_id})`,
-                      )
-                      .join(", ") || "—",
-                })}
-              </p>
+            {recommendation && (
+              <>
+                <p>
+                  {t("technical.recommendationRows", {
+                    id: recommendation.id ?? "—",
+                  })}
+                </p>
+                <ul className="space-y-1">
+                  {recommendation.nutrients.map((row) => (
+                    <li key={row.nutrient_code}>
+                      <span className="font-semibold text-gray-950 dark:text-white">
+                        {row.nutrient_code}
+                      </span>
+                      {": "}
+                      {join(
+                        row.basis,
+                        row.row_id === null ? null : `#${row.row_id}`,
+                        row.soil_status,
+                        row.standard_code,
+                        row.recommended_quantity &&
+                          `${row.recommended_quantity} ${row.unit_code ?? ""}/${row.area_unit_code ?? ""}`,
+                        text.main(row.reason_label) || row.reason,
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </Part>
           <Part title={t("technical.versions")} show>
             <p>
               {t("technical.versionLine", {
-                engine: section.engine_version,
-                snapshot: section.snapshot_version,
-                generated: section.generated_at,
+                engine: technical.engine_version,
+                snapshot: technical.snapshot_version,
               })}
             </p>
           </Part>
         </div>
       )}
-    </div>
+    </section>
   );
 }

@@ -29,12 +29,14 @@ import RuleEvidenceField from "./RuleEvidenceField";
 import RuleProblemField from "./RuleProblemField";
 import RuleSourceFields from "./RuleSourceFields";
 import RuleTryItPanel from "./RuleTryItPanel";
+import SoilProblemRuleExpression from "./SoilProblemRuleExpression";
 import {
   allowedEvidence,
   draftFromRule,
   draftReducer,
   emptyRuleErrors,
   expressionTokens,
+  hasSoilTestConditions,
   placeRuleErrors,
   quickChecks,
   toRuleInput,
@@ -84,6 +86,8 @@ export default function SoilProblemRuleDialog({
   );
   const errors = failure?.errors ?? emptyRuleErrors();
   const editing = draft.mode === "edit" && rule !== null;
+  // Saving would drop the soil-test conditions, so these rules are view-only here.
+  const readOnly = editing && hasSoilTestConditions(rule);
   const verified = editing && rule.verification_status === "verified";
   const inputType = builder.input_types.find(
     (type) => type.value === "assessment",
@@ -96,7 +100,7 @@ export default function SoilProblemRuleDialog({
   }
   function requestClose() {
     if (saving.current) return;
-    if (draft.dirty) setConfirmDiscard(true);
+    if (draft.dirty && !readOnly) setConfirmDiscard(true);
     else onClose();
   }
   function fail(result: ActionResult<unknown>) {
@@ -109,7 +113,7 @@ export default function SoilProblemRuleDialog({
   }
 
   async function save() {
-    if (saving.current) return;
+    if (saving.current || readOnly) return;
     setAttempted(true);
     if (issues.length || !draft.problem) return;
     saving.current = true;
@@ -157,8 +161,10 @@ export default function SoilProblemRuleDialog({
               <DialogTitle className="text-xl font-semibold">
                 {title}
               </DialogTitle>
-              <Description className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                {t("description")}
+              <Description
+                className={`mt-1 text-sm ${readOnly ? "text-warning-700 dark:text-warning-400 font-medium" : "text-gray-600 dark:text-gray-400"}`}
+              >
+                {t(readOnly ? "readOnly.note" : "description")}
               </Description>
               <StatusBadges rule={editing ? rule : null} builder={builder} />
             </div>
@@ -172,78 +178,104 @@ export default function SoilProblemRuleDialog({
             </button>
           </header>
 
-          <div className="custom-scrollbar min-h-0 flex-1 space-y-7 overflow-y-auto p-4 sm:p-5">
-            <RuleProblemField
-              problem={draft.problem}
-              errors={[
-                ...errors.problem,
-                ...(attempted && !draft.problem ? [t("issues.noProblem")] : []),
-              ]}
-              disabled={busy}
-              onChange={(problem) => update({ type: "setProblem", problem })}
-            />
-
-            <section aria-labelledby="rule-conditions-title">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 id="rule-conditions-title" className="font-semibold">
-                  {t("conditions.title")}
+          {readOnly ? (
+            <section
+              aria-labelledby="rule-read-only-title"
+              className="custom-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="rule-read-only-title" className="font-semibold">
+                  {t("readOnly.rule")}
                 </h3>
                 <Badge size="sm" color="light">
-                  {t("conditions.inputType", { type: inputType?.label ?? "" })}
+                  {rule.input_type_label}
                 </Badge>
               </div>
-              <RuleConditionBuilder
-                draft={draft}
-                categories={builder.categories}
-                optionsById={optionsById}
-                limits={builder.limits}
-                errors={errors}
-                disabled={busy}
-                dispatch={update}
-              />
+              <p className="text-sm text-gray-700 dark:text-gray-300">
+                {rule.soil_problem.name}
+              </p>
+              <SoilProblemRuleExpression tokens={rule.expression.tokens} />
             </section>
+          ) : (
+            <div className="custom-scrollbar min-h-0 flex-1 space-y-7 overflow-y-auto p-4 sm:p-5">
+              <RuleProblemField
+                problem={draft.problem}
+                errors={[
+                  ...errors.problem,
+                  ...(attempted && !draft.problem
+                    ? [t("issues.noProblem")]
+                    : []),
+                ]}
+                disabled={busy}
+                onChange={(problem) => update({ type: "setProblem", problem })}
+              />
 
-            <RuleEvidenceField
-              options={builder.evidence_statuses}
-              value={draft.evidence}
-              blocks={allowedEvidence(draft)}
-              changed={draft.evidenceChanged}
-              errors={errors.evidence}
-              disabled={busy}
-              onChange={(value) =>
-                update({ type: "setEvidence", evidence: value })
-              }
-            />
+              <section aria-labelledby="rule-conditions-title">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h3 id="rule-conditions-title" className="font-semibold">
+                    {t("conditions.title")}
+                  </h3>
+                  <Badge size="sm" color="light">
+                    {t("conditions.inputType", {
+                      type: inputType?.label ?? "",
+                    })}
+                  </Badge>
+                </div>
+                <RuleConditionBuilder
+                  draft={draft}
+                  categories={builder.categories}
+                  optionsById={optionsById}
+                  limits={builder.limits}
+                  errors={errors}
+                  disabled={busy}
+                  dispatch={update}
+                />
+              </section>
 
-            <RuleConditionPreview
-              tokens={tokens}
-              problem={draft.problem}
-              evidence={evidence}
-            />
+              <RuleEvidenceField
+                options={builder.evidence_statuses}
+                value={draft.evidence}
+                blocks={allowedEvidence(draft)}
+                changed={draft.evidenceChanged}
+                errors={errors.evidence}
+                disabled={busy}
+                onChange={(value) =>
+                  update({ type: "setEvidence", evidence: value })
+                }
+              />
 
-            <RuleTryItPanel
-              draft={draft}
-              optionsById={optionsById}
-              problemName={draft.problem?.name ?? t("preview.problemEn")}
-              evidenceLabel={evidence?.label ?? ""}
-              dispatch={dispatch}
-            />
+              <RuleConditionPreview
+                tokens={tokens}
+                problem={draft.problem}
+                evidence={evidence}
+              />
 
-            <RuleSourceFields
-              source={draft.source}
-              reference={draft.sourceReference}
-              errors={errors.source}
-              disabled={busy}
-              onSourceChange={(source) => update({ type: "setSource", source })}
-              onReferenceChange={(value) =>
-                update({ type: "setSourceReference", value })
-              }
-            />
-          </div>
+              <RuleTryItPanel
+                draft={draft}
+                optionsById={optionsById}
+                problemName={draft.problem?.name ?? t("preview.problemEn")}
+                evidenceLabel={evidence?.label ?? ""}
+                dispatch={dispatch}
+              />
+
+              <RuleSourceFields
+                source={draft.source}
+                reference={draft.sourceReference}
+                errors={errors.source}
+                disabled={busy}
+                onSourceChange={(source) =>
+                  update({ type: "setSource", source })
+                }
+                onReferenceChange={(value) =>
+                  update({ type: "setSourceReference", value })
+                }
+              />
+            </div>
+          )}
 
           <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t border-gray-200 bg-gray-50 p-4 sm:px-5 dark:border-gray-700 dark:bg-gray-800/40">
             <div className="min-w-0 flex-1 basis-64 text-sm">
-              {failure ? (
+              {readOnly ? null : failure ? (
                 <div
                   role="alert"
                   className="text-error-600 dark:text-error-400 space-y-1"
@@ -287,7 +319,7 @@ export default function SoilProblemRuleDialog({
               </button>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || readOnly}
                 onClick={() => void save()}
                 className="bg-brand-500 hover:bg-brand-600 disabled:bg-brand-300 h-11 rounded-lg px-5 text-sm font-semibold text-white"
               >

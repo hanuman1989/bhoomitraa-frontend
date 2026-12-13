@@ -28,7 +28,9 @@ export type SoilReportState =
   | { status: "preparing" }
   | { status: "ready"; report: SoilReport }
   | { status: "loadFailed"; message: string }
-  | { status: "createFailed"; message: string };
+  | { status: "createFailed"; message: string }
+  /** The saved assessment has no report yet (404): offer Create report. */
+  | { status: "missing" };
 
 /**
  * How the screen starts: read the report, create it (Create report), or show
@@ -52,8 +54,11 @@ type Request =
   | { mode: "load" | "create"; attempt: number }
   | { mode: "update"; attempt: number; current: SoilReport };
 
+/** One request's answer; `missing`: an assessment without a report (404). */
+type Result = ActionResult<SoilReport> & { missing?: boolean };
+
 /** The server action of one request. A current report is never created: reading it never fails for "no report". */
-function send(source: SoilReportSource, mode: Mode) {
+function send(source: SoilReportSource, mode: Mode): Promise<Result> {
   if (source.kind === "current")
     return mode === "update"
       ? updateSoilHealthReport(source.target)
@@ -102,7 +107,7 @@ export function useSoilReport({
   // report is never created twice.
   const pending = useRef<{
     key: string;
-    promise: Promise<ActionResult<SoilReport>>;
+    promise: Promise<Result>;
   } | null>(null);
   const created = useEffectEvent((report: SoilReport) => onCreated?.(report));
   const call = useEffectEvent((mode: Mode) => send(source, mode));
@@ -142,7 +147,9 @@ export function useSoilReport({
       if (result?.success && result.data) {
         setState({ status: "ready", report: result.data });
         if (mode === "create") created(result.data);
-      } else
+      } else if (mode === "load" && result?.missing)
+        setState({ status: "missing" });
+      else
         setState({
           status: mode === "create" ? "createFailed" : "loadFailed",
           message: result?.message ?? "",
@@ -181,7 +188,7 @@ export function useSoilReport({
     working,
     /** Retry after a failed load, and Refresh of a live report. */
     reload: () => begin("load"),
-    /** Create report, or Try again after a failed one. */
+    /** Create report (no report yet), or Try again after a failed one. */
     create: () => begin("create"),
     update,
   };

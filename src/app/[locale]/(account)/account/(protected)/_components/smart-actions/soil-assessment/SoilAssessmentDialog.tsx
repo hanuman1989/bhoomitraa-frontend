@@ -149,7 +149,7 @@ export default function SoilAssessmentDialog({
       source: {
         kind: "assessment",
         target,
-        assessmentId: report.summary.assessment_id,
+        assessmentId: report.summary.assessment_id ?? result.soil_assessment.id,
       },
       start:
         report.status === "ready"
@@ -160,6 +160,12 @@ export default function SoilAssessmentDialog({
 
   function push(screen: Screen) {
     setScreens((current) => [...current, screen]);
+  }
+
+  /** The dialog's latest report (its summary always names an assessment). */
+  function openLatestReport(create: boolean) {
+    if (latestReport?.assessment_id)
+      openReport(latestReport.assessment_id, create);
   }
 
   function openReport(assessmentId: number, create: boolean) {
@@ -278,7 +284,7 @@ export default function SoilAssessmentDialog({
         onOpenSoilTest={
           renderSoilTest ? () => push({ kind: "soilTest" }) : undefined
         }
-        onNewAssessment={wizard && !canEdit ? undefined : newAssessment}
+        onAssessment={wizard && !canEdit ? undefined : newAssessment}
         onCreated={reportCreated}
       >
         {renderScreen(index + 1)}
@@ -312,10 +318,10 @@ export default function SoilAssessmentDialog({
             {ts("newAssessment")}
           </button>
         )}
-        {latestReport?.status === "ready" && (
+        {latestReport && latestReport.status !== "missing" && (
           <button
             type="button"
-            onClick={() => openReport(latestReport.assessment_id, false)}
+            onClick={() => openLatestReport(false)}
             className={`${cropPrimary} ${footerButton}`}
           >
             {tr("viewReport")}
@@ -462,10 +468,10 @@ export default function SoilAssessmentDialog({
             reportBanner={
               latestReport && (
                 <SoilReportSummaryCard
-                  variant="banner"
+                  variant="compact"
                   summary={latestReport}
-                  onView={() => openReport(latestReport.assessment_id, false)}
-                  onCreate={() => openReport(latestReport.assessment_id, true)}
+                  onView={() => openLatestReport(false)}
+                  onCreate={() => openLatestReport(true)}
                 />
               )
             }
