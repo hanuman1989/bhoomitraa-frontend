@@ -141,7 +141,7 @@ export default function TimelineSummary({
           })}
           label={t("completed")}
         />
-      </div>
+      </div> 
       <TimelineCropFinancialOverview crop={crop} totalExpenses={stats.total_expenses} sections={sections} />
     </section>
   );
