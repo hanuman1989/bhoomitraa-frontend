@@ -124,10 +124,38 @@ test("a variety and all selected translations save together with multiple source
   assert.deepEqual(plain(requests[0].options.data), payload);
 });
 
-test("an empty knowledge-sources array is submitted when no sources are selected", async () => {
-  const { actions, requests } = harness([success({ ...variety, knowledge_sources: [] })]);
-  assert.equal((await actions.saveCropVariety(null, { ...payload, knowledge_sources: [] })).success, true);
-  assert.deepEqual(plain(requests[0].options.data.knowledge_sources), []);
+test("an active variety with maturity days can be created with no sources", async () => {
+  const values = {
+    ...payload,
+    is_active: true,
+    maturity_days_min: 120,
+    maturity_days_max: 135,
+    knowledge_sources: [],
+  };
+  const { actions, requests } = harness([success({ ...variety, ...values })]);
+  assert.equal((await actions.saveCropVariety(null, values)).success, true);
+  assert.equal(requests[0].options.method, "POST");
+  assert.deepEqual(plain(requests[0].options.data), values);
+});
+
+test("variety edits preserve omitted sources and forward an explicit clear", async () => {
+  const { actions, requests } = harness([
+    success(variety),
+    success({ ...variety, knowledge_sources: [] }),
+  ]);
+  const { knowledge_sources: originalSources, ...fields } = payload;
+  const values = { ...fields, variety_code: "WHT-2967" };
+
+  const edited = await actions.saveCropVariety(42, values);
+  assert.equal(edited.success, true);
+  assert.equal(requests[0].options.method, "PATCH");
+  assert.equal("knowledge_sources" in requests[0].options.data, false);
+  assert.deepEqual(plain(edited.data.knowledge_sources), originalSources);
+
+  const cleared = await actions.saveCropVariety(42, { ...values, knowledge_sources: [] });
+  assert.equal(cleared.success, true);
+  assert.equal(requests[1].options.method, "PATCH");
+  assert.deepEqual(plain(requests[1].options.data.knowledge_sources), []);
 });
 
 test("variety edits retain configured extra translations and allowlist their writable fields", async () => {

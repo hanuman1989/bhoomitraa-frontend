@@ -17,7 +17,7 @@ export interface CropVarietyPayload {
   variety_code: string | null;
   maturity_days_min: number | null;
   maturity_days_max: number | null;
-  knowledge_sources: number[];
+  knowledge_sources?: number[];
   is_active: boolean;
   translations: Record<
     string,
