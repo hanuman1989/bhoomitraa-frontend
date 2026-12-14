@@ -30,15 +30,17 @@ export async function saveCropVariety(
   const t = await getTranslations("cropVarieties.feedback");
   try {
     await requireAdmin();
+    const sourceIds = values?.knowledge_sources;
     if (
       (id !== null && !validId(id)) ||
       !values ||
       !validId(values.crop_id) ||
       typeof values.slug !== "string" ||
       typeof values.is_active !== "boolean" ||
-      !Array.isArray(values.knowledge_sources) ||
-      values.knowledge_sources.some((sourceId) => !validId(sourceId)) ||
-      new Set(values.knowledge_sources).size !== values.knowledge_sources.length ||
+      (sourceIds !== undefined &&
+        (!Array.isArray(sourceIds) ||
+          sourceIds.some((sourceId) => !validId(sourceId)) ||
+          new Set(sourceIds).size !== sourceIds.length)) ||
       [values.maturity_days_min, values.maturity_days_max].some(
         (value) =>
           value !== null && (!Number.isSafeInteger(value) || value < 1),
@@ -54,7 +56,7 @@ export async function saveCropVariety(
       variety_code: values.variety_code,
       maturity_days_min: values.maturity_days_min,
       maturity_days_max: values.maturity_days_max,
-      knowledge_sources: values.knowledge_sources,
+      ...(sourceIds !== undefined && { knowledge_sources: sourceIds }),
       is_active: values.is_active,
       translations: Object.fromEntries(
         Object.entries(values.translations)

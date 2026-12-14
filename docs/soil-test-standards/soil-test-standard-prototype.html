@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Create soil test standard prototype</title>
+<meta name="claude:search" content="Clickable admin prototype of a Create Soil Test Standard form. An admin picks a soil parameter, unit, method and region scope, builds classification ranges with a live number line, links fertilizer nutrients, tests a value and sees a readiness summary. Styled like a TailAdmin dashboard form with a left menu and a summary card.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f9fafb,#0c111d);--card:light-dark(#fff,#161b26);--ink:light-dark(#101828,#f2f4f7);--ink2:light-dark(#344054,#cfd4dc);--mut:light-dark(#667085,#98a2b3);--line:light-dark(#e4e7ec,#2a3241);--brand:#465fff;--brand2:light-dark(#ecf3ff,#1c2547);--ok:light-dark(#039855,#32d583);--okb:light-dark(#ecfdf3,#0f2a1f);--warn:light-dark(#b54708,#fdb022);--warnb:light-dark(#fffaeb,#2e2412);--err:light-dark(#d92d20,#f97066);--errb:light-dark(#fef3f2,#2e1614)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+.scroll{overflow-x:auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.app{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+@media(max-width:1000px){.app{grid-template-columns:minmax(0,1fr)}.side{display:none}}
+.side{background:var(--card);border-inline-end:1px solid var(--line);padding:22px 18px}
+.logo{font-size:24px;font-weight:700;color:#2f7d32;margin:0 6px 26px}
+.logo b{color:#e08a00}
+.menu{font-size:12px;color:var(--mut);margin:0 6px 10px}
+.nav a{display:block;padding:9px 10px;border-radius:8px;color:var(--ink2);text-decoration:none;font-size:15px}
+.nav a.sub{padding-inline-start:30px;font-size:14px}
+.nav a.on{background:var(--brand2);color:var(--brand);font-weight:500}
+.top{height:70px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:flex-end;padding:0 24px;font-weight:500}
+.main{padding:26px 24px 40px;max-width:1300px}
+h1{font-size:34px;line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
+.lead{color:var(--ink2);margin:0 0 14px}
+.crumb{font-size:14px;color:var(--mut);margin-bottom:18px}
+.crumb b{color:var(--ink);font-weight:500}
+.starts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:20px;font-size:14px}
+.starts span{color:var(--mut)}
+</style>
+<div class="app">
+<aside class="side" aria-label="Menu">
+  <div class="logo">Bhoomi<b>traa</b></div>
+  <div class="menu">MENU</div>
+  <nav class="nav">
+    <a href="#">Dashboard</a><a href="#">Farmer Management</a><a href="#">Region Management</a><a href="#">Knowledge Sources</a><a href="#">Crop Manager</a>
+    <a href="#">Fertilizers Manager</a><a href="#">Soil Management</a>
+    <a class="sub" href="#">Soil Assessment Types</a><a class="sub" href="#">Soil Problems</a><a class="sub" href="#">Soil Problem Rules</a><a class="sub" href="#">Soil Treatments</a>
+    <a class="sub on" href="#" aria-current="page">Soil Test Standards</a>
+    <a href="#">Seeds Manager</a><a href="#">Seasons</a>
+  </nav>
+</aside>
+<div>
+<header class="top">Admin</header>
+<main class="main">
+  <h1>Create Soil Test Standard</h1>
+  <p class="lead">Define how a soil test value is rated (Low, Medium, High…) for a parameter, method and region.</p>
+  <div class="crumb">Home › Soil Management › Soil Test Standards › <b>Create Soil Test Standard</b></div>
+  <div class="starts"><span>Prototype: start from</span>
+    <button class="btn sm" data-ex="nitrogen">Nitrogen · India</button>
+    <button class="btn sm" data-ex="nitrogen_tn">Nitrogen · Tamil Nadu</button>
+    <button class="btn sm" data-ex="zinc">Zinc · India</button>
+    <button class="btn sm" data-ex="ph">Soil pH · India (with gaps)</button>
+    <button class="btn sm" data-ex="blank">Blank</button>
+    <span>Sample values, for the flow only.</span>
+  </div>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+@media(max-width:1180px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:22px}
+.ch{display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid var(--line)}
+.ch h2{font-size:17px;font-weight:500;margin:0}
+.ch p{margin:2px 0 0;font-size:13px;color:var(--mut)}
+.ic{width:26px;height:26px;border-radius:7px;background:var(--brand2);color:var(--brand);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none}
+.cb{padding:20px 22px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:700px){.row,.row3{grid-template-columns:minmax(0,1fr)}}
+label.l,.l{display:block;font-size:14px;font-weight:500;color:var(--ink2);margin-bottom:6px}
+.req{color:var(--err)}
+.inp{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:16px}
+.inp:disabled{background:var(--bg);color:var(--mut)}
+.hint{font-size:12px;color:var(--mut);margin-top:5px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:9px 16px;min-height:44px;font-weight:500;color:var(--ink2)}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:13px}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.out{border-color:var(--brand);color:var(--brand)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+</style>
+<div class="grid">
+<div>
+  <section class="card">
+    <div class="ch"><span class="ic" aria-hidden="true">1</span><div><h2>Basic Information</h2><p>What is measured, in which unit, by which laboratory method.</p></div></div>
+    <div class="cb">
+      <div class="row">
+        <div><label class="l" for="fParam">Parameter <span class="req">*</span></label><select id="fParam" class="inp"></select></div>
+        <div><span class="l">Code (generated)</span><div class="code" id="fCode">—</div><div class="hint">Made from parameter, method and region on save. It never changes.</div></div>
+      </div>
+      <div class="row3" style="margin-top:16px">
+        <div><label class="l" for="fUnit">Unit <span class="req">*</span></label><select id="fUnit" class="inp"></select></div>
+        <div><label class="l" for="fBasis">Reporting basis <span class="req">*</span></label><select id="fBasis" class="inp"></select></div>
+        <div><label class="l" for="fMethod">Test method</label><select id="fMethod" class="inp"></select><div class="hint">Needed to verify. Lab reports are matched by this method and its aliases.</div></div>
+      </div>
+    </div>
+  </section>
+
+<style>
+.radios{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.radio{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.radio.on{border-color:var(--brand);background:var(--brand2)}
+.radio input{margin-top:4px;width:18px;height:18px;accent-color:var(--brand)}
+.radio small{display:block;color:var(--mut);font-size:13px}
+.states{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.chipb{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-size:13px;min-height:36px}
+.chipb[aria-pressed=true]{border-color:var(--brand);background:var(--brand2);color:var(--brand)}
+.chipb:disabled{opacity:.45;cursor:not-allowed}
+.note{border-radius:10px;padding:10px 12px;font-size:13px;margin-top:14px}
+.n-warn{background:var(--warnb);color:var(--warn)}.n-info{background:var(--brand2);color:var(--brand)}.n-err{background:var(--errb);color:var(--err)}.n-ok{background:var(--okb);color:var(--ok)}
+</style>
+  <section class="card">
+    <div class="ch"><span class="ic" aria-hidden="true">2</span><div><h2>Applicability</h2><p>Where this standard is used. A state standard wins over the India default for farms in that state.</p></div></div>
+    <div class="cb">
+      <span class="l">Region scope <span class="req">*</span></span>
+      <div class="radios" role="radiogroup" aria-label="Region scope">
+        <label class="radio" id="rAllL"><input type="radio" name="scope" value="all"><span><b>All India</b><small>Default for every farm without a state standard.</small></span></label>
+        <label class="radio" id="rSpecL"><input type="radio" name="scope" value="specific"><span><b>Specific states</b><small>Overrides the India default in the selected states.</small></span></label>
+      </div>
+      <div id="stateBox"></div>
+      <div id="conflict"></div>
+    </div>
+  </section>
+
+<style>
+.rt{width:100%;border-collapse:collapse;font-size:14px}
+.rt th{text-align:start;color:var(--mut);font-weight:500;font-size:12px;padding:0 6px 8px}
+.rt td{padding:5px 6px;vertical-align:top}
+.rt select,.rt input{width:100%;min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:15px}
+.rt .x{width:40px;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--err)}
+.rt .lt{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle;margin-inline-end:6px}
+.rerr td{padding-top:0}.rerr div:empty{display:none}
+.rerr div{font-size:12px;color:var(--err)}
+@media(max-width:760px){.rt thead{display:none}.rt tr.r{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px}.rt tr.r td{padding:0}.rt tr.r td:first-child{grid-column:1/-1}.rt tbody{display:block}.rt tr.rerr{display:block}}
+.line{margin-top:18px}
+.bar{position:relative;height:34px;border-radius:8px;background:repeating-linear-gradient(45deg,var(--bg),var(--bg) 6px,var(--line) 6px,var(--line) 7px);overflow:hidden;border:1px solid var(--line)}
+.seg{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;color:#fff;white-space:nowrap;overflow:hidden;border-inline-end:2px solid var(--card)}
+.ticks{position:relative;height:20px;font-size:11px;color:var(--mut)}
+.ticks span{position:absolute;transform:translateX(-50%);top:3px;white-space:nowrap}
+.try{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.try input{width:140px;min-height:42px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:16px}
+.res{font-size:14px;font-weight:500;padding:6px 12px;border-radius:99px}
+</style>
+  <section class="card">
+    <div class="ch"><span class="ic" aria-hidden="true">3</span><div><h2>Classification Ranges</h2><p>One row per level. Empty bound means no limit on that side.</p></div></div>
+    <div class="cb">
+      <div class="scroll"><table class="rt"><thead><tr><th style="width:24%">Level</th><th style="width:76px">Min op</th><th>Min value</th><th style="width:76px">Max op</th><th>Max value</th><th style="width:120px">Colour</th><th style="width:46px"></th></tr></thead><tbody id="ranges"></tbody></table></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn sm out" id="addR">+ Add range</button><button class="btn sm" id="fillR">Add all levels for this parameter</button></div>
+      <div class="line" aria-label="Number line preview"><div class="l">Preview</div><div class="bar" id="bar"></div><div class="ticks" id="ticks"></div><div class="hint">Striped space = no level (gap). A value there shows “Ask expert” to the farmer.</div></div>
+      <div id="rangeMsgs"></div>
+      <div class="try"><label class="l" for="tryV" style="margin:0">Try a value</label><input id="tryV" type="number" step="any" inputmode="decimal" placeholder="e.g. 180"><span id="tryU" class="hint" style="margin:0"></span><span id="tryR" class="res"></span></div>
+    </div>
+  </section>
+
+<style>
+.fl{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px}
+@media(max-width:820px){.fl{grid-template-columns:minmax(0,1fr)}}
+.rp{border:1px solid var(--line);border-radius:14px;padding:16px}
+.rp h3{font-size:17px;font-weight:600;margin:0 0 12px}
+.rp .sel{font-size:14px;font-weight:500;margin:12px 0 6px}
+.nl{border:1px solid var(--line);border-radius:10px;max-height:330px;overflow:auto}
+.ni{display:flex;gap:12px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.ni:last-child{border-bottom:0}
+.ni input{width:18px;height:18px;accent-color:var(--brand);flex:none}
+.ni .sw2{width:40px;height:36px;border-radius:8px;background:var(--bg);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--mut);flex:none}
+.ni.on .sw2{background:var(--brand2);color:var(--brand)}
+.ni small{display:block;font-size:11px;color:var(--ok)}
+.ni.dis{opacity:.45;cursor:not-allowed}
+.pv{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.pv th,.pv td{white-space:nowrap;border:1px solid var(--line);padding:6px 8px;text-align:start}
+.pv th{background:var(--bg);font-weight:500;color:var(--ink2)}
+</style>
+  <section class="card">
+    <div class="ch"><span class="ic" aria-hidden="true">4</span><div><h2>Fertilizer Link</h2><p>Link this standard to nutrients, so Fertilizer Recommendations can store a quantity for each level.</p></div></div>
+    <div class="cb fl"><div id="nutInfo"></div>
+      <div class="rp"><h3>Related Nutrients</h3>
+        <input class="inp" id="nutQ" type="search" placeholder="Search nutrients…" aria-label="Search nutrients">
+        <div class="sel" id="nutSel">Selected nutrients (0)</div>
+        <div class="nl" id="nutList" role="group" aria-label="Nutrients"></div>
+        <div class="note n-info">Fertilizers are not chosen here. Products that supply a linked nutrient are suggested to farmers automatically from the fertilizer master.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="ch"><span class="ic" aria-hidden="true">5</span><div><h2>Scientific Source</h2><p>Optional.</p></div></div>
+    <div class="cb">
+      <div class="row">
+        <div><label class="l" for="fSrc">Knowledge source</label><select id="fSrc" class="inp"><option value="">Search verified sources…</option><option>Methods Manual: Soil Testing in India (GoI, 2011)</option><option>Shukla et al. 2021, Scientific Reports (ICAR-AICRP MSPE)</option><option>TNAU Soil Rating Chart</option><option>USDA-NRCS Field Book v4.0 (2024)</option></select></div>
+        <div><label class="l" for="fNotes">Review notes</label><textarea id="fNotes" class="inp" rows="3" placeholder="e.g. Table 1, printed p. 33. Reviewed by…"></textarea></div>
+      </div>
+    </div>
+  </section>
+
+<style>
+.tg{display:flex;gap:10px;align-items:center;color:var(--mut)}
+.sw{width:40px;height:22px;border-radius:99px;background:var(--line);position:relative;flex:none}
+.sw::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:var(--card);top:2px;left:2px}
+.foot{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;align-items:center}
+.foot .st{flex:1;color:var(--mut);font-size:14px}
+details{margin-top:16px}
+summary{cursor:pointer;color:var(--brand);font-size:14px}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12px;overflow:auto;max-height:360px}
+</style>
+  <section class="card">
+    <div class="ch"><span class="ic" aria-hidden="true">6</span><div><h2>Publication Settings</h2></div></div>
+    <div class="cb">
+      <div class="row"><div><div class="tg"><span class="sw" aria-hidden="true"></span>Verified</div><div class="hint">An expert has checked the ranges and method.</div></div><div><div class="tg"><span class="sw" aria-hidden="true"></span>Active</div><div class="hint">Used in farmer soil reports.</div></div></div>
+      <p class="hint" style="margin-top:14px">Save the complete form, then verify and activate it from the standards list. Changing ranges, method, unit, basis, regions or nutrient links resets Verified and Active.</p>
+    </div>
+  </section>
+
+  <div class="foot"><span class="st" id="footSt"></span><button class="btn">Cancel</button><button class="btn pri" id="save">Save Standard</button></div>
+  <details><summary>API payload preview (for developers)</summary><pre id="payload"></pre></details>
+</div>
+
+<style>
+.sum{position:sticky;top:16px}
+.si{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.si:last-of-type{border-bottom:0}
+.si small{display:block;color:var(--mut);font-size:12px}
+.si b{font-weight:500;font-size:14px;overflow-wrap:anywhere}
+.chk{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
+.chk li{padding:4px 0;display:flex;gap:8px}
+.chk i{font-style:normal;width:18px;text-align:center}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#101828;color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;display:none;z-index:9;max-width:92vw}
+</style>
+<aside class="card sum" aria-label="Standard summary">
+  <div class="ch"><span class="ic" aria-hidden="true">≡</span><h2>Standard Summary</h2></div>
+  <div class="cb" style="padding-top:6px" id="summary"></div>
+</aside>
+</div>
+</main>
+</div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const SETS={
+ fert3:['low','medium','high'],
+ micro6:['acute_deficient','deficient','latent_deficient','marginally_sufficient','adequate','high'],
+ ph7:['extremely_acidic','strongly_acidic','moderately_acidic','slightly_acidic','neutral','moderately_alkaline','strongly_alkaline'],
+ ec5:['non_saline','very_slightly_saline','slightly_saline','moderately_saline','strongly_saline']};
+const LIGHT={low:'red',medium:'amber',high:'green',acute_deficient:'red',deficient:'red',latent_deficient:'amber',marginally_sufficient:'amber',adequate:'green',extremely_acidic:'red',strongly_acidic:'red',moderately_acidic:'amber',slightly_acidic:'green',neutral:'green',moderately_alkaline:'amber',strongly_alkaline:'red',non_saline:'green',very_slightly_saline:'green',slightly_saline:'amber',moderately_saline:'red',strongly_saline:'red'};
+const HEX={red:'#e5484d',amber:'#e8a317',green:'#2f9e44',gray:'#98a2b3'};
+const P={
+ nitrogen:{n:'Nitrogen (N)',u:['kg_ha'],b:['available_n'],m:['alkaline_permanganate'],nut:'N',s:'fert3'},
+ phosphorus:{n:'Phosphorus (P)',u:['kg_ha'],b:['available_p'],m:['olsen','bray_1'],nut:'P2O5',s:'fert3'},
+ potassium:{n:'Potassium (K)',u:['kg_ha'],b:['available_k'],m:['neutral_ammonium_acetate'],nut:'K2O',s:'fert3'},
+ organic_carbon:{n:'Organic carbon (OC)',u:['percent'],b:['organic_carbon'],m:['walkley_black'],nut:null,s:'fert3'},
+ sulphur:{n:'Sulphur (S)',u:['mg_kg','ppm'],b:['extractable_s'],m:['cacl2_0_15_percent'],nut:'S',s:'micro6'},
+ zinc:{n:'Zinc (Zn)',u:['mg_kg','ppm'],b:['extractable_zn'],m:['dtpa'],nut:'Zn',s:'micro6'},
+ iron:{n:'Iron (Fe)',u:['mg_kg','ppm'],b:['extractable_fe'],m:['dtpa'],nut:'Fe',s:'micro6'},
+ copper:{n:'Copper (Cu)',u:['mg_kg','ppm'],b:['extractable_cu'],m:['dtpa'],nut:'Cu',s:'micro6'},
+ manganese:{n:'Manganese (Mn)',u:['mg_kg','ppm'],b:['extractable_mn'],m:['dtpa'],nut:'Mn',s:'micro6'},
+ boron:{n:'Boron (B)',u:['mg_kg','ppm'],b:['extractable_b'],m:['hot_water'],nut:'B',s:'micro6'},
+ soil_ph:{n:'Soil pH',u:['unitless'],b:['water_suspension'],m:['ph_water_1_2'],nut:null,s:'ph7'},
+ electrical_conductivity:{n:'Electrical conductivity (EC)',u:['ds_m'],b:['water_extract_25c','water_extract_1_2'],m:['ec_saturated_paste','ec_water_1_2'],nut:null,s:'ec5'}};
+const UL={kg_ha:'kg/ha',mg_kg:'mg/kg',ppm:'ppm',percent:'%',unitless:'(no unit)',ds_m:'dS/m'};
+const ML={alkaline_permanganate:'Alkaline permanganate (Subbiah & Asija)',olsen:'Olsen (NaHCO₃)',bray_1:'Bray-1',neutral_ammonium_acetate:'Neutral 1 N ammonium acetate',walkley_black:'Walkley-Black',cacl2_0_15_percent:'0.15% CaCl₂ extraction',dtpa:'DTPA extraction',hot_water:'Hot water extraction',ph_water_1_2:'pH in water (1:2)',ec_saturated_paste:'Saturated paste extract (ECe)',ec_water_1_2:'1:2 soil:water extract'};
+const NUTS=[['N','Nitrogen (N)'],['P2O5','Phosphate (P₂O₅)'],['K2O','Potash (K₂O)'],['S','Sulphur (S)'],['Zn','Zinc (Zn)'],['Fe','Iron (Fe)'],['Mn','Manganese (Mn)'],['Cu','Copper (Cu)'],['B','Boron (B)'],['Mo','Molybdenum (Mo)'],['Cl','Chlorine (Cl)'],['Ni','Nickel (Ni)'],['Ca','Calcium (Ca)'],['Mg','Magnesium (Mg)']];
+const STATES=['Rajasthan','Punjab','Haryana','Uttar Pradesh','Madhya Pradesh','Gujarat','Maharashtra','Bihar','West Bengal','Karnataka','Kerala','Tamil Nadu'];
+const ACTIVE=[{code:'nitrogen_in',p:'nitrogen',m:'alkaline_permanganate',scope:'all',st:[]},{code:'potassium_in',p:'potassium',m:'neutral_ammonium_acetate',scope:'all',st:[]}];
+const lab=s=>s.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'_');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+const R=(s,a,ao,b,bo)=>({s,a,ao,b,bo,lt:''});
+const EX={
+ nitrogen:{p:'nitrogen',u:'kg_ha',b:'available_n',m:'alkaline_permanganate',scope:'all',st:[],r:[R('low',0,'>=',280,'<'),R('medium',280,'>=',560,'<='),R('high',560,'>','', '')],nuts:['N'],src:1,notes:'Table 1, printed p. 33.'},
+ nitrogen_tn:{p:'nitrogen',u:'kg_ha',b:'available_n',m:'alkaline_permanganate',scope:'specific',st:['Tamil Nadu'],r:[R('low',0,'>=',240,'<'),R('medium',240,'>=',480,'<='),R('high',480,'>','','')],nuts:['N'],src:3,notes:'TNAU rating chart.'},
+ zinc:{p:'zinc',u:'mg_kg',b:'extractable_zn',m:'dtpa',scope:'all',st:[],r:[R('acute_deficient',0,'>=',0.3,'<='),R('deficient',0.3,'>',0.6,'<='),R('latent_deficient',0.6,'>',0.9,'<='),R('marginally_sufficient',0.9,'>',1.2,'<='),R('adequate',1.2,'>',1.8,'<='),R('high',1.8,'>','','')],nuts:['Zn'],src:2,notes:'Table 1.'},
+ ph:{p:'soil_ph',u:'unitless',b:'water_suspension',m:'ph_water_1_2',scope:'all',st:[],r:[R('extremely_acidic',0,'>=',4.6,'<'),R('strongly_acidic',4.6,'>=',5.5,'<='),R('moderately_acidic',5.6,'>=',6.5,'<='),R('slightly_acidic',6.6,'>=',6.9,'<='),R('neutral',7,'>=',7,'<='),R('moderately_alkaline',7.1,'>=',8.5,'<='),R('strongly_alkaline',8.5,'>',14,'<=')],nuts:[],src:1,notes:'Table 14, printed p. 78.'},
+ blank:{p:'',u:'',b:'',m:'',scope:'all',st:[],r:[],nuts:[],src:0,notes:''}};
+let f;
+
+function load(k){const e=JSON.parse(JSON.stringify(EX[k]));f=e;renderAll()}
+
+fParam.innerHTML='<option value="">Select parameter</option>'+Object.entries(P).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
+
+function fillSel(el,list,labels,val,ph){el.innerHTML=(ph?`<option value="">${ph}</option>`:'')+list.map(x=>`<option value="${x}" ${x===val?'selected':''}>${esc(labels?labels[x]||x:x)}</option>`).join('');el.disabled=!list.length}
+
+function code(){if(!f.p)return '';const pr=P[f.p];let c=f.p;if(pr.m.length>1&&f.m)c+='_'+f.m;if(f.scope==='all')return c+'_in';if(!f.st.length)return c+'_…';return c+'_'+slug(f.st[0])+(f.st.length>1?'_plus'+(f.st.length-1):'')}
+
+// interval helpers
+const lo=r=>r.a===''||r.a==null?-Infinity:+r.a, hi=r=>r.b===''||r.b==null?Infinity:+r.b;
+const loIn=r=>r.ao==='>='||lo(r)===-Infinity, hiIn=r=>r.bo==='<='||hi(r)===Infinity;
+function contains(r,v){const a=lo(r),b=hi(r);return (v>a||(v===a&&r.ao==='>='))&&(v<b||(v===b&&r.bo==='<='))}
+function overlap(x,y){const a=Math.max(lo(x),lo(y)),b=Math.min(hi(x),hi(y));if(a<b)return true;if(a>b)return false;return contains(x,a)&&contains(y,a)}
+function rowErr(r){const e=[];if(!r.s)e.push('Choose a level.');const ha=r.a!=='',hb=r.b!=='';if(!ha&&!hb)e.push('Enter a min or a max.');if(ha&&!r.ao)e.push('Choose a min operator.');if(hb&&!r.bo)e.push('Choose a max operator.');if(!ha&&r.ao)e.push('Enter the min value.');if(!hb&&r.bo)e.push('Enter the max value.');if(ha&&hb&&+r.a>+r.b)e.push('Min is greater than max.');if(ha&&hb&&+r.a===+r.b&&!(r.ao==='>='&&r.bo==='<='))e.push('This range is empty.');return e}
+function analyse(){
+ const errs=[],warns=[];const ok=f.r.filter(r=>!rowErr(r).length);
+ const seen={};f.r.forEach(r=>{if(r.s){if(seen[r.s])errs.push(`${lab(r.s)} is used twice.`);seen[r.s]=1}});
+ for(let i=0;i<ok.length;i++)for(let j=i+1;j<ok.length;j++)if(overlap(ok[i],ok[j]))errs.push(`${lab(ok[i].s)} and ${lab(ok[j].s)} overlap. A value would get two levels.`);
+ const sorted=[...ok].sort((x,y)=>lo(x)-lo(y)||(loIn(x)?-1:1));
+ for(let i=0;i+1<sorted.length;i++){const x=sorted[i],y=sorted[i+1];const b=hi(x),a=lo(y);if(b<a||(b===a&&!hiIn(x)&&!loIn(y)))warns.push(`Gap between ${fmt(b)} and ${fmt(a)}: values here get no level.`)}
+ return {errs,warns,ok,sorted};
+}
+const fmt=v=>v===Infinity?'∞':v===-Infinity?'−∞':String(+v);
+
+function validate(){
+ const e=[],w=[];
+ if(!f.p)e.push('Choose a parameter.');
+ if(f.p&&!f.u)e.push('Choose a unit.');if(f.p&&!f.b)e.push('Choose a reporting basis.');
+ if(f.scope==='specific'&&!f.st.length)e.push('Choose at least one state.');
+ if(!f.r.length)e.push('Add at least one range.');
+ if(f.r.some(r=>rowErr(r).length))e.push('Fix the highlighted range rows.');
+ const a=analyse();e.push(...a.errs);w.push(...a.warns);
+ if(!f.m)w.push('No test method: the standard can be saved but not verified.');
+ if(!f.src)w.push('No knowledge source (optional).');
+ const c=conflict();if(c)w.push(`An active standard ${c} covers the same parameter, method and region. This one cannot be activated until that one is deactivated.`);
+ return {e,w,a};
+}
+function conflict(){if(!f.p)return '';const hit=ACTIVE.find(x=>x.p===f.p&&x.m===f.m&&(f.scope==='all'?x.scope==='all':x.scope==='specific'&&x.st.some(s=>f.st.includes(s))));return hit?hit.code:''}
+
+function renderBasic(){
+ const pr=P[f.p];fParam.value=f.p;
+ if(pr){if(!pr.u.includes(f.u))f.u=pr.u[0];if(!pr.b.includes(f.b))f.b=pr.b[0];if(f.m&&!pr.m.includes(f.m))f.m='';if(!f.m&&pr.m.length===1)f.m=pr.m[0]}
+ fillSel(fUnit,pr?pr.u:[],UL,f.u,pr?'':'Select parameter first');fillSel(fBasis,pr?pr.b:[],null,f.b,pr?'':'Select parameter first');fillSel(fMethod,pr?pr.m:[],ML,f.m,'No method');
+ fCode.textContent=code()||'—';
+}
+function renderScope(){
+ document.querySelectorAll('input[name=scope]').forEach(i=>i.checked=i.value===f.scope);rAllL.classList.toggle('on',f.scope==='all');rSpecL.classList.toggle('on',f.scope==='specific');
+ stateBox.innerHTML=f.scope==='specific'?`<div class="states" role="group" aria-label="States">${STATES.map(s=>`<button type="button" class="chipb" aria-pressed="${f.st.includes(s)}" data-st="${s}">${s}</button>`).join('')}</div><div class="hint">State level only. A farm uses its state's standard, else the India default.</div>`:'';
+ const c=conflict();conflictEl.innerHTML=c?`<div class="note n-warn">Active standard <b>${c}</b> already covers this parameter, method and region. You can save this one, but activating it needs <b>${c}</b> to be deactivated first.</div>`:(f.scope==='specific'&&f.st.length&&f.p?`<div class="note n-info">Farms in ${esc(f.st.join(', '))} will use this standard instead of the India default.</div>`:'');
+}
+const conflictEl=$('conflict');
+function statusOpts(sel){const pr=P[f.p];const list=pr?SETS[pr.s]:Object.values(SETS).flat();return '<option value="">Select level</option>'+[...new Set(list)].map(s=>`<option value="${s}" ${s===sel?'selected':''}>${lab(s)}</option>`).join('')}
+function renderRanges(){
+ ranges.innerHTML=f.r.length?f.r.map((r,i)=>{const er=rowErr(r);const light=r.lt||LIGHT[r.s]||'gray';return `<tr class="r"><td><select aria-label="Level" data-i="${i}" data-k="s">${statusOpts(r.s)}</select></td>
+ <td><select aria-label="Min operator" data-i="${i}" data-k="ao"><option value="">—</option><option ${r.ao==='>='?'selected':''} value=">=">≥</option><option ${r.ao==='>'?'selected':''} value=">">&gt;</option></select></td>
+ <td><input aria-label="Min value" type="number" step="any" data-i="${i}" data-k="a" value="${r.a}" placeholder="no limit"></td>
+ <td><select aria-label="Max operator" data-i="${i}" data-k="bo"><option value="">—</option><option ${r.bo==='<'?'selected':''} value="<">&lt;</option><option ${r.bo==='<='?'selected':''} value="<=">≤</option></select></td>
+ <td><input aria-label="Max value" type="number" step="any" data-i="${i}" data-k="b" value="${r.b}" placeholder="no limit"></td>
+ <td><select aria-label="Colour" data-i="${i}" data-k="lt"><option value="">Default (${LIGHT[r.s]||'gray'})</option>${['red','amber','green','gray'].map(c=>`<option ${r.lt===c?'selected':''} value="${c}">${c}</option>`).join('')}</select></td>
+ <td><button class="x" aria-label="Remove range" data-del="${i}">×</button></td></tr><tr class="rerr"><td colspan="7"><div id="re${i}">${er.join(' ')}</div></td></tr>`}).join(''):'<tr><td colspan="7" class="hint">No ranges yet. Add a range or add all levels for this parameter.</td></tr>';
+}
+function renderLine(){
+ const {sorted}=analyse();
+ if(!sorted.length){bar.innerHTML='';ticks.innerHTML='';return}
+ const fin=sorted.flatMap(r=>[lo(r),hi(r)]).filter(Number.isFinite);let mn=Math.min(...fin),mx=Math.max(...fin);if(mn===mx){mn-=1;mx+=1}
+ const pad=(mx-mn)*.15;const A=sorted.some(r=>lo(r)===-Infinity)?mn-pad:mn,B=sorted.some(r=>hi(r)===Infinity)?mx+pad:mx;
+ const X=v=>((Math.max(A,Math.min(B,v===-Infinity?A:v===Infinity?B:v))-A)/(B-A))*100;
+ bar.innerHTML=sorted.map(r=>{const l=X(lo(r)),w=Math.max(X(hi(r))-l,1.2);return `<div class="seg" style="left:${l}%;width:${w}%;background:${HEX[r.lt||LIGHT[r.s]||'gray']}" title="${lab(r.s)}">${w>9?lab(r.s):''}</div>`}).join('');
+ const tk=[...new Set(fin)];ticks.innerHTML=tk.map(v=>`<span style="left:${X(v)}%">${+v}</span>`).join('');
+}
+let nutQv='';
+function renderNut(){
+ const pr=P[f.p];
+ if(!pr||!pr.nut){if(pr)f.nuts=[];
+  nutInfo.innerHTML=pr?`<div class="note n-info" style="margin:0"><b>${pr.n}</b> is a soil condition, not a nutrient. Its level shows in the farmer's “Your soil” section and is never linked to fertilizer quantities.</div>`:'<p class="hint" style="margin:0">Choose a parameter first.</p>';
+  nutSel.textContent='Selected nutrients (0)';nutQ.disabled=true;
+  nutList.innerHTML=NUTS.map(([c,n])=>`<div class="ni dis"><input type="checkbox" disabled aria-label="${n}"><span class="sw2">${c}</span><span>${n}</span></div>`).join('');return}
+ nutQ.disabled=false;
+ const lv=SETS[pr.s];
+ const odd=f.nuts.filter(c=>c!==pr.nut);
+ nutInfo.innerHTML=`<p style="margin:0 0 10px">When a nutrient is linked, its Fertilizer Recommendation rows get one quantity column per level of this standard. Farmers whose soil test is rated by this standard get the quantity for their level; others get the General quantity.</p>
+ ${f.nuts.length?f.nuts.map(c=>`<div class="l" style="margin-top:12px">Fertilizer Recommendation columns for ${c}</div><div class="scroll"><table class="pv"><tr><th>General</th>${lv.map(x=>`<th>${lab(x)}</th>`).join('')}</tr><tr><td>kg/ha</td>${lv.map(()=>'<td>kg/ha</td>').join('')}</tr></table></div>`).join(''):`<div class="note n-warn">No nutrient linked. Farmers will always get the General quantity for this parameter.</div>`}
+ ${odd.length?`<div class="note n-warn">${odd.join(', ')} does not match ${pr.n}. Levels of this standard would choose ${odd.join(', ')} quantities. Check this with your expert.</div>`:''}`;
+ nutSel.textContent=`Selected nutrients (${f.nuts.length})`;
+ const q=nutQv.toLowerCase();
+ const list=[...NUTS].sort((a,b)=>(b[0]===pr.nut)-(a[0]===pr.nut)).filter(([c,n])=>!q||n.toLowerCase().includes(q)||c.toLowerCase().includes(q));
+ nutList.innerHTML=list.length?list.map(([c,n])=>{const on=f.nuts.includes(c);return `<label class="ni ${on?'on':''}"><input type="checkbox" data-nut="${c}" ${on?'checked':''}><span class="sw2">${c}</span><span>${n}${c===pr.nut?'<small>Matches this parameter</small>':''}</span></label>`}).join(''):'<p class="hint" style="padding:10px;margin:0">No nutrient found.</p>';
+}
+function renderTry(){tryU.textContent=f.u?UL[f.u]:'';const v=tryV.value;if(v===''){tryR.textContent='';tryR.className='res';return}
+ const {ok}=analyse();const hit=ok.filter(r=>contains(r,+v));
+ if(hit.length===1){const c=hit[0].lt||LIGHT[hit[0].s]||'gray';tryR.textContent=lab(hit[0].s);tryR.className='res';tryR.style.cssText=`background:${HEX[c]};color:#fff`}
+ else{tryR.style.cssText='';tryR.className='res '+(hit.length?'n-err':'n-warn');tryR.textContent=hit.length?'Two levels: ranges overlap':'Unclassified: no level (farmer sees “Ask expert”)'}}
+function renderSummary(v){
+ const pr=P[f.p];const chk=[[!!f.p&&!!f.u&&!!f.b,'Parameter, unit and basis'],[!!f.m,'Test method (needed to verify)'],[f.r.length>0&&!f.r.some(r=>rowErr(r).length),'Valid ranges'],[!v.a.errs.length,'No overlaps'],[!v.a.warns.length,'No gaps (warning only)'],[f.scope==='all'||f.st.length>0,'Region scope'],[!conflict(),'No active conflict']];
+ summary.innerHTML=[['Parameter',pr?pr.n:'Select parameter'],['Code',code()||'—'],['Unit · Method',pr?`${UL[f.u]||'—'} · ${f.m?ML[f.m]:'No method'}`:'—'],['Region scope',f.scope==='all'?'All India':(f.st.join(', ')||'No state selected')],['Levels',f.r.length?f.r.filter(r=>r.s).map(r=>lab(r.s)).join(', '):'None'],['Fertilizer link',f.nuts.length?f.nuts.join(', '):'Not linked']].map(([k,x])=>`<div class="si"><div><small>${k}</small><b>${esc(x)}</b></div></div>`).join('')+
+ `<div class="l" style="margin-top:10px">Readiness</div><ul class="chk">${chk.map(([o,t])=>`<li><i style="color:${o?'var(--ok)':'var(--warn)'}">${o?'✓':'!'}</i>${t}</li>`).join('')}</ul><div class="note n-info">Saved standards start Pending and Inactive. Verify and activate them from the list.</div>`;
+}
+function renderAll(){renderBasic();renderScope();renderRanges();renderLine();renderNut();renderTry();
+ const v=validate();renderSummary(v);
+ rangeMsgs.innerHTML=v.a.errs.map(x=>`<div class="note n-err">${esc(x)}</div>`).join('')+v.a.warns.map(x=>`<div class="note n-warn">${esc(x)}</div>`).join('');
+ save.disabled=v.e.length>0;footSt.textContent=v.e.length?`${v.e.length} thing${v.e.length>1?'s':''} to fix before saving: ${v.e[0]}`:'Ready to save'+(v.w.length?` (${v.w.length} warning${v.w.length>1?'s':''})`:'');
+ fSrc.selectedIndex=f.src||0;fNotes.value=f.notes;
+ payload.textContent=JSON.stringify({parameter_code:f.p||null,unit_code:f.u||null,reporting_basis:f.b||null,test_method:f.m||null,region_scope:f.scope,region_ids:f.scope==='specific'?f.st:[],knowledge_source_id:f.src||null,review_notes:f.notes||null,nutrient_codes:f.nuts,ranges:f.r.map((r,i)=>({status_code:r.s||null,min_value:r.a===''?null:+r.a,min_operator:r.ao||null,max_value:r.b===''?null:+r.b,max_operator:r.bo||null,light_override:r.lt||null,sort_order:i+1}))},null,2);
+}
+function toast(t){toastEl.textContent=t;toastEl.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>toastEl.style.display='none',3200)}
+const toastEl=$('toast');
+
+document.addEventListener('click',e=>{
+ const ex=e.target.closest('[data-ex]');if(ex){load(ex.dataset.ex);return}
+ const st=e.target.closest('[data-st]');if(st){const s=st.dataset.st;f.st=f.st.includes(s)?f.st.filter(x=>x!==s):[...f.st,s];renderAll();return}
+ const d=e.target.closest('[data-del]');if(d){f.r.splice(+d.dataset.del,1);renderAll();return}
+ if(e.target.id==='addR'){f.r.push(R('','','','',''));renderAll();ranges.querySelector('tr.r:last-of-type select')?.focus()}
+ if(e.target.id==='fillR'){const pr=P[f.p];if(!pr){toast('Choose a parameter first.');return}SETS[pr.s].filter(s=>!f.r.some(r=>r.s===s)).forEach(s=>f.r.push(R(s,'','','','')));renderAll()}
+ if(e.target.id==='save'){toast(`Saved ${code()} as Pending · Inactive. Verify and activate it from the list.`)}
+});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='fParam'){f.p=t.value;f.u='';f.b='';f.m='';f.r=f.r.filter(r=>!r.s||(P[f.p]&&SETS[P[f.p].s].includes(r.s)));f.nuts=P[f.p]&&P[f.p].nut?[P[f.p].nut]:[]}
+ else if(t.id==='fUnit')f.u=t.value;else if(t.id==='fBasis')f.b=t.value;else if(t.id==='fMethod')f.m=t.value;
+ else if(t.name==='scope'){f.scope=t.value;if(f.scope==='all')f.st=[]}
+ else if(t.dataset.nut){const c=t.dataset.nut;f.nuts=t.checked?[...f.nuts,c]:f.nuts.filter(x=>x!==c)}
+ else if(t.id==='fSrc')f.src=t.selectedIndex;
+ else if(t.dataset.k&&t.tagName==='SELECT'){f.r[+t.dataset.i][t.dataset.k]=t.value}
+ else return;
+ renderAll();
+});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.k&&t.tagName==='INPUT'){f.r[+t.dataset.i][t.dataset.k]=t.value;f.r.forEach((r,i)=>{const d=$('re'+i);if(d)d.textContent=rowErr(r).join(' ')});const v=validate();renderLine();renderTry();renderSummary(v);rangeMsgs.innerHTML=v.a.errs.map(x=>`<div class="note n-err">${esc(x)}</div>`).join('')+v.a.warns.map(x=>`<div class="note n-warn">${esc(x)}</div>`).join('');save.disabled=v.e.length>0;footSt.textContent=v.e.length?`${v.e.length} to fix: ${v.e[0]}`:'Ready to save'}
+ else if(t.id==='tryV')renderTry();
+ else if(t.id==='nutQ'){nutQv=t.value;renderNut()}
+ else if(t.id==='fNotes')f.notes=t.value;
+});
+load('nitrogen');
+}
+</script>
+</body>
+</html>

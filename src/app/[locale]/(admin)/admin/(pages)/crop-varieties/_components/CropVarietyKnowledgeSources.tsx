@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { useController, useWatch, type UseFormReturn } from "react-hook-form";
+import { useController, type UseFormReturn } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import { searchVarietyRelations } from "@/actions/admin/cropVarieties";
 import Input from "@/components/admin/form/input/InputField";
@@ -50,15 +50,6 @@ export default function CropVarietyKnowledgeSources({
 }) {
   const t = useTranslations("cropVarieties");
   const id = useId();
-  const active = useWatch({ control: form.control, name: "is_active" });
-  const minimum = useWatch({
-    control: form.control,
-    name: "maturity_days_min",
-  });
-  const maximum = useWatch({
-    control: form.control,
-    name: "maturity_days_max",
-  });
   const initialKey = JSON.stringify({ keyword: "", page: 1, attempt: 0 });
   const [search, setSearch] = useState({
     keyword: "",
@@ -77,20 +68,6 @@ export default function CropVarietyKnowledgeSources({
   const { field, fieldState } = useController({
     control: form.control,
     name: "knowledge_sources",
-    rules: {
-      validate: (selectedIds) =>
-        !active ||
-        (!minimum && !maximum) ||
-        selectedIds.some((sourceId) =>
-          knownSources.some(
-            (source) =>
-              source.id === sourceId &&
-              source.is_active === true &&
-              source.verification_status === "verified",
-          ),
-        ) ||
-        t("validation.source"),
-    },
   });
   const selectedIds = field.value;
   const current = result.key === requestKey ? result : undefined;
@@ -232,6 +209,7 @@ export default function CropVarietyKnowledgeSources({
                   if (event.target.checked) next.add(source.id);
                   else next.delete(source.id);
                   field.onChange([...next]);
+                  form.clearErrors("knowledge_sources");
                 }}
                 onBlur={field.onBlur}
                 aria-invalid={!!fieldState.error}

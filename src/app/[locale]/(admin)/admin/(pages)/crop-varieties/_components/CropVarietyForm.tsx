@@ -83,13 +83,18 @@ export default function CropVarietyForm({
     handleSubmit,
     setError,
     reset,
-    formState: { isSubmitting },
+    formState: { defaultValues, isSubmitting },
   } = form;
   async function submit(values: CropVarietyFormValues) {
     if (saving.current) return;
     saving.current = true;
     setFailure("");
     try {
+      const initialSourceIds = defaultValues?.knowledge_sources ?? [];
+      const selectedSourceIds = values.knowledge_sources;
+      const sourcesChanged =
+        selectedSourceIds.length !== initialSourceIds.length ||
+        selectedSourceIds.some((id) => !initialSourceIds.includes(id));
       const result = await saveCropVariety(variety?.id ?? null, {
         crop_id: Number(values.crop_id),
         slug: values.slug.trim(),
@@ -102,7 +107,9 @@ export default function CropVarietyForm({
           values.maturity_days_max === ""
             ? null
             : Number(values.maturity_days_max),
-        knowledge_sources: values.knowledge_sources,
+        ...((!variety || sourcesChanged) && {
+          knowledge_sources: selectedSourceIds,
+        }),
         is_active: values.is_active,
         translations: Object.fromEntries(
           locales
@@ -122,16 +129,14 @@ export default function CropVarietyForm({
         ),
       });
       if (!result.success || !result.data) {
+        const sourceErrors: string[] = [];
         for (const [field, messages] of Object.entries(result.errors ?? {})) {
           if (!messages[0]) continue;
           if (
             field === "knowledge_sources" ||
             field.startsWith("knowledge_sources.")
           ) {
-            setError("knowledge_sources", {
-              type: "server",
-              message: messages[0],
-            });
+            sourceErrors.push(...messages.filter(Boolean));
             continue;
           }
           switch (field) {
@@ -162,6 +167,12 @@ export default function CropVarietyForm({
                   });
               }
           }
+        }
+        if (sourceErrors.length > 0) {
+          setError("knowledge_sources", {
+            type: "server",
+            message: sourceErrors.join(" "),
+          });
         }
         const message = result.message || t("feedback.saveFailed");
         setFailure(message);

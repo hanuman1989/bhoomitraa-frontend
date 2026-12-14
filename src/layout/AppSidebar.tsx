@@ -106,6 +106,7 @@ const navItems: NavItem[] = [
       { key: "soilProblems", path: "/admin/soil-problems" },
       { key: "soilProblemRules", path: "/admin/soil-problem-rules" },
       { key: "soilTreatments", path: "/admin/soil-treatments" },
+      { key: "soilTestStandards", path: "/admin/soil-test-standards" },
     ],
   },
   {
