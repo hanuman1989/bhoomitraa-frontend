@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import {
   addSoilTestFiles,
-  confirmSoilTestExtraction,
   createSoilTestReport,
   getSoilTestHistory,
   getSoilTestReport,
@@ -13,8 +12,6 @@ import {
 } from "@/actions/account/farm-crop-timeline";
 import type {
   SoilTestCreateInput,
-  SoilTestExtractionConfirmData,
-  SoilTestExtractionConfirmRequest,
   SoilTestHistoryFilter,
   SoilTestReportDetail,
   SoilTestReportSummary,
@@ -100,11 +97,6 @@ export function useSoilTest(
     setProblem(null);
     setData(null);
     setReport(null);
-    setAttempt((count) => count + 1);
-  }
-
-  /** Loads the payload again while the screen stays, e.g. after leaving a report's reading. */
-  function refresh() {
     setAttempt((count) => count + 1);
   }
 
@@ -297,52 +289,10 @@ export function useSoilTest(
     return writeResults(() => saveSoilTestResults(activityId, reportId, input));
   }
 
-  /** Verify & Save of a reading: the values the farmer checked become the report's results. */
-  function confirmReading(
-    reportId: number,
-    input: SoilTestExtractionConfirmRequest,
-  ): Promise<ResultsOutcome> {
-    return writeConfirmation(reportId, () =>
-      confirmSoilTestExtraction(activityId, reportId, input),
-    );
-  }
-
-  async function writeConfirmation(
-    reportId: number,
-    request: () => Promise<ActionResult<SoilTestExtractionConfirmData>>,
-  ): Promise<ResultsOutcome> {
-    if (saving) return { saved: false };
-    setSaving(true);
-    setProblem(null);
-    try {
-      const result = await request();
-      if (!result.success || !result.data) {
-        showProblem(result);
-        return { saved: false, errors: result.errors };
-      }
-      const { report: confirmedReport } = result.data;
-      setReport(confirmedReport);
-      setData((current) =>
-        current?.displayed_report?.id === reportId
-          ? { ...current, displayed_report: confirmedReport }
-          : current,
-      );
-      if (history.items.length > 0) void loadHistory(history.filter);
-      toast.success(result.message || t("toast.resultsVerified"));
-      return { saved: true };
-    } catch {
-      setProblem({ message: t("saveFailed"), reload: false });
-      return { saved: false };
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return {
     data,
     loadError,
     reload,
-    refresh,
     report,
     reportError,
     openReport,
@@ -354,6 +304,5 @@ export function useSoilTest(
     uploadFiles,
     saveNewResults,
     saveCorrection,
-    confirmReading,
   };
 }

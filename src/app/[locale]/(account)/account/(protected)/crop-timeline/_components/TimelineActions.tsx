@@ -38,13 +38,7 @@ export interface TimelineActionsValue {
     onDeleted: () => void,
   ) => void;
   reschedule: (activity: TimelineActivity) => void;
-  /**
-   * Opens the crop's current soil report (See full report): in the crop's
-   * first Soil Assessment, or on its own over this activity's Soil Test when
-   * the crop has no Soil Assessment.
-   */
-  soilReport: (activity: TimelineActivity, cropCycleId?: number | null) => void;
-  /** Opens a smart action; `view` opens Soil Assessment on a report or its history. */
+  /** Opens a smart action; `view` opens Soil Assessment on its history. */
   smartAction: (
     activity: TimelineActivity,
     action: TimelineSmartAction,

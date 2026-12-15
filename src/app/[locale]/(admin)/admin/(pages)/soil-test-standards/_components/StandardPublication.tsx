@@ -22,9 +22,6 @@ export default function StandardPublication({
         </div>
         <div>
           <Switch label={t("active")} checked={active} disabled />
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            {t("publication.activeHelp")}
-          </p>
         </div>
       </div>
       <p className="text-xs leading-5 text-gray-500 dark:text-gray-400">

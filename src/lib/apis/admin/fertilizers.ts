@@ -6,12 +6,18 @@ import type {
   Fertilizer,
   FertilizerBasicPayload,
   FertilizerTranslation,
+  FertilizerNutrientOptions,
   FertilizerNutrientsPayload,
   FertilizersResponse,
 } from "@/types/admin/fertilizer";
 
 const endpoint = "/admin/fertilizers";
 export const fertilizersAPI = {
+  /** The nutrient list and its groups, with labels in the request locale. */
+  nutrientOptions: () =>
+    apiRequest<ApiResponse<FertilizerNutrientOptions>>(
+      "/admin/nutrients/options",
+    ),
   list: (params: ApiParams = {}) =>
     apiRequest<FertilizersResponse>(endpoint, { params }),
   show: (id: number) =>

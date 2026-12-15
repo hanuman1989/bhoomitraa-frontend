@@ -1,9 +1,7 @@
 "use client";
 import { useId } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowRightIcon } from "@/icons";
 import type { SoilReportSummary } from "@/types/account/cropTimeline";
-import { cropButton, cropPrimary } from "../../../crops/_components/CropUi";
 import SoilReportCounts from "./SoilReportCounts";
 import { useReportText } from "./soilReportText";
 
@@ -15,22 +13,15 @@ const dots = {
 /**
  * A soil report at a glance, the same everywhere the summary appears. `full`
  * (the timeline): title, what it is made from, the three counts, up to three
- * problems, the new-information line and See full report. `compact` (the
- * Soil Assessment dialog, history rows, finalize): the same without the
- * problems. A report not created yet (`missing`) offers Create report.
+ * problems and the new-information line. `compact`: the same without the
+ * problems. A report not created yet (`missing`) says so.
  */
 export default function SoilReportSummaryCard({
   summary,
   variant,
-  onView,
-  onCreate,
 }: {
   summary: SoilReportSummary;
   variant: "full" | "compact";
-  /** See full report; shown when a report exists. */
-  onView?: () => void;
-  /** Create report; shown when the report is missing and can be created. */
-  onCreate?: () => void;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilReport");
   const text = useReportText();
@@ -93,30 +84,6 @@ export default function SoilReportSummaryCard({
           {t("newerEvidence")}
         </p>
       )}
-      {missing
-        ? summary.can_create &&
-          onCreate && (
-            <button
-              type="button"
-              onClick={onCreate}
-              className={`${full ? cropPrimary : cropButton} min-h-12 w-full`}
-            >
-              {t("createReport")}
-            </button>
-          )
-        : onView && (
-            <button
-              type="button"
-              onClick={onView}
-              className={`${cropPrimary} min-h-12 w-full`}
-            >
-              {t("seeFullReport")}
-              <ArrowRightIcon
-                aria-hidden="true"
-                className="size-4 rtl:rotate-180"
-              />
-            </button>
-          )}
     </section>
   );
 }

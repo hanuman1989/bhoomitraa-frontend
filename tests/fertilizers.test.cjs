@@ -79,7 +79,7 @@ const nutrients = [
     content_unit_code: "percent_ww",
   },
 ];
-// The nutrient options as GET /admin/fertilizer-recommendations/options returns them:
+// The nutrient options as GET /admin/nutrients/options returns them:
 // codes in the backend's code order, with the group order given separately.
 const nutrientGroupOf = {
   N: "primary",
@@ -1329,11 +1329,7 @@ test("editor loads one saved product, nutrient options only for composition, unr
           calls.push(["review", id]);
           return { status: true, data: record };
         },
-      },
-    },
-    "@/lib/apis/admin/fertilizerRecommendations": {
-      fertilizerRecommendationsAPI: {
-        options: async () => {
+        nutrientOptions: async () => {
           calls.push(["nutrientOptions"]);
           return optionsResponse;
         },

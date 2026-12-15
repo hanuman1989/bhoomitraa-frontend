@@ -88,7 +88,7 @@ type DialogState =
       kind: "smart";
       activity: TimelineActivity;
       action: TimelineSmartAction;
-      /** Soil Assessment: opens on a soil report or the history. */
+      /** Soil Assessment: opens on the history. */
       view?: SoilAssessmentStartView;
       /** The action that opened this one; it opens again after this one saves. */
       returnTo?: { activity: TimelineActivity; action: TimelineSmartAction };
@@ -109,17 +109,6 @@ function timelineEntries(sections: TimelineSection[]): TimelineEntry[] {
   return sections.flatMap((section) =>
     section.activities.map((activity) => ({ section, activity })),
   );
-}
-
-/** The Soil Assessment that shows the crop's soil report: the first in the timeline. */
-function soilReportAction(sections: TimelineSection[]) {
-  for (const { activity } of timelineEntries(sections)) {
-    const action = activity.smart_actions.find(
-      (item) => item.key === "soil_assessment",
-    );
-    if (action) return { activity, action };
-  }
-  return null;
 }
 
 /** The farmer's current work: the earliest In progress activity, else the first due one. */
@@ -534,28 +523,6 @@ export default function CropTimeline({
     return next;
   };
 
-  /**
-   * The crop's current soil report, always from the crop route: shown in the
-   * crop's first Soil Assessment, else on its own over this activity's Soil
-   * Test (no Soil Assessment to show it in).
-   */
-  function openSoilReport(
-    activity: TimelineActivity,
-    cropCycleId?: number | null,
-  ) {
-    const view = {
-      screen: "current" as const,
-      ...(cropCycleId ? { cropCycleId } : {}),
-    };
-    const host = soilReportAction(data.sections);
-    if (host) return setDialog({ kind: "smart", ...host, view });
-    const soilTest = activity.smart_actions.find(
-      (item) => item.key === "soil_test",
-    );
-    if (soilTest)
-      setDialog({ kind: "smart", activity, action: soilTest, view });
-  }
-
   const actions: TimelineActionsValue = {
     editable: data.editable,
     busyId,
@@ -587,7 +554,6 @@ export default function CropTimeline({
     askDeletePhoto: (activity, photo, onDeleted) =>
       setDialog({ kind: "deletePhoto", activity, photo, onDeleted }),
     reschedule: (activity) => setDialog({ kind: "reschedule", activity }),
-    soilReport: openSoilReport,
     smartAction: (activity, action, view) =>
       setDialog({ kind: "smart", activity, action, view }),
   };
@@ -605,7 +571,6 @@ export default function CropTimeline({
     () => currentEntry(timelineEntries(data.sections)),
     [data.sections],
   );
-  const soilReport = soilReportAction(data.sections);
 
   /** Shows the current activity: clears filters that hide it, opens it, scrolls and highlights it. */
   function goToCurrent() {
@@ -912,14 +877,6 @@ export default function CropTimeline({
           initialView={dialog.view}
           onClose={() => setDialog(null)}
           onRefresh={() => void reloadTimeline()}
-          onViewSoilReport={
-            soilReport ||
-            dialog.activity.smart_actions.some(
-              (item) => item.key === "soil_test",
-            )
-              ? () => openSoilReport(dialog.activity)
-              : undefined
-          }
           onEditCrop={() => {
             setDialog(null);
             setEditingCrop(true);

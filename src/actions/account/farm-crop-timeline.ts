@@ -29,15 +29,9 @@ import type {
   SoilAssessmentStepInput,
   SoilAssessmentTarget,
   SoilField,
-  SoilHealthReportTarget,
   SoilHistoryPage,
   SoilQuestionHistoryRow,
-  SoilReport,
   SoilTestCreateInput,
-  SoilTestExtractionConfirmData,
-  SoilTestExtractionConfirmRequest,
-  SoilTestExtractionStart,
-  SoilTestExtractionState,
   SoilTestHistoryFilter,
   SoilTestReportDetail,
   SoilTestReportSummary,
@@ -64,9 +58,6 @@ type FallbackKey =
   | "smartActions.cropDetails.loadFailed"
   | "smartActions.soilAssessment.loadFailed"
   | "smartActions.soilAssessment.saveFailed"
-  | "smartActions.soilReport.loadFailed"
-  | "smartActions.soilReport.createFailed"
-  | "smartActions.soilReport.updateFailed"
   | "smartActions.sowingMethod.loadFailed"
   | "smartActions.sowingMethod.saveFailed"
   | "smartActions.fieldLayout.loadFailed"
@@ -744,127 +735,6 @@ export async function getSoilAssessmentHistoryItem(
   );
 }
 
-/**
- * The soil report of a saved assessment, for an activity or a whole farm.
- * `missing`: the assessment has no report yet (404), so the screen offers
- * Create report instead of Retry.
- */
-export async function getSoilReport(
-  target: SoilAssessmentTarget,
-  assessmentId: number,
-): Promise<ActionResult<SoilReport> & { missing?: boolean }> {
-  const fallback = "smartActions.soilReport.loadFailed";
-  if (!validId(assessmentId)) return rejected(fallback);
-  let missing = false;
-  const result = await soilRun(
-    target,
-    async () => {
-      try {
-        return await accountCropTimelineAPI.soilReport(target, assessmentId);
-      } catch (error) {
-        missing = error instanceof ApiError && error.status === 404;
-        throw error;
-      }
-    },
-    fallback,
-  );
-  return missing ? { ...result, missing } : result;
-}
-
-/**
- * Creates the missing report of a saved assessment (Create report, Try
- * again). The backend returns the existing report when there already is one.
- */
-export async function generateSoilReport(
-  target: SoilAssessmentTarget,
-  assessmentId: number,
-): Promise<ActionResult<SoilReport>> {
-  const fallback = "smartActions.soilReport.createFailed";
-  if (!validId(assessmentId)) return rejected(fallback);
-  return soilRun(
-    target,
-    () => accountCropTimelineAPI.generateSoilReport(target, assessmentId),
-    fallback,
-  );
-}
-
-/**
- * Sends an Update report request through `send`. The message says whether
- * the report changed. Too many updates (429) get their own message: wait a
- * minute and try again.
- */
-async function updateReport(
-  send: (
-    request: () => Promise<ApiResponse<SoilReport>>,
-  ) => Promise<ActionResult<SoilReport>>,
-  request: () => Promise<ApiResponse<SoilReport>>,
-): Promise<ActionResult<SoilReport>> {
-  let throttled = false;
-  const result = await send(async () => {
-    try {
-      return await request();
-    } catch (error) {
-      throttled = error instanceof ApiError && error.status === 429;
-      throw error;
-    }
-  });
-  if (!throttled) return result;
-  const t = await getTranslations("farmerCropTimeline");
-  return {
-    success: false,
-    message: t("smartActions.soilReport.updateThrottled"),
-  };
-}
-
-/** Update report: rebuilds a saved assessment's report from the same answers. */
-export async function regenerateSoilReport(
-  target: SoilAssessmentTarget,
-  assessmentId: number,
-): Promise<ActionResult<SoilReport>> {
-  const fallback = "smartActions.soilReport.updateFailed";
-  if (!validId(assessmentId)) return rejected(fallback);
-  return updateReport(
-    (request) => soilRun(target, request, fallback),
-    () => accountCropTimelineAPI.regenerateSoilReport(target, assessmentId),
-  );
-}
-
-/** Runs a soil health report request once the target is a crop or a farm with a valid id. */
-function healthRun<T>(
-  target: SoilHealthReportTarget,
-  request: () => Promise<ApiResponse<T>>,
-  fallbackKey: FallbackKey,
-): Promise<ActionResult<T>> {
-  if (target?.type !== "crop" && target?.type !== "farm")
-    return rejected(fallbackKey);
-  return run(target.id, request, fallbackKey);
-}
-
-/**
- * A crop's or farm's current soil health report: saved (its own latest
- * assessment's) or built now from the latest information (`live`).
- */
-export async function getSoilHealthReport(
-  target: SoilHealthReportTarget,
-): Promise<ActionResult<SoilReport>> {
-  return healthRun(
-    target,
-    () => accountCropTimelineAPI.soilHealthReport(target),
-    "smartActions.soilReport.loadFailed",
-  );
-}
-
-/** Update report on a crop's or farm's current report (a saved one; a live one never changes). */
-export async function updateSoilHealthReport(
-  target: SoilHealthReportTarget,
-): Promise<ActionResult<SoilReport>> {
-  const fallback = "smartActions.soilReport.updateFailed";
-  return updateReport(
-    (request) => healthRun(target, request, fallback),
-    () => accountCropTimelineAPI.updateSoilHealthReport(target),
-  );
-}
-
 export async function deleteActivityNote(
   noteId: number,
 ): Promise<ActionResult<ActivityMutationData>> {
@@ -970,57 +840,6 @@ export async function addSoilTestFiles(
         reportId,
         data,
         idempotencyKey,
-      ),
-    soilTestSave,
-  );
-}
-
-/** The reading of a report, for the loader's polling and for resuming. It never starts a reading. */
-export async function getSoilTestExtraction(
-  activityId: number,
-  reportId: number,
-): Promise<ActionResult<SoilTestExtractionState>> {
-  if (!validId(reportId)) return rejected(soilTestLoad);
-  return run(
-    activityId,
-    () => accountCropTimelineAPI.soilTestExtraction(activityId, reportId),
-    soilTestLoad,
-  );
-}
-
-/** Reads a saved report on the farmer's request, or tries again after a failure. */
-export async function startSoilTestExtraction(
-  activityId: number,
-  reportId: number,
-): Promise<ActionResult<SoilTestExtractionStart>> {
-  if (!validId(reportId)) return rejected(soilTestSave);
-  return run(
-    activityId,
-    () => accountCropTimelineAPI.startSoilTestExtraction(activityId, reportId),
-    soilTestSave,
-  );
-}
-
-/** Verify & Save: the values the farmer checked become the report's results. */
-export async function confirmSoilTestExtraction(
-  activityId: number,
-  reportId: number,
-  input: SoilTestExtractionConfirmRequest,
-): Promise<ActionResult<SoilTestExtractionConfirmData>> {
-  const codes = Object.keys(input.results);
-  if (
-    !validId(reportId) ||
-    !photoIdPattern.test(input.attempt_id) ||
-    !codes.every((code) => parameterCode.test(code))
-  )
-    return rejected(soilTestSave);
-  return run(
-    activityId,
-    () =>
-      accountCropTimelineAPI.confirmSoilTestExtraction(
-        activityId,
-        reportId,
-        input,
       ),
     soilTestSave,
   );

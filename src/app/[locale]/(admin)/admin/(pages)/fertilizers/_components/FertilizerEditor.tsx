@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { redirect } from "@/i18n/navigation";
 import { requireAdmin } from "@/lib/auth/dal";
 import { fertilizersAPI } from "@/lib/apis/admin/fertilizers";
-import { fertilizerRecommendationsAPI } from "@/lib/apis/admin/fertilizerRecommendations";
 import {
   getTimelineOptions,
   getTimelineSelections,
@@ -61,7 +60,7 @@ export default async function FertilizerEditor({
     } else if (current !== 1) notFound();
     if (!viewOnly && current === 2) {
       // The nutrient list and its groups come from the backend options.
-      const options = await fertilizerRecommendationsAPI.options();
+      const options = await fertilizersAPI.nutrientOptions();
       if (
         !options.status ||
         !Array.isArray(options.data?.nutrient_codes) ||

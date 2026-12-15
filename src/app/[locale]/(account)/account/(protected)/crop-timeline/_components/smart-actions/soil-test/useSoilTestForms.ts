@@ -2,23 +2,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type {
-  SoilTestExtractionCandidate,
-  SoilTestExtractionMetadata,
   SoilTestParameter,
   SoilTestReportDetail,
 } from "@/types/account/cropTimeline";
 import {
   blankDrafts,
-  detailsErrors,
-  detailsFromReading,
-  draftsFromReading,
   draftsFromReport,
   filledCount,
   hasChanges,
   hasMoreValues,
   resultErrors,
   reviewedResults,
-  type ReportDetailsDraft,
   type ResultDraft,
   type ResultDrafts,
 } from "../../../../_components/smart-actions/soil-test/soilTestForm";
@@ -120,8 +114,8 @@ export function useUploadForm() {
 /**
  * The results form: the values being typed (`drafts`), the values it started
  * from (`saved`), what Confirm & Save sends for a saved report (`review`),
- * and the 422 errors per parameter. The same form enters a new report,
- * corrects a saved one and reviews the values read from a report.
+ * and the 422 errors per parameter. The same form enters a new report and
+ * corrects a saved one.
  */
 export function useResultsForm() {
   const [drafts, setDrafts] = useState<ResultDrafts>({});
@@ -154,23 +148,6 @@ export function useResultsForm() {
     begin(initial, hasMoreValues(parameters, initial));
   }
 
-  /**
-   * Starts the review: the values read from the report. More Parameters opens
-   * when anything was read there, even a value that could not be read clearly.
-   */
-  function startReading(
-    parameters: SoilTestParameter[],
-    candidates: SoilTestExtractionCandidate[],
-  ) {
-    const read = new Set(candidates.map((item) => item.parameter_code));
-    begin(
-      draftsFromReading(parameters, candidates),
-      parameters.some(
-        (parameter) => parameter.group === "more" && read.has(parameter.code),
-      ),
-    );
-  }
-
   function change(code: string, draft: ResultDraft) {
     setDrafts((current) => ({ ...current, [code]: draft }));
   }
@@ -191,54 +168,10 @@ export function useResultsForm() {
     formError,
     key,
     start,
-    startReading,
     change,
     failed,
     review: reviewedResults(saved, drafts),
     filled: filledCount(drafts),
     dirty: hasChanges(saved, drafts),
-  };
-}
-
-/**
- * The report details of the review form: what the reading found, folded away
- * and editable, with 422 errors per detail. A failed save opens the fold so
- * its errors are seen.
- */
-export function useReviewDetails() {
-  const [details, setDetails] = useState(() => detailsFromReading(null));
-  const [initial, setInitial] = useState(details);
-  const [open, setOpen] = useState(false);
-  const [errors, setErrors] = useState<
-    Partial<Record<keyof ReportDetailsDraft, string>>
-  >({});
-
-  function start(metadata: SoilTestExtractionMetadata | null) {
-    const read = detailsFromReading(metadata);
-    setDetails(read);
-    setInitial(read);
-    setOpen(false);
-    setErrors({});
-  }
-
-  function failed(fieldErrors?: Record<string, string[]>) {
-    const next = detailsErrors(fieldErrors);
-    setErrors(next);
-    if (Object.values(next).some(Boolean)) setOpen(true);
-  }
-
-  return {
-    details,
-    setDetails,
-    open,
-    toggle: () => setOpen((value) => !value),
-    errors,
-    start,
-    failed,
-    /** The reading found at least one detail. */
-    fromReport: Object.values(initial).some(Boolean),
-    dirty: (Object.keys(details) as (keyof ReportDetailsDraft)[]).some(
-      (key) => details[key] !== initial[key],
-    ),
   };
 }

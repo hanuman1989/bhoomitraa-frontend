@@ -1148,32 +1148,32 @@ test("the dialog chooses each screen's title and size, and reads files only thro
   );
 });
 
-test("after values are saved, the summary offers View updated report when the timeline can show the report", () => {
+test("saving pages or values returns to the summary; nothing reads the report or opens a soil report", () => {
   const dialog = fs.readFileSync(
     timeline + "SoilTestSmartActionDialog.tsx",
     "utf8",
   );
-  // Both saves of values mark them saved: the results form and a reading's review.
-  assert.equal(dialog.match(/setResultsSaved\(true\)/g).length, 2);
-  for (const name of ["confirmReview", "saveResults"]) {
+  for (const name of ["saveUpload", "saveResults"]) {
     const start = dialog.indexOf(`async function ${name}(`);
     const rest = dialog.slice(start);
     const body = rest.slice(0, rest.search(/\r?\n {2}\}\r?\n/));
     assert.ok(start > 0 && body.length > 0, name);
-    assert.match(body, /setResultsSaved\(true\);\s*home\(\);/, name);
+    assert.match(body, /home\(\);/, name);
   }
-  // Pages alone change no value, so an upload offers nothing.
-  const upload = dialog.slice(
-    dialog.indexOf("async function saveUpload("),
-    dialog.indexOf("async function saveResults("),
-  );
-  assert.doesNotMatch(upload, /setResultsSaved/);
-  // Only with somewhere to open the report: the timeline's Soil Assessment, or the report below.
-  assert.match(dialog, /\{resultsSaved && onViewSoilReport && \(/);
-  assert.match(
+  // Report reading, its screens and the soil report link are gone.
+  assert.doesNotMatch(
     dialog,
-    /onClick=\{onViewSoilReport\}[\s\S]{0,200}\{t\("viewUpdatedReport"\)\}/,
+    /extraction|useSoilTestExtraction|onViewSoilReport|viewUpdatedReport|resultsSaved|confirmReview/,
   );
+  assert.equal(fs.existsSync(timeline + "useSoilTestExtraction.ts"), false);
+  for (const file of [
+    "SoilTestCandidateHint.tsx",
+    "SoilTestExtractionFailed.tsx",
+    "SoilTestExtractionProgress.tsx",
+    "SoilTestReviewIntro.tsx",
+    "SoilTestReviewDetails.tsx",
+  ])
+    assert.equal(fs.existsSync(shared + file), false, file);
 });
 
 test("English and Hindi Soil Test messages have the same keys and placeholders, and every key used exists", () => {

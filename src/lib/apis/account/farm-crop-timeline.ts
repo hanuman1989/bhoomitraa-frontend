@@ -30,13 +30,7 @@ import type {
   SoilAssessmentStepInput,
   SoilAssessmentTarget,
   SoilField,
-  SoilHealthReportTarget,
   SoilQuestionHistoryRow,
-  SoilReport,
-  SoilTestExtractionConfirmData,
-  SoilTestExtractionConfirmRequest,
-  SoilTestExtractionStart,
-  SoilTestExtractionState,
   SoilTestHistoryFilter,
   SoilTestReportDetail,
   SoilTestReportSummary,
@@ -64,8 +58,6 @@ const soilDraft = (target: SoilAssessmentTarget, draftId: number) =>
   `${soil(target)}/drafts/${draftId}`;
 const soilTest = (activityId: number) =>
   `/account/crop-activities/${activityId}/smart-actions/soil-test`;
-const soilHealthReport = (target: SoilHealthReportTarget) =>
-  `/account/${target.type === "farm" ? "farms" : "farm-crops"}/${target.id}/soil-health-report`;
 
 export const accountCropTimelineAPI = {
   photoImage: (photoId: number) =>
@@ -281,45 +273,6 @@ export const accountCropTimelineAPI = {
       `${soil(target)}/history/${assessmentId}`,
       { audience: "web" },
     ),
-  /** A saved assessment's soil report; 404 while it has none. */
-  soilReport: (target: SoilAssessmentTarget, assessmentId: number) =>
-    apiRequest<ApiResponse<SoilReport>>(
-      `${soil(target)}/history/${assessmentId}/report`,
-      { audience: "web" },
-    ),
-  /** Builds a missing report (201) or returns the existing one (200). */
-  generateSoilReport: (target: SoilAssessmentTarget, assessmentId: number) =>
-    apiRequest<ApiResponse<SoilReport>>(
-      `${soil(target)}/history/${assessmentId}/report`,
-      { method: "POST", audience: "web" },
-    ),
-  /**
-   * Update report: rebuilds the report from the same answers. A new version
-   * (201) or, when nothing changed, the current one (200); 429 over the limit.
-   */
-  regenerateSoilReport: (target: SoilAssessmentTarget, assessmentId: number) =>
-    apiRequest<ApiResponse<SoilReport>>(
-      `${soil(target)}/history/${assessmentId}/report/regenerate`,
-      { method: "POST", audience: "web" },
-    ),
-  /**
-   * A crop's or farm's current soil health report: the saved report of its
-   * own latest assessment, or one built now (`live`). Never 404 for an owned
-   * crop or farm.
-   */
-  soilHealthReport: (target: SoilHealthReportTarget) =>
-    apiRequest<ApiResponse<SoilReport>>(soilHealthReport(target), {
-      audience: "web",
-    }),
-  /**
-   * Update report on the current report: a new saved version (201), or the
-   * same report when nothing changed or it is live (200); 429 over the limit.
-   */
-  updateSoilHealthReport: (target: SoilHealthReportTarget) =>
-    apiRequest<ApiResponse<SoilReport>>(soilHealthReport(target), {
-      method: "POST",
-      audience: "web",
-    }),
   soilTest: (activityId: number) =>
     apiRequest<ApiResponse<SoilTestSmartAction>>(soilTest(activityId), {
       audience: "web",
@@ -365,28 +318,6 @@ export const accountCropTimelineAPI = {
     apiRequest<ApiResponse<SoilTestSaveData>>(
       `${soilTest(activityId)}/reports/${reportId}/files`,
       { audience: "web", method: "POST", data, idempotencyKey },
-    ),
-  /** The reading of a report, for polling; reading it never starts work. */
-  soilTestExtraction: (activityId: number, reportId: number) =>
-    apiRequest<ApiResponse<SoilTestExtractionState>>(
-      `${soilTest(activityId)}/reports/${reportId}/extraction`,
-      { audience: "web" },
-    ),
-  /** Reads a saved report on request, or tries again after a failure (202). */
-  startSoilTestExtraction: (activityId: number, reportId: number) =>
-    apiRequest<ApiResponse<SoilTestExtractionStart>>(
-      `${soilTest(activityId)}/reports/${reportId}/extraction`,
-      { audience: "web", method: "POST" },
-    ),
-  /** Verify & Save: the checked values become the report's results. */
-  confirmSoilTestExtraction: (
-    activityId: number,
-    reportId: number,
-    data: SoilTestExtractionConfirmRequest,
-  ) =>
-    apiRequest<ApiResponse<SoilTestExtractionConfirmData>>(
-      `${soilTest(activityId)}/reports/${reportId}/extraction/confirm`,
-      { audience: "web", method: "POST", data },
     ),
   /** A private report file, streamed for the authenticated file route. */
   soilTestFile: (activityId: number, reportId: number, fileId: string) =>
