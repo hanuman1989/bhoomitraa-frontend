@@ -485,7 +485,7 @@ function photoGalleryHarness(photos, locale = "en") {
   const messages = require(`../src/messages/${locale}.json`);
   const translate = (namespace) =>
     createTranslator({ locale, messages, namespace });
-  const module = load(
+  const loaded = load(
     feature + "activity-configuration/ActivityPhotos.tsx",
     {
       react: runtime.react,
@@ -505,9 +505,9 @@ function photoGalleryHarness(photos, locale = "en") {
   return {
     runtime,
     requests,
-    ImageComponent: module.PhotoImage,
+    ImageComponent: loaded.PhotoImage,
     render: (extra = {}) =>
-      runtime.render(module.default, {
+      runtime.render(loaded.default, {
         photos,
         status: "completed",
         disabled: false,

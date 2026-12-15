@@ -19,7 +19,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [themeMode, setThemeModeState] = useState<ThemeMode>("light");
-  const [theme, setTheme] = useState<ResolvedTheme>("light");
+  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>("light");
+  const theme: ResolvedTheme = themeMode === "auto" ? systemTheme : themeMode;
   const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
@@ -30,6 +31,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
     ) as ResolvedTheme | null;
     const initialMode = savedMode || (legacySavedTheme as ThemeMode) || "light";
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading localStorage during render would cause a server/client mismatch on first render
     setThemeModeState(initialMode);
     setIsInitialized(true);
   }, []);
@@ -39,23 +41,19 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
 
     localStorage.setItem("theme-mode", themeMode);
 
-    if (themeMode === "auto") {
-      const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    if (themeMode !== "auto") return;
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
-      const handleChange = () => {
-        const resolved = mediaQuery.matches ? "dark" : "light";
-        setTheme(resolved);
-      };
+    const handleChange = () => {
+      setSystemTheme(mediaQuery.matches ? "dark" : "light");
+    };
 
-      handleChange();
+    handleChange();
 
-      mediaQuery.addEventListener("change", handleChange);
-      return () => {
-        mediaQuery.removeEventListener("change", handleChange);
-      };
-    } else {
-      setTheme(themeMode as ResolvedTheme);
-    }
+    mediaQuery.addEventListener("change", handleChange);
+    return () => {
+      mediaQuery.removeEventListener("change", handleChange);
+    };
   }, [themeMode, isInitialized]);
 
   useEffect(() => {

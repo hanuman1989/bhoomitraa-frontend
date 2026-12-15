@@ -346,7 +346,7 @@ test("district options are active-only, district-only, searchable and paginated 
     {
       keyword: "Jaipur",
       page: 2,
-      per_page: 20,
+      per_page: 30,
       region_type: "district",
       is_active: 1,
     },

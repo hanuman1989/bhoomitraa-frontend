@@ -15,7 +15,7 @@ const viewAlias =
   "@/app/[locale]/(account)/account/(protected)/_components/mapViewport";
 const clone = (value) => JSON.parse(JSON.stringify(value));
 function load(file, dependencies = {}, globals = {}) {
-  const module = { exports: {} };
+  const loaded = { exports: {} };
   vm.runInNewContext(
     ts.transpileModule(fs.readFileSync(file, "utf8"), {
       compilerOptions: {
@@ -26,8 +26,8 @@ function load(file, dependencies = {}, globals = {}) {
       },
     }).outputText,
     {
-      module,
-      exports: module.exports,
+      module: loaded,
+      exports: loaded.exports,
       ...globals,
       require(name) {
         if (name === "react/jsx-runtime") return jsx;
@@ -36,7 +36,7 @@ function load(file, dependencies = {}, globals = {}) {
       },
     },
   );
-  return module.exports;
+  return loaded.exports;
 }
 const geometry = load(base + "farmGeometry.ts");
 const viewport = load(base + "mapViewport.ts", {
