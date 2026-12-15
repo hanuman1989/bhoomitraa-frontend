@@ -4725,7 +4725,6 @@
         "removeFile": "Remove {name}",
         "fileType": "Upload a JPG, PNG or WebP photo, or a PDF.",
         "fileSize": "The file may not be larger than {max} MB.",
-        "fileLimit": "A report can have up to {max} files.",
         "moreDetails": "More details (optional)",
         "testDate": "Test date",
         "laboratory": "Laboratory name",
@@ -4744,13 +4743,9 @@
         "valueLabel": "{parameter} value",
         "unitLabel": "{parameter} unit",
         "unitNotKnown": "Unit not known",
-        "basisToggle": "Reported as",
-        "basisLabel": "{parameter} reported as",
-        "basisNotStated": "Not stated",
         "moreParameters": "More Parameters",
         "moreParametersOther": "अधिक पैरामीटर",
         "fewerParameters": "Fewer Parameters",
-        "saveResults": "Save Results",
         "skipForNow": "Skip for now",
         "back": "Back",
         "cancel": "Cancel",
@@ -6136,7 +6131,7 @@
       "method": "Test method",
       "select": "Select",
       "selectFirst": "Select parameter first",
-      "methodHelp": "Needed to verify. Lab reports are matched by this method and its aliases."
+      "methodHelp": "Needed to verify."
     },
     "region": {
       "title": "Applicability",
@@ -6183,12 +6178,12 @@
         "duplicate": "This level is used twice."
       },
       "preview": "Preview",
-      "previewHint": "Striped space = no level. A farmer with a value there sees 'Ask expert'.",
+      "previewHint": "Striped space = no level.",
       "previewEmpty": "Valid ranges appear here.",
       "overlap": "{first} and {second} overlap. A value there would get two levels.",
       "tryValue": "Try a value",
       "tryPlaceholder": "Enter a value",
-      "unclassified": "Unclassified: no level (farmer sees 'Ask expert')",
+      "unclassified": "Unclassified: no level",
       "twoLevels": "Two levels: ranges overlap",
       "gaps": "Gaps (values here get no level): {list}",
       "gapSegment": "No level: {from}–{to}",
@@ -6208,13 +6203,13 @@
       "chooseParameter": "Choose a parameter first.",
       "soilCondition": "{parameter} is a soil condition, not a nutrient. It is never linked to fertilizer quantities.",
       "noneLinked": "No fertilizer nutrient is linked to this standard.",
-      "mismatch": "{code} is not this parameter's own nutrient ({expected}). Levels of this standard would choose {code} quantities. Check this with your expert.",
+      "mismatch": "{code} is not this parameter's own nutrient ({expected}). Check this with your expert.",
       "panel": "Related Nutrients",
       "search": "Search nutrients",
       "selected": "Selected nutrients ({count})",
       "matches": "Matches this parameter",
       "noResults": "No nutrient found.",
-      "note": "Fertilizers are not chosen here. Products that supply a linked nutrient are suggested to farmers automatically from the fertilizer master."
+      "note": "Fertilizers are not chosen here."
     },
     "source": {
       "title": "Scientific Source",

@@ -1,3 +1,5 @@
+Removed on 15 Dec 2026; kept as reference for the rebuild.
+
 # Farmer Soil Report — Backend Implementation (moved)
 
 This file held the first (v1) backend contract. It no longer matches the API: reports now have versions, live reports, soil-test evidence, the 8 sections and fertilizer guidance.

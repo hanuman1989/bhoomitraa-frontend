@@ -142,6 +142,15 @@ const options = {
   ],
   statuses,
   lights: ["red", "amber", "green", "grey"],
+  scientific_fields: [
+    "unit_code",
+    "reporting_basis",
+    "test_method",
+    "region_scope",
+    "region_ids",
+    "nutrient_codes",
+    "ranges",
+  ],
   region_scopes: ["all", "specific"],
   states: [
     { id: 12, name: "Rajasthan" },
@@ -1071,14 +1080,35 @@ test("scientificChange covers ranges (light included), method, unit, basis, regi
     { region_ids: [null, true] },
     { nutrient_codes: [true] },
   ])
-    assert.equal(form.scientificChange(dirty), true, JSON.stringify(dirty));
+    assert.equal(
+      form.scientificChange(dirty, options.scientific_fields),
+      true,
+      JSON.stringify(dirty),
+    );
   for (const dirty of [
     {},
     { review_notes: true },
     { knowledge_source: { id: true } },
     { ranges: [null, {}] },
   ])
-    assert.equal(form.scientificChange(dirty), false, JSON.stringify(dirty));
+    assert.equal(
+      form.scientificChange(dirty, options.scientific_fields),
+      false,
+      JSON.stringify(dirty),
+    );
+  // The list is the API's, not a copy in the form.
+  assert.equal(form.scientificChange({ unit_code: true }, ["ranges"]), false);
+});
+
+test("a row shows its override, else its level's default light, else grey", () => {
+  const low = { status_code: "low", light_override: "" };
+  assert.equal(form.defaultLight("low", statuses), "red");
+  assert.equal(form.rowLight(low, statuses), "red");
+  assert.equal(
+    form.rowLight({ ...low, light_override: "green" }, statuses),
+    "green",
+  );
+  assert.equal(form.defaultLight("", statuses), "grey");
 });
 
 function serviceHarness(responses = []) {

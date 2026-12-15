@@ -107,7 +107,7 @@ export default function SoilTestStandardForm({
     if (
       saved &&
       (saved.is_verified || saved.is_active) &&
-      scientificChange(dirtyFields)
+      scientificChange(dirtyFields, options.scientific_fields)
     ) {
       setConfirming(values);
       return;

@@ -83,6 +83,8 @@ export interface SoilTestStandardOptions {
   methods: SoilTestOption[];
   statuses: SoilTestStatusOption[];
   lights: SoilTestLight[];
+  /** Fields whose change makes Laravel reset Verified and Active. Notes and source are not among them. */
+  scientific_fields: (keyof SoilTestStandardFormValues)[];
   region_scopes: SoilTestRegionScope[];
   states: { id: number; name: string }[];
   nutrients: SoilTestOption[];
