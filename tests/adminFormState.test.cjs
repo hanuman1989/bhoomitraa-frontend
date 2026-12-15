@@ -209,6 +209,7 @@ function formHarness(component, props, actions, languages = defaultLanguages) {
     fieldErrors,
     render,
     values: () => clone(values),
+    rule: (field) => rules.get(field),
     fill(next) {
       values = clone(next);
     },
@@ -1166,6 +1167,28 @@ test("Admin Users and password forms close on success and release their submissi
   assert.equal(password.values().password, "");
   assert.equal(password.render().props["aria-busy"], false);
 });
+
+for (const [component, props, namespace] of [
+  ["AdminUserForm.jsx", { user: null }, "form"],
+  ["UpdatePassword.tsx", { user: { id: 7 } }, "passwordDialog"],
+]) {
+  test(`${component} requires passwords of at least 12 characters and says so in every language`, () => {
+    const form = formHarness(`admin-users/_components/${component}`, props, {});
+    form.render();
+    const { value, message } = form.rule("password").minLength;
+    assert.equal(value, 12);
+    for (const [locale, expected] of [
+      ["en", "Password must be at least 12 characters."],
+      ["hi", "पासवर्ड कम से कम 12 अक्षरों का होना चाहिए।"],
+    ]) {
+      const { adminUsers } = require(`../src/messages/${locale}.json`);
+      const text = message
+        .split(".")
+        .reduce((entry, key) => entry?.[key], adminUsers[namespace]);
+      assert.equal(text, expected);
+    }
+  });
+}
 
 const seasonValues = {
   slug: "rabi", is_active: false,

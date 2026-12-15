@@ -277,8 +277,8 @@ export default function AdminUserForm({ user, onClose }) {
                       {...register("password", {
                         required: tUi("passwordIsRequired"),
                         minLength: {
-                          value: 8,
-                          message: tUi("passwordMustBeAtLeast8Characters"),
+                          value: 12,
+                          message: tUi("passwordMustBeAtLeast12Characters"),
                         },
                         maxLength: {
                           value: 255,

@@ -1356,7 +1356,7 @@
       "failed": "Unable to update password. Please try again.",
       "validation": {
         "passwordRequired": "Password is required.",
-        "passwordMin": "Password must be at least 8 characters.",
+        "passwordMin": "Password must be at least 12 characters.",
         "passwordMax": "Password cannot exceed 255 characters.",
         "confirmationRequired": "Please confirm the password.",
         "mismatch": "Passwords do not match."
@@ -1407,7 +1407,7 @@
       "enterAValidEmailAddress": "Enter a valid email address.",
       "password": "Password",
       "passwordIsRequired": "Password is required.",
-      "passwordMustBeAtLeast8Characters": "Password must be at least 8 characters.",
+      "passwordMustBeAtLeast12Characters": "Password must be at least 12 characters.",
       "passwordCannotExceed255Characters": "Password cannot exceed 255 characters.",
       "confirmPassword": "Confirm password",
       "pleaseConfirmThePassword": "Please confirm the password.",

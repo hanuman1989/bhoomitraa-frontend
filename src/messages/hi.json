@@ -1356,7 +1356,7 @@
       "failed": "पासवर्ड अपडेट नहीं हो सका। कृपया दोबारा कोशिश करें।",
       "validation": {
         "passwordRequired": "पासवर्ड भरना ज़रूरी है।",
-        "passwordMin": "पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।",
+        "passwordMin": "पासवर्ड कम से कम 12 अक्षरों का होना चाहिए।",
         "passwordMax": "पासवर्ड 255 अक्षरों से ज़्यादा नहीं हो सकता।",
         "confirmationRequired": "कृपया पासवर्ड की पुष्टि करें।",
         "mismatch": "दोनों पासवर्ड मेल नहीं खाते।"
@@ -1407,7 +1407,7 @@
       "enterAValidEmailAddress": "सही ईमेल पता दर्ज करें।",
       "password": "पासवर्ड",
       "passwordIsRequired": "पासवर्ड भरना ज़रूरी है।",
-      "passwordMustBeAtLeast8Characters": "पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।",
+      "passwordMustBeAtLeast12Characters": "पासवर्ड कम से कम 12 अक्षरों का होना चाहिए।",
       "passwordCannotExceed255Characters": "पासवर्ड 255 अक्षरों से ज़्यादा नहीं हो सकता।",
       "confirmPassword": "पासवर्ड की पुष्टि करें",
       "pleaseConfirmThePassword": "कृपया पासवर्ड की पुष्टि करें।",
