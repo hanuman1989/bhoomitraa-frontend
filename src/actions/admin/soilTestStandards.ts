@@ -10,6 +10,7 @@ import type {
   SoilTestStandard,
   SoilTestStandardAction,
   SoilTestStandardPayload,
+  StandardImpact,
 } from "@/types/admin/soilTestStandard";
 
 const ACTIONS: SoilTestStandardAction[] = [
@@ -117,5 +118,22 @@ export async function deleteSoilTestStandard(
     return { success: true, message: response.message || t("deleted") };
   } catch (error: unknown) {
     return handleActionError(error, t("failed"));
+  }
+}
+
+/** Read-only: which recommendations a change to the standard affects. */
+export async function getSoilTestStandardImpact(
+  id: number,
+): Promise<ActionResult<StandardImpact>> {
+  const t = await getTranslations("soilTestStandards.feedback");
+  try {
+    await requireAdmin();
+    if (!validId(id)) return { success: false, message: t("invalid") };
+    const response = await soilTestStandardsAPI.impact(id);
+    return response.status && response.data
+      ? { success: true, data: response.data, message: response.message }
+      : { success: false, message: t("failed") };
+  } catch (error: unknown) {
+    return handleActionError<StandardImpact>(error, t("failed"));
   }
 }

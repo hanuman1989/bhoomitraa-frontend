@@ -19,6 +19,10 @@ import {
 } from "@/actions/admin/soilTestStandards";
 import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 import { failureMessage } from "./standardForm";
+import StandardImpactSummary, {
+  loadImpact,
+  type ImpactState,
+} from "./StandardImpactSummary";
 import type {
   SoilTestStandard,
   SoilTestStandardAction,
@@ -38,6 +42,9 @@ export default function SoilTestStandardRowActions({
     { isOpen, openModal, closeModal } = useModal();
   const [operation, setOperation] = useState<Operation>("delete");
   const [failure, setFailure] = useState("");
+  const [impact, setImpact] = useState<ImpactState>({ status: "loading" });
+  /** Ignores an impact answer that arrives after the dialog moved on. */
+  const impactRequest = useRef(0);
   const [busy, startTransition] = useTransition();
   const running = useRef(false);
   const cannotVerify = !standard.test_method || !standard.ranges.length;
@@ -80,8 +87,22 @@ export default function SoilTestStandardRowActions({
     if (!CONFIRMED.includes(next)) return run(next);
     setOperation(next);
     setFailure("");
+    setImpact({ status: "loading" });
     openModal();
+    const request = ++impactRequest.current;
+    void loadImpact(standard.id).then((state) => {
+      if (request === impactRequest.current) setImpact(state);
+    });
   }
+  /** Why Delete would be refused; the API's 422 stays the final check. */
+  const deleteBlocked =
+    operation !== "delete"
+      ? ""
+      : standard.is_active
+        ? t("impact.deleteActive")
+        : impact.status === "ready" && impact.impact.recommendations > 0
+          ? t("impact.deleteInUse", { count: impact.impact.recommendations })
+          : "";
 
   return (
     <>
@@ -162,11 +183,26 @@ export default function SoilTestStandardRowActions({
           confirmLabel={t(`actions.${operation}`)}
           destructive
           busy={busy}
+          confirmDisabled={impact.status === "loading" || !!deleteBlocked}
           onClose={() => {
-            if (!running.current) closeModal();
+            if (running.current) return;
+            impactRequest.current++;
+            closeModal();
           }}
-          onConfirm={() => run(operation)}
-        />
+          onConfirm={() => {
+            if (impact.status !== "loading" && !deleteBlocked) run(operation);
+          }}
+        >
+          <StandardImpactSummary state={impact} />
+          {deleteBlocked && (
+            <p
+              role="alert"
+              className="text-error-600 dark:text-error-400 text-sm"
+            >
+              {deleteBlocked}
+            </p>
+          )}
+        </ProductConfirmDialog>
       )}
     </>
   );

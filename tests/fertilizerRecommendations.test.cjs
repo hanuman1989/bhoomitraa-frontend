@@ -7,6 +7,9 @@ const jsx = require("react/jsx-runtime");
 const root =
   "src/app/[locale]/(admin)/admin/(pages)/fertilizer-recommendations/_components/";
 const clone = (value) => JSON.parse(JSON.stringify(value));
+/** Values built inside vm contexts have other prototypes; compare plain copies. */
+const same = (actual, expected, message) =>
+  assert.deepEqual(clone(actual), clone(expected), message);
 function load(file, dependencies = {}, globals = {}) {
   const loadedModule = { exports: {} };
   vm.runInNewContext(
@@ -27,6 +30,13 @@ function load(file, dependencies = {}, globals = {}) {
       require(name) {
         if (name === "react/jsx-runtime") return jsx;
         if (Object.hasOwn(dependencies, name)) return dependencies[name];
+        if (name.startsWith("./")) {
+          const base = root + name.slice(2);
+          const path = [".tsx", ".ts"]
+            .map((extension) => base + extension)
+            .find((candidate) => fs.existsSync(candidate));
+          if (path) return load(path, dependencies, globals);
+        }
         throw Error(`Unexpected dependency ${name}`);
       },
     },
@@ -64,7 +74,6 @@ const payload = {
     {
       nutrient_code: "N",
       soil_status: "general",
-      soil_test_standard_code: null,
       recommended_quantity: "0.0000",
       unit_code: "kg",
       area_unit_code: "ha",
@@ -75,8 +84,71 @@ const generalRows = payload.nutrients.map(
   ({ soil_status, recommended_quantity, ...row }) => ({
     ...row,
     quantities: { [soil_status]: recommended_quantity },
+    units_checked: false,
   }),
 );
+/** One saved API row, as the resource returns it. */
+const savedRow = (overrides = {}) => ({
+  ...payload.nutrients[0],
+  id: 20,
+  soil_test_standard_code: null,
+  soil_test_standard_label: null,
+  soil_test_standard_available: false,
+  nutrient_label: "Backend Nitrogen",
+  soil_status_label: "Backend General",
+  status_name: { en: "General", hi: "सामान्य" },
+  light: null,
+  stale: false,
+  stale_message: null,
+  unit_label: "Backend kg",
+  area_unit_label: "Backend hectare",
+  created_at: null,
+  updated_at: null,
+  ...overrides,
+});
+const level = (status_code, light = "red") => ({
+  status_code,
+  name: { en: `Level ${status_code}`, hi: `स्तर ${status_code}` },
+  light,
+  range_label: `range ${status_code}`,
+});
+const soilTest = (code, codes) => ({
+  available: true,
+  standard: {
+    code,
+    parameter_label: `Parameter ${code}`,
+    method_label: "DTPA",
+    unit_label: "mg/kg",
+  },
+  levels: codes.map((status) => level(status)),
+  reason: null,
+});
+const unavailable = (reason) => ({
+  available: false,
+  standard: null,
+  levels: [],
+  reason,
+});
+/** The resource's nutrient_groups for saved rows, with the nutrient's current soil test. */
+function groupsFor(rows, tests = {}) {
+  return [...new Set(rows.map((row) => row.nutrient_code))].map((code) => {
+    const test =
+      tests[code] ?? unavailable(`The ${code} standard is not active.`);
+    return {
+      nutrient_code: code,
+      nutrient_label: `Backend ${code}`,
+      general:
+        rows.find(
+          (row) => row.nutrient_code === code && row.soil_status === "general",
+        ) ?? null,
+      soil_test_rows: rows.filter(
+        (row) => row.nutrient_code === code && row.soil_status !== "general",
+      ),
+      levels: test.levels,
+      soil_test: test,
+    };
+  });
+}
 const record = {
   ...payload,
   id: 4,
@@ -110,16 +182,8 @@ const record = {
   has_general: true,
   has_soil_test_based: false,
   irrigation_condition_label: "Backend Unrestricted",
-  nutrients: payload.nutrients.map((row, index) => ({
-    ...row,
-    id: index + 20,
-    nutrient_label: "Backend Nitrogen",
-    soil_status_label: "Backend General",
-    unit_label: "Backend kg",
-    area_unit_label: "Backend hectare",
-    created_at: null,
-    updated_at: null,
-  })),
+  nutrients: [savedRow()],
+  nutrient_groups: groupsFor([savedRow()]),
   nutrient_plan_summary: {
     nutrients_count: 1,
     records_count: 1,
@@ -150,14 +214,16 @@ const configuration = {
   ],
   unit_codes: [{ value: "kg", label: "Backend kg" }],
   area_unit_codes: [{ value: "ha", label: "Backend hectare" }],
-  soil_statuses_by_nutrient: {
-    N: [{ value: "general", label: "Backend General" }],
-    S: [{ value: "general", label: "Backend General" }],
+  resolved_standard_by_nutrient: {
+    N: {
+      nutrient_code: "N",
+      soil_test: unavailable("The N standard is not verified."),
+    },
+    S: {
+      nutrient_code: "S",
+      soil_test: unavailable("No soil test standard is linked to S."),
+    },
   },
-  soil_test_standards: [],
-  soil_test_standards_by_nutrient: {},
-  soil_test_based_unavailable_reason: "Backend standards missing",
-  soil_test_based_available: false,
 };
 const statistics = {
   total: 84,
@@ -272,7 +338,21 @@ const ui = {
     DisclosureButton: "disclosureButton",
     DisclosurePanel: "disclosurePanel",
   },
-  "next-intl": { useTranslations: () => t },
+  "next-intl": { useTranslations: () => t, useLocale: () => "hi" },
+  "@/i18n/navigation": {
+    Link: ({ href, children, ...props }) =>
+      jsx.jsx("a", { ...props, href, children }),
+  },
+  "@/components/admin/form/input/Checkbox": mock("checkbox"),
+  "@/app/[locale]/(admin)/admin/(pages)/soil-test-standards/_components/StandardLevels":
+    {
+      LIGHT_DOT: {
+        red: "bg-error-500",
+        amber: "bg-warning-500",
+        green: "bg-success-500",
+        grey: "bg-gray-400",
+      },
+    },
   "@/icons": new Proxy({}, { get: (_, key) => key }),
   "@/components/admin/common/ComponentCard": mock("card"),
   "@/components/admin/common/FilterSelect": mock("select"),
@@ -657,11 +737,21 @@ test("a complete create uses one request and success navigation; field errors pr
     ["nutrients.0.quantities.general", "crop_variety_ids", "nutrients", "root"],
   );
 });
+/** Renders child components too, so their inputs and rules can be inspected. */
+function expand(node) {
+  if (Array.isArray(node)) return node.map(expand);
+  if (!node || typeof node !== "object" || !("props" in node)) return node;
+  if (typeof node.type === "function") return expand(node.type(node.props));
+  if (node.props.children === undefined) return node;
+  return {
+    ...node,
+    props: { ...node.props, children: expand(node.props.children) },
+  };
+}
 function nutrientHarness(
   rows = generalRows,
   testConfiguration = configuration,
-  type = "general",
-  savedNutrients = [],
+  groups = [],
 ) {
   const h = formHarness();
   h.values().nutrients = clone(rows);
@@ -694,12 +784,14 @@ function nutrientHarness(
   };
   const render = () => {
     state.reset();
-    return Nutrients({
-      form: h.form,
-      configuration: testConfiguration,
-      savedNutrients,
-      busy: false,
-    });
+    return expand(
+      Nutrients({
+        form: h.form,
+        configuration: testConfiguration,
+        groups,
+        busy: false,
+      }),
+    );
   };
   render();
   const bind = (name) => {
@@ -726,23 +818,16 @@ function nutrientHarness(
     runEffects: () => effects.splice(0).forEach((fn) => fn()),
   };
 }
-test("nutrient validation distinguishes blank from zero, enforces precision, supported units/statuses and unique nutrient/status pairs", () => {
+test("nutrient validation distinguishes blank from zero, enforces precision, supported units and unique nutrients", () => {
   const h = nutrientHarness();
   const quantity = h.rules["nutrients.0.quantities.general"];
-  for (const value of ["0", "0.0000", "1.2500", "9999999999.9999"])
-    assert.equal(quantity.validate.quantity(value), true, value);
+  for (const value of ["", "0", "0.0000", "1.2500", "9999999999.9999"])
+    assert.equal(quantity.validate(value), true, value);
   for (const value of [" ", "-1", "1.00001", "10000000000", "Infinity"])
-    assert.notEqual(quantity.validate.quantity(value), true, value);
+    assert.notEqual(quantity.validate(value), true, value);
   assert.notEqual(h.rules["nutrients.0.unit_code"].validate("l"), true);
   assert.notEqual(h.rules["nutrients.0.area_unit_code"].validate("acre"), true);
   assert.notEqual(h.rules.nutrients.validate([]), true);
-  const standard = findAll(
-    h.render(),
-    (element) =>
-      element.type === "controller" &&
-      element.props.name === "nutrients.0.soil_test_standard_code",
-  )[0];
-  assert.equal(standard.props.rules.validate(null), true);
   const duplicate = nutrientHarness([generalRows[0], generalRows[0]]);
   duplicate.bind("nutrients.0.nutrient_code");
   assert.notEqual(
@@ -759,8 +844,7 @@ test("adding rows leaves quantity blank; nutrient removal is local and requires 
       Array.isArray(element.props.children) &&
       element.props.children.includes("nutrients.add"),
   )[0].props.onClick();
-  assert.equal(h.values().nutrients[1].quantities.general, "");
-  assert.equal(h.values().nutrients[1].soil_test_standard_code, null);
+  same(h.values().nutrients[1], formRow("", { general: "" }));
   findAll(
     h.render(),
     (element) =>
@@ -868,7 +952,10 @@ test("out-of-range pagination redirects preserve filters and Next control flow",
 test("list has ten requested columns, crop images, compact applicability and separate soil-status nutrient summaries", () => {
   const List = load(root + "FertilizerRecommendationsList.tsx", {
     ...ui,
-    "@/i18n/navigation": { Link: "link" },
+    "@/i18n/navigation": {
+      Link: ({ href, children, ...props }) =>
+        jsx.jsx("a", { ...props, href, children }),
+    },
     "@/components/admin/common/UrlPagination": mock("pagination"),
     "./FertilizerRecommendationRowActions": mock("actions"),
     "./RecommendationApplicability": mock("applicability"),
@@ -1260,35 +1347,39 @@ test("nutrient form produces stable input/error IDs across independent server re
   assert.deepEqual(ids(first), ids(second));
 });
 
-const testStandard = (code, nutrient_code, statuses, applicability = {}) => ({
-  code,
-  label: `Approved ${code}`,
-  nutrient_code,
-  compatible_nutrient_codes: [nutrient_code],
-  applicability,
-  soil_statuses: statuses.map((value) => ({
-    value,
-    label: `Backend ${value}`,
-  })),
-  unit_codes: ["kg"],
-  area_unit_codes: ["ha"],
-});
-const nStandard = testStandard("test_n_v1", "N", ["low", "medium", "high"]);
-const sStandard = testStandard("test_s_v1", "S", ["deficient", "sufficient"]);
-function withStandards(standards) {
-  return {
-    ...clone(configuration),
-    soil_test_based_available: true,
-    soil_test_based_unavailable_reason: null,
-    soil_test_standards: standards,
-    soil_test_standards_by_nutrient: Object.fromEntries(
-      configuration.nutrient_codes.map((option) => [
-        option.value,
-        standards.filter((standard) => standard.nutrient_code === option.value),
-      ]),
-    ),
+const nTest = soilTest("nitrogen_in", ["low", "medium", "high"]);
+const znLevels = [
+  "acute_deficient",
+  "deficient",
+  "latent_deficient",
+  "marginally_sufficient",
+  "adequate",
+  "high",
+];
+const znTest = soilTest("zinc_in", znLevels);
+/** The configuration with Zn added and the given nutrients' soil tests available. */
+function withSoilTests(tests) {
+  const config = clone(configuration);
+  config.nutrient_codes.push({ value: "Zn", label: "Backend Zinc" });
+  config.resolved_standard_by_nutrient.Zn = {
+    nutrient_code: "Zn",
+    soil_test: unavailable("The Zn standard is not verified."),
   };
+  for (const [code, test] of Object.entries(tests))
+    config.resolved_standard_by_nutrient[code] = {
+      nutrient_code: code,
+      soil_test: clone(test),
+    };
+  return config;
 }
+const formRow = (nutrient_code, quantities, units = {}) => ({
+  nutrient_code,
+  quantities,
+  unit_code: "kg",
+  area_unit_code: "ha",
+  units_checked: false,
+  ...units,
+});
 test("create collapses specific applicability, edit expands saved restrictions, and regions stay outside the disclosure", () => {
   const created = formHarness(null),
     edited = formHarness();
@@ -1325,250 +1416,181 @@ test("create collapses specific applicability, edit expands saved restrictions, 
   assert.equal(created.values().season_scope, "all");
   assert.equal(created.values().irrigation_condition, "");
 });
-test("one compatible standard is automatic and the matrix follows each nutrient's backend soil statuses", () => {
-  const config = withStandards([nStandard, sStandard]);
+/** The quantity inputs of one nutrient row, as status codes in render order. */
+const quantityInputs = (tree, index) =>
+  findAll(
+    tree,
+    (element) =>
+      element.type === "input" &&
+      element.props.name?.startsWith(`nutrients.${index}.quantities.`),
+  ).map((element) => element.props.name.split(".").pop());
+test("Zn renders six level inputs in API order with names, dots and range labels; N renders three", () => {
+  const config = withSoilTests({ N: nTest, Zn: znTest });
+  config.resolved_standard_by_nutrient.Zn.soil_test.levels[5].name = {
+    en: "English only",
+  };
   const h = nutrientHarness(
-    [
-      {
-        nutrient_code: "",
-        soil_test_standard_code: "",
-        quantities: {},
-        unit_code: "kg",
-        area_unit_code: "ha",
-      },
-    ],
+    [formRow("N", { general: "" }), formRow("Zn", { general: "" })],
     config,
-    "soil_test_based",
   );
-  h.bind("nutrients.0.nutrient_code").props.onChange({
-    target: { value: "N" },
-  });
-  assert.equal(h.values().nutrients[0].soil_test_standard_code, nStandard.code);
-  assert.deepEqual(Object.keys(h.values().nutrients[0].quantities), [
+  const tree = h.render(),
+    text = JSON.stringify(tree);
+  assert.deepEqual(quantityInputs(tree, 0), [
     "general",
     "low",
     "medium",
     "high",
   ]);
-  assert.ok(
-    Object.values(h.values().nutrients[0].quantities).every(
-      (value) => value === "",
-    ),
+  assert.deepEqual(quantityInputs(tree, 1), ["general", ...znLevels]);
+  for (const code of znLevels.slice(0, 5)) {
+    assert.match(text, new RegExp(`स्तर ${code}`));
+    assert.match(text, new RegExp(`range ${code}`));
+  }
+  // A name without the interface language falls back to English.
+  assert.match(text, /English only/);
+  const dots = findAll(
+    tree,
+    (element) =>
+      element.type === "span" &&
+      /rounded-full bg-error-500/.test(element.props.className ?? ""),
   );
-  let tree = h.render();
-  assert.match(JSON.stringify(tree), /Backend low/);
-  assert.match(JSON.stringify(tree), /Backend medium/);
-  assert.match(JSON.stringify(tree), /Backend high/);
-  h.bind("nutrients.0.nutrient_code").props.onChange({
-    target: { value: "S" },
-  });
-  tree = h.render();
-  assert.deepEqual(Object.keys(h.values().nutrients[0].quantities), [
-    "general",
-    "deficient",
-    "sufficient",
-  ]);
-  assert.match(JSON.stringify(tree), /Backend deficient/);
-  assert.doesNotMatch(JSON.stringify(tree), /Backend medium/);
-  assert.equal(
-    h.rules["nutrients.0.quantities.deficient"].validate.quantity(""),
-    true,
-  );
-  assert.equal(
-    h.rules["nutrients.0.quantities.deficient"].validate.quantity("0"),
-    true,
-  );
+  assert.equal(dots.length, 9);
+  assert.match(text, /nutrients.standardLine/);
+  assert.match(text, /Parameter zinc_in/);
+  assert.match(text, /nutrients.levelsHelp/);
+  for (const code of ["", "0"])
+    assert.equal(
+      h.rules["nutrients.1.quantities.adequate"].validate(code),
+      true,
+    );
 });
-test("multiple standards require a selection, and losing entered quantities requires confirmation", () => {
-  const alternative = testStandard("test_n_v2", "N", [
-      "deficient",
-      "sufficient",
-    ]),
-    config = withStandards([nStandard, alternative]);
+test("there is no standard dropdown, and changing the nutrient after entering quantities asks first", () => {
+  const config = withSoilTests({ N: nTest, Zn: znTest });
   const h = nutrientHarness(
-    [
-      {
-        nutrient_code: "N",
-        soil_test_standard_code: "",
-        quantities: {},
-        unit_code: "kg",
-        area_unit_code: "ha",
-      },
-    ],
+    [formRow("N", { general: "1", low: "0", medium: "", high: "" })],
     config,
-    "soil_test_based",
   );
-  h.runEffects();
-  assert.equal(h.values().nutrients[0].soil_test_standard_code, "");
-  const select = h.bind("nutrients.0.soil_test_standard_code");
-  h.values().nutrients[0].quantities.low = "1";
-  assert.notEqual(
-    h.rules["nutrients.0.soil_test_standard_code"].validate(""),
-    true,
+  assert.equal(
+    findAll(h.render(), (element) =>
+      String(element.props?.name ?? "").includes("soil_test_standard_code"),
+    ).length,
+    0,
   );
-  delete h.values().nutrients[0].quantities.low;
-  findAll(select, (item) => item.type === "select")[0].props.onChange({
-    target: { value: nStandard.code },
-  });
-  h.values().nutrients[0].quantities.low = "0";
   const change = () =>
-    findAll(
-      h.bind("nutrients.0.soil_test_standard_code"),
-      (item) => item.type === "select",
-    )[0].props.onChange({ target: { value: alternative.code } });
+    h.bind("nutrients.0.nutrient_code").props.onChange({
+      target: { value: "Zn" },
+    });
   change();
-  assert.equal(h.values().nutrients[0].soil_test_standard_code, nStandard.code);
+  assert.equal(h.values().nutrients[0].nutrient_code, "N");
   findAll(h.render(), (item) => item.type === "confirm")[0].props.onClose();
   assert.equal(h.values().nutrients[0].quantities.low, "0");
   change();
   findAll(h.render(), (item) => item.type === "confirm")[0].props.onConfirm();
-  assert.equal(
-    h.values().nutrients[0].soil_test_standard_code,
-    alternative.code,
+  assert.equal(h.values().nutrients[0].nutrient_code, "Zn");
+  same(
+    h.values().nutrients[0].quantities,
+    Object.fromEntries(["general", ...znLevels].map((code) => [code, ""])),
   );
-  assert.deepEqual(Object.keys(h.values().nutrients[0].quantities), [
-    "general",
-    "deficient",
-    "sufficient",
-  ]);
 });
-test("compatibility respects crop, irrigation and every applicability restriction without replacing retired standards", () => {
-  const restricted = testStandard("test_n_v1", "N", ["low"], {
-    crop_ids: [3],
-    irrigation_conditions: ["irrigated"],
-    crop_variety_ids: [5, 6],
-    season_ids: [7],
-    region_ids: [12],
-  });
-  const config = withStandards([restricted]);
-  const h = nutrientHarness(
-    [
-      {
-        nutrient_code: "N",
-        soil_test_standard_code: "",
-        quantities: {},
-        unit_code: "kg",
-        area_unit_code: "ha",
-      },
-    ],
+test("on edit the saved nutrient_groups levels are used, over the configuration's", () => {
+  const regional = soilTest("nitrogen_rj", ["low", "high"]);
+  const rows = [
+    savedRow(),
+    savedRow({
+      id: 21,
+      soil_status: "high",
+      recommended_quantity: "4.0000",
+      soil_test_standard_code: "nitrogen_rj",
+    }),
+  ];
+  const groups = groupsFor(rows, { N: regional });
+  const config = withSoilTests({ N: nTest });
+  const edited = formHarness(
+    { ...record, nutrients: rows, nutrient_groups: groups },
+    undefined,
     config,
-    "soil_test_based",
   );
-  h.runEffects();
-  assert.equal(h.values().nutrients[0].soil_test_standard_code, "");
-  h.values().irrigation_condition = "irrigated";
-  h.render();
-  h.runEffects();
-  assert.equal(
-    h.values().nutrients[0].soil_test_standard_code,
-    restricted.code,
-  );
-  h.values().nutrients[0].quantities.low = "0";
-  h.values().region_scope = "all";
-  h.bind("nutrients.0.soil_test_standard_code");
-  assert.notEqual(
-    h.rules["nutrients.0.soil_test_standard_code"].validate(restricted.code),
-    true,
-  );
-  const archived = {
-    ...record.nutrients[0],
-    soil_test_standard_code: "retired_n_v1",
-    soil_test_standard_label: "Archived standard label",
-    soil_test_standard_available: false,
-    soil_status: "low",
-    soil_status_label: "Backend low",
-  };
-  const retired = nutrientHarness(
-    [
-      {
-        nutrient_code: "N",
-        soil_test_standard_code: archived.soil_test_standard_code,
-        quantities: { low: "0" },
-        unit_code: "kg",
-        area_unit_code: "ha",
-      },
-    ],
-    withStandards([nStandard]),
-    "soil_test_based",
-    [archived],
-  );
-  retired.runEffects();
-  assert.equal(
-    retired.values().nutrients[0].soil_test_standard_code,
-    archived.soil_test_standard_code,
-  );
-  assert.match(
-    JSON.stringify(retired.bind("nutrients.0.soil_test_standard_code")),
-    /Archived standard label/,
-  );
-  assert.notEqual(
-    retired.rules["nutrients.0.soil_test_standard_code"].validate(
-      archived.soil_test_standard_code,
-    ),
-    true,
-  );
+  same(edited.values().nutrients[0].quantities, {
+    general: "0.0000",
+    low: "",
+    high: "4.0000",
+  });
+  const h = nutrientHarness(edited.values().nutrients, config, groups);
+  assert.deepEqual(quantityInputs(h.render(), 0), ["general", "low", "high"]);
 });
-test("soil matrix edit and submission preserve zero, omit blanks and map flat backend errors to their exact cells", async () => {
-  const soilRecord = {
-    ...record,
-    recommendation_type: "soil_test_based",
-    nutrients: [
-      {
-        ...record.nutrients[0],
-        soil_status: "low",
-        soil_test_standard_code: nStandard.code,
-        recommended_quantity: "0",
-      },
-      {
-        ...record.nutrients[0],
-        id: 21,
-        soil_status: "high",
-        soil_test_standard_code: nStandard.code,
-        recommended_quantity: "7.1250",
-      },
-    ],
-  };
+test("edit sends only filled levels with 0 kept and no standard code, drops stale rows and maps 422s to level inputs", async () => {
+  const levelRow = (id, soil_status, recommended_quantity, extra = {}) =>
+    savedRow({
+      id,
+      soil_status,
+      recommended_quantity,
+      soil_test_standard_code: "nitrogen_in",
+      ...extra,
+    });
+  const rows = [
+    savedRow({ recommended_quantity: "2.0000" }),
+    levelRow(21, "low", "0.0000"),
+    levelRow(22, "high", "7.1250"),
+    levelRow(23, "very_high", "3.0000", {
+      stale: true,
+      stale_message: "This level is no longer in the N standard. Review it.",
+    }),
+  ];
+  const groups = groupsFor(rows, { N: nTest });
   const h = formHarness(
-    soilRecord,
+    { ...record, nutrients: rows, nutrient_groups: groups },
     async () => ({
       success: false,
       message: "Correct cells",
       errors: {
-        "nutrients.1.recommended_quantity": ["High error"],
-        "nutrients.0.soil_test_standard_code": ["Standard error"],
+        "nutrients.2.recommended_quantity": ["High error"],
+        "nutrients.1.soil_test_standard_code": ["Standard error"],
+        "nutrients.1.soil_status": ["Unknown level"],
       },
     }),
-    withStandards([nStandard]),
+    withSoilTests({ N: nTest }),
   );
-  assert.equal(h.values().nutrients.length, 1);
-  h.values().nutrients[0].quantities.medium = "";
+  same(h.values().nutrients[0].quantities, {
+    general: "2.0000",
+    low: "0.0000",
+    medium: "",
+    high: "7.1250",
+  });
   await h.submit();
-  assert.equal(h.calls.length, 1);
   const sent = h.calls[0][1].nutrients;
   assert.deepEqual(
-    sent.map((item) => [item.soil_status, item.recommended_quantity]),
+    sent.map((row) => [row.soil_status, row.recommended_quantity]),
     [
-      ["low", "0"],
+      ["general", "2.0000"],
+      ["low", "0.0000"],
       ["high", "7.1250"],
     ],
   );
-  assert.ok(
-    h.errors.some((error) => error.name === "nutrients.0.quantities.high"),
+  assert.ok(sent.every((row) => !("soil_test_standard_code" in row)));
+  const errorFor = (name) =>
+    h.errors
+      .filter((error) => error.name === name)
+      .map((error) => error.message);
+  same(errorFor("nutrients.0.quantities.high"), ["High error"]);
+  same(errorFor("nutrients.0.quantities.low"), [
+    "Standard error",
+    "Unknown level",
+  ]);
+  assert.equal(h.values().nutrients[0].quantities.low, "0.0000");
+  // The stale row shows under the nutrient, with the removal line.
+  const text = JSON.stringify(
+    nutrientHarness(
+      h.values().nutrients,
+      withSoilTests({ N: nTest }),
+      groups,
+    ).render(),
   );
-  assert.ok(
-    h.errors.some(
-      (error) => error.name === "nutrients.0.soil_test_standard_code",
-    ),
-  );
-  assert.equal(h.values().nutrients[0].quantities.low, "0");
+  assert.match(text, /nutrients.staleRow.*very_high.*3\.0000/);
+  assert.match(text, /no longer in the N standard/);
+  assert.match(text, /nutrients.staleRemoved/);
 });
 test("unified saves General, lab-only and combined guidance in one request without a parent type", async () => {
-  const standard = testStandard("test_n_v3", "N", [
-    "low",
-    "medium",
-    "high",
-    "very_high",
-  ]);
+  const test4 = soilTest("n", ["low", "medium", "high", "very_high"]);
   for (const quantities of [
     { general: "0.0000" },
     { general: "", low: "0", medium: "" },
@@ -1577,19 +1599,11 @@ test("unified saves General, lab-only and combined guidance in one request witho
     const h = formHarness(
       null,
       async () => ({ success: true, message: "Saved", data: record }),
-      withStandards([standard]),
+      withSoilTests({ N: test4 }),
     );
     Object.assign(h.values(), {
       crop_id: "3",
-      nutrients: [
-        {
-          nutrient_code: "N",
-          soil_test_standard_code: standard.code,
-          quantities,
-          unit_code: "kg",
-          area_unit_code: "ha",
-        },
-      ],
+      nutrients: [formRow("N", quantities)],
     });
     await h.submit();
     assert.equal(h.calls.length, 1);
@@ -1600,140 +1614,125 @@ test("unified saves General, lab-only and combined guidance in one request witho
       Object.entries(quantities).filter(([, quantity]) => quantity !== ""),
     );
     for (const row of sent.nutrients)
-      assert.equal(
-        row.soil_test_standard_code,
-        row.soil_status === "general" ? null : standard.code,
-      );
+      assert.equal(Object.hasOwn(row, "soil_test_standard_code"), false);
   }
 });
-test("General input and submission stay available when no approved standard exists", async () => {
-  const editor = nutrientHarness();
-  assert.match(
-    JSON.stringify(editor.bind("nutrients.0.soil_test_standard_code")),
-    /nutrients.generalStillAvailable/,
-  );
-  const input = findAll(
-    editor.render(),
-    (item) =>
-      item.type === "input" &&
-      item.props.name === "nutrients.0.quantities.general",
-  )[0];
-  assert.equal(input.props.readOnly, false);
-  assert.equal(
-    editor.rules["nutrients.0.quantities.general"].validate.quantity(""),
-    true,
-  );
+test("an unavailable nutrient shows only General, the API reason and a link, for every reason code", async () => {
+  for (const reason of [
+    "No soil test standard is linked to N.",
+    "More than one active All India standard is linked to N.",
+    "The N standard is not verified.",
+    "The N standard is not active.",
+  ]) {
+    const config = clone(configuration);
+    config.resolved_standard_by_nutrient.N.soil_test = unavailable(reason);
+    const tree = nutrientHarness(undefined, config).render();
+    assert.deepEqual(quantityInputs(tree, 0), ["general"]);
+    assert.match(JSON.stringify(tree), new RegExp(reason));
+    const link = findAll(
+      tree,
+      (element) =>
+        element.type === "a" &&
+        element.props.href === "/admin/soil-test-standards",
+    );
+    assert.equal(link.length, 1);
+    assert.equal(link[0].props.children, "nutrients.openStandards");
+  }
   const h = formHarness(record, async () => ({
     success: true,
     message: "Saved",
     data: record,
   }));
   await h.submit();
-  assert.equal(h.calls.length, 1);
-  assert.equal(h.calls[0][1].nutrients[0].soil_test_standard_code, null);
-});
-test("Very High is supplied by configuration and General is preserved when a standard changes", () => {
-  const standard = testStandard("test_n_v3", "N", [
-      "low",
-      "medium",
-      "high",
-      "very_high",
-    ]),
-    alternative = testStandard("test_n_v4", "N", ["deficient", "sufficient"]);
-  const h = nutrientHarness(
-    [
-      {
-        nutrient_code: "N",
-        soil_test_standard_code: standard.code,
-        quantities: { general: "0", low: "1", very_high: "0" },
-        unit_code: "kg",
-        area_unit_code: "ha",
-      },
-    ],
-    withStandards([standard, alternative]),
-  );
-  assert.match(JSON.stringify(h.render()), /Backend very_high/);
-  const selection = findAll(
-    h.bind("nutrients.0.soil_test_standard_code"),
-    (item) => item.type === "select",
-  )[0];
-  selection.props.onChange({ target: { value: alternative.code } });
-  assert.equal(h.values().nutrients[0].soil_test_standard_code, standard.code);
-  findAll(h.render(), (item) => item.type === "confirm")[0].props.onConfirm();
-  assert.equal(h.values().nutrients[0].quantities.general, "0");
-  assert.equal(
-    h.values().nutrients[0].soil_test_standard_code,
-    alternative.code,
+  same(
+    h.calls[0][1].nutrients.map((row) => row.soil_status),
+    ["general"],
   );
 });
-test("edit keeps per-status units and sends them unchanged; unit errors map to the matching status", async () => {
-  const mixed = {
-    ...record,
-    has_general: true,
-    has_soil_test_based: true,
-    nutrients: [
-      {
-        ...record.nutrients[0],
-        soil_status: "general",
-        recommended_quantity: "0",
-        unit_code: "g",
-        area_unit_code: "acre",
-      },
-      {
-        ...record.nutrients[0],
-        id: 21,
-        soil_status: "low",
-        recommended_quantity: "1.2345",
-        soil_test_standard_code: nStandard.code,
-        unit_code: "kg",
-        area_unit_code: "ha",
-      },
-    ],
-  };
+test("a level the form holds but the nutrient no longer has is not sent", async () => {
   const h = formHarness(
-    mixed,
-    async () => ({
-      success: false,
-      message: "Review unit",
-      errors: { "nutrients.0.unit_code": ["Unsupported saved unit"] },
-    }),
-    withStandards([nStandard]),
+    null,
+    async () => ({ success: true, message: "Saved", data: record }),
+    withSoilTests({ N: nTest }),
   );
-  assert.equal(h.values().nutrients[0].status_units.general.unit_code, "g");
-  assert.equal(h.values().nutrients[0].status_units.low.unit_code, "kg");
+  Object.assign(h.values(), {
+    crop_id: "3",
+    nutrients: [formRow("N", { general: "1", low: "0", very_high: "2" })],
+  });
   await h.submit();
-  assert.deepEqual(
+  same(
+    h.calls[0][1].nutrients.map((row) => row.soil_status),
+    ["general", "low"],
+  );
+});
+test("mixed saved units: one unit is sent on every row, and Save is blocked until the re-check box is ticked", async () => {
+  const config = withSoilTests({ N: nTest });
+  config.unit_codes.push({ value: "g", label: "Backend g" });
+  config.area_unit_codes.push({ value: "acre", label: "Backend acre" });
+  const rows = [
+    savedRow({ recommended_quantity: "1.0000" }),
+    savedRow({
+      id: 21,
+      soil_status: "low",
+      recommended_quantity: "1.2345",
+      soil_test_standard_code: "nitrogen_in",
+      status_name: { en: "Low", hi: "कम" },
+      unit_code: "g",
+      area_unit_code: "acre",
+      unit_label: "Backend g",
+      area_unit_label: "Backend acre",
+    }),
+  ];
+  const groups = groupsFor(rows, { N: nTest });
+  const h = formHarness(
+    { ...record, nutrients: rows, nutrient_groups: groups },
+    async () => ({ success: true, message: "Saved", data: record }),
+    config,
+  );
+  assert.equal(h.values().nutrients[0].unit_code, "kg");
+  assert.equal(h.values().nutrients[0].area_unit_code, "ha");
+  const editor = nutrientHarness(h.values().nutrients, config, groups);
+  const tree = editor.render(),
+    text = JSON.stringify(tree);
+  assert.match(text, /nutrients.mixedUnitsWarning/);
+  assert.match(text, /सामान्य/);
+  assert.match(text, /Backend g/);
+  assert.doesNotMatch(text, /status_units/);
+  const check = findAll(
+    tree,
+    (element) =>
+      element.type === "controller" &&
+      element.props.name === "nutrients.0.units_checked",
+  )[0];
+  assert.notEqual(check.props.rules.validate(false), true);
+  assert.equal(check.props.rules.validate(true), true);
+  // After the row moves to another nutrient, the leftover rule no longer blocks.
+  editor.values().nutrients[0].nutrient_code = "S";
+  assert.equal(check.props.rules.validate(false), true);
+  editor.values().nutrients[0].nutrient_code = "N";
+  await h.submit();
+  same(
     h.calls[0][1].nutrients.map((row) => [
-      row.recommended_quantity,
+      row.soil_status,
       row.unit_code,
       row.area_unit_code,
     ]),
     [
-      ["0", "g", "acre"],
-      ["1.2345", "kg", "ha"],
+      ["general", "kg", "ha"],
+      ["low", "kg", "ha"],
     ],
   );
-  assert.ok(
-    h.errors.some(
-      (error) => error.name === "nutrients.0.status_units.general.unit_code",
-    ),
+  // One unit pair: no warning or check box.
+  const single = nutrientHarness(
+    [formRow("N", { general: "1" })],
+    config,
+    groupsFor([savedRow()], { N: nTest }),
   );
-  const editor = nutrientHarness(
-    h.values().nutrients,
-    withStandards([nStandard]),
-    undefined,
-    mixed.nutrients,
-  );
-  assert.match(JSON.stringify(editor.render()), /nutrients.mixedUnits/);
+  assert.doesNotMatch(JSON.stringify(single.render()), /mixedUnitsWarning/);
 });
-test("current summary derives valid coverage without counting blank, invalid or incompatible quantities", () => {
-  const config = withStandards([nStandard]);
-  const actual = load(root + "NutrientRecommendations.tsx", {
-    ...ui,
-    react: hooks().react,
-    "react-hook-form": {},
-  });
-  let values = {
+test("the summary keeps the coverage category and adds a level count per nutrient", () => {
+  const config = withSoilTests({ N: nTest });
+  const values = {
     ...clone(payload),
     crop_id: "3",
     irrigation_condition: "",
@@ -1742,36 +1741,41 @@ test("current summary derives valid coverage without counting blank, invalid or 
   const Summary = load(root + "RecommendationSummary.tsx", {
     ...ui,
     "react-hook-form": { useWatch() {} },
-    "./NutrientRecommendations": actual,
   }).default;
   const text = () =>
     JSON.stringify(
-      Summary({
-        control: {},
-        getValues: () => values,
-        configuration: config,
-        crop: null,
-      }),
+      expand(
+        Summary({
+          control: {},
+          getValues: () => values,
+          configuration: config,
+          crop: null,
+        }),
+      ),
     );
   assert.match(text(), /coverage.none/);
   values.nutrients = [
-    {
-      nutrient_code: "N",
-      soil_test_standard_code: nStandard.code,
-      quantities: { general: "0", low: "" },
-      unit_code: "kg",
-      area_unit_code: "ha",
-    },
+    formRow("N", { general: "0", low: "", medium: "", high: "" }),
   ];
   assert.match(text(), /coverage.generalOnly/);
+  assert.match(
+    text(),
+    /coverageCount.levels:{\\"nutrient\\":\\"N\\",\\"filled\\":0,\\"total\\":3,\\"general\\":\\"yes\\"}/,
+  );
   values.nutrients[0].quantities.low = "0";
+  values.nutrients[0].quantities.high = "2";
   assert.match(text(), /coverage.both/);
+  assert.match(text(), /\\"filled\\":2,\\"total\\":3/);
   values.nutrients[0].quantities.general = "";
   assert.match(text(), /coverage.soilOnly/);
-  values.nutrients[0].soil_test_standard_code = "retired_n_v1";
+  values.nutrients[0].quantities.low = "-1";
+  values.nutrients[0].quantities.high = "x";
   assert.match(text(), /coverage.none/);
-  values.nutrients[0].quantities.general = "-1";
-  assert.match(text(), /coverage.none/);
+  values.nutrients = [formRow("S", { general: "1" })];
+  assert.match(
+    text(),
+    /coverageCount.noLevels:{\\"nutrient\\":\\"S\\",\\"general\\":\\"yes\\"}/,
+  );
 });
 test("coverage filters use all four backend values and statistics preserve overlapping coverage counts", async () => {
   for (const coverage of [
@@ -1805,34 +1809,48 @@ test("coverage filters use all four backend values and statistics preserve overl
   ).map((item) => item.props.children);
   assert.deepEqual(cardNumbers, [2, 2, 2, 1, 1]);
 });
-test("details show General and soil-specific records with standards and actual units", () => {
+test("details show General and soil-specific records, units and a level count without stale rows", () => {
   const Details = load(
     root + "FertilizerRecommendationDetails.tsx",
     ui,
   ).default;
-  const text = JSON.stringify(
-    Details({
-      recommendation: {
-        ...record,
-        has_general: true,
-        has_soil_test_based: true,
-        nutrients: [
-          record.nutrients[0],
-          {
-            ...record.nutrients[0],
-            id: 21,
-            soil_status: "low",
-            soil_status_label: "Backend low",
-            soil_test_standard_code: nStandard.code,
-            soil_test_standard_label: "Reviewed standard",
-            soil_test_standard_available: true,
-            recommended_quantity: "0.1250",
-          },
-        ],
-      },
+  const rows = [
+    savedRow(),
+    savedRow({
+      id: 21,
+      soil_status: "low",
+      soil_status_label: "Backend low",
+      soil_test_standard_code: "nitrogen_in",
+      soil_test_standard_label: "Reviewed standard",
+      soil_test_standard_available: true,
+      recommended_quantity: "0.1250",
     }),
+    savedRow({
+      id: 22,
+      soil_status: "very_high",
+      soil_test_standard_code: "nitrogen_in",
+      stale: true,
+      stale_message: "Stale",
+    }),
+  ];
+  const text = JSON.stringify(
+    expand(
+      Details({
+        recommendation: {
+          ...record,
+          has_general: true,
+          has_soil_test_based: true,
+          nutrients: rows,
+          nutrient_groups: groupsFor(rows, { N: nTest }),
+        },
+      }),
+    ),
   );
   assert.match(text, /coverage.both/);
+  assert.match(
+    text,
+    /coverageCount.levels:{\\"nutrient\\":\\"N\\",\\"filled\\":1,\\"total\\":3,\\"general\\":\\"yes\\"}/,
+  );
   assert.match(text, /Backend low/);
   assert.match(text, /Reviewed standard/);
   assert.match(text, /0\.1250/);

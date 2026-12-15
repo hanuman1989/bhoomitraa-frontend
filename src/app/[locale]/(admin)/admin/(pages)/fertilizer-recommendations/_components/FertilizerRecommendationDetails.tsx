@@ -10,6 +10,7 @@ import {
   TableCell,
 } from "@/components/admin/ui/table";
 import type { FertilizerRecommendation } from "@/types/admin/fertilizerRecommendation";
+import LevelCoverageList from "./LevelCoverageList";
 
 export default function FertilizerRecommendationDetails({
   recommendation,
@@ -18,6 +19,13 @@ export default function FertilizerRecommendationDetails({
 }) {
   const t = useTranslations("fertilizerRecommendations");
   const cell = "px-3 py-3 text-start text-sm text-gray-700 dark:text-gray-300";
+  // Saved levels per nutrient; stale rows are not current levels.
+  const levelCounts = recommendation.nutrient_groups.map((group) => ({
+    nutrientCode: group.nutrient_code,
+    filled: group.soil_test_rows.filter((row) => !row.stale).length,
+    total: group.levels.length,
+    general: group.general !== null,
+  }));
   const sections = [
     {
       label: t("columns.varieties"),
@@ -75,6 +83,7 @@ export default function FertilizerRecommendationDetails({
               {t(recommendation.is_active ? "active" : "inactive")}
             </Badge>
           </div>
+          <LevelCoverageList items={levelCounts} />
         </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">

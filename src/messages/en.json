@@ -3400,21 +3400,29 @@
       "soilStatus": "Soil Status",
       "standard": "Soil Test Standard",
       "action": "Action",
-      "selectStandard": "Select Soil Test Standard",
-      "noCompatibleStandard": "No compatible approved standard is available for this nutrient and applicability.",
       "standardUnavailable": "This saved standard is unavailable or incompatible with the current applicability. Select an approved replacement.",
       "statusQuantityFor": "{status} quantity for {nutrient}",
       "soilStatusHelp": "Enter approved quantities for known soil statuses. Blank cells remain unspecified; zero is saved as an explicit quantity.",
-      "changeTitle": "Change nutrient or standard",
-      "changeConfirm": "This change will remove populated quantities that no longer apply. Compatible quantities will be kept. Continue?",
+      "changeTitle": "Discard entered quantities?",
+      "changeConfirm": "This change clears quantities you entered for this nutrient. Continue?",
       "applyChange": "Apply Change",
       "generalQuantity": "General Quantity",
       "generalHelp": "Used when a compatible Soil Lab Test is not available.",
       "soilTestBased": "Soil Test Based",
-      "generalStillAvailable": "Approved soil test standards are unavailable for this nutrient and applicability. General quantities can still be configured.",
       "clearSoil": "Clear soil-test quantities",
       "missingGeneral": "General guidance is not configured for this nutrient. Soil-test quantities require a compatible laboratory test.",
-      "mixedUnits": "Saved units differ by soil status. Review the unit selectors beside each quantity; quantities are not converted."
+      "standardLine": "{parameter} — {method} · {unit}",
+      "standardLineNoMethod": "{parameter} · {unit}",
+      "levelsHelp": "Leave a level empty to use the General quantity for it. 0 means not needed.",
+      "openStandards": "Open Soil Test Standards",
+      "staleTitle": "Saved rows that no longer apply",
+      "staleRow": "{level}: {quantity} {unit} per {area}",
+      "staleRemoved": "This row will be removed when you save.",
+      "mixedUnitsWarning": "These rows use different units ({rows}). Quantities are not converted. Choose the unit and re-check every quantity.",
+      "unitsRow": "{level}: {unit} per {area}",
+      "unitPair": "{unit} per {area}",
+      "unitsChecked": "I re-checked all quantities in {unit}",
+      "unitsCheckRequired": "Re-check every quantity in the chosen unit, then tick this box."
     },
     "validation": {
       "required": "This field is required.",
@@ -3491,7 +3499,11 @@
       "both": "General and Soil Test Based",
       "none": "Not Configured"
     },
-    "nutrientCount": "{count} nutrients"
+    "nutrientCount": "{count} nutrients",
+    "coverageCount": {
+      "levels": "{nutrient}: {filled} of {total} levels{general, select, yes { + General} other {}}",
+      "noLevels": "{nutrient}: {general, select, yes {General only} other {no quantity}}"
+    }
   },
   "fertilizers": {
     "title": "Fertilizers",
@@ -6500,7 +6512,10 @@
       "warningsTitle": "Saved with warnings",
       "leaveTitle": "Discard changes?",
       "leave": "Your unsaved changes to this standard will be lost.",
-      "leaveAction": "Discard changes"
+      "leaveAction": "Discard changes",
+      "scientificTitle": "Save scientific changes?",
+      "scientificReset": "Saving resets Verified and Active.",
+      "scientificImpact": "{count, plural, one {# recommendation uses} other {# recommendations use}} this standard; farmers will get General quantities until it is verified and activated again."
     },
     "basic": {
       "title": "Basic Information",
@@ -6639,6 +6654,17 @@
         "conflict": "No active conflict"
       },
       "help": "Saved standards start Pending and Inactive. Verify and activate them from the standards list."
+    },
+    "impact": {
+      "loading": "Checking which fertilizer recommendations use this standard…",
+      "failed": "Could not load impact.",
+      "none": "No fertilizer recommendation uses this standard.",
+      "summary": "This affects {count, plural, one {# fertilizer recommendation} other {# fertilizer recommendations}} ({active} active):",
+      "item": "{crop} ({nutrients})",
+      "unknownCrop": "Recommendation #{id}",
+      "more": "+{count} more",
+      "deleteActive": "Deactivate it first. An active standard cannot be deleted.",
+      "deleteInUse": "Used by {count, plural, one {# recommendation} other {# recommendations}}. It cannot be deleted while recommendations use it."
     }
   }
 }

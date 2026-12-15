@@ -7,6 +7,7 @@ import {
   DialogTitle,
   Description,
 } from "@headlessui/react";
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 
 export default function ProductConfirmDialog({
@@ -15,6 +16,8 @@ export default function ProductConfirmDialog({
   confirmLabel,
   busy = false,
   destructive = false,
+  confirmDisabled = false,
+  children,
   onConfirm,
   onClose,
 }: {
@@ -23,6 +26,10 @@ export default function ProductConfirmDialog({
   confirmLabel: string;
   busy?: boolean;
   destructive?: boolean;
+  /** Keeps Confirm disabled, e.g. while the dialog explains why it is blocked. */
+  confirmDisabled?: boolean;
+  /** Extra content under the description. */
+  children?: ReactNode;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -48,6 +55,7 @@ export default function ProductConfirmDialog({
             <Description className="text-sm leading-6 text-gray-600 dark:text-gray-400">
               {description}
             </Description>
+            {children}
             <div className="flex justify-end gap-3">
               <button
                 type="button"
@@ -60,7 +68,7 @@ export default function ProductConfirmDialog({
               </button>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || confirmDisabled}
                 onClick={onConfirm}
                 className={`h-9 rounded-lg px-4 text-sm font-medium text-white disabled:opacity-50 ${destructive ? "bg-error-600 hover:bg-error-700" : "bg-brand-500 hover:bg-brand-600"}`}
               >

@@ -659,11 +659,34 @@ function text(element) {
   return [element.props?.children ?? []].flat(Infinity).map(text).join("");
 }
 
+/** An impact result as the server action returns it. */
+const impactOf = (recommendations, items = [], active = recommendations) => ({
+  success: true,
+  data: {
+    recommendations,
+    active_recommendations: active,
+    items,
+    levels_in_use: [],
+  },
+});
+/** Renders function components too, so dialog content can be read. */
+function expand(node) {
+  if (Array.isArray(node)) return node.map(expand);
+  if (!node || typeof node !== "object" || !("props" in node)) return node;
+  if (typeof node.type === "function") return expand(node.type(node.props));
+  if (node.props.children === undefined) return node;
+  return {
+    ...node,
+    props: { ...node.props, children: expand(node.props.children) },
+  };
+}
 function rowActionsHarness(
   standard,
   result = { success: true, message: "Done" },
+  impactResult = impactOf(0),
 ) {
   const harness = hooks(),
+    impactCalls = [],
     calls = [],
     toasts = [],
     modal = { open: false };
@@ -707,6 +730,11 @@ function rowActionsHarness(
         calls.push([action, id]);
         return result;
       },
+      getSoilTestStandardImpact: async (id) => {
+        impactCalls.push(id);
+        if (impactResult instanceof Error) throw impactResult;
+        return impactResult;
+      },
     },
     "@/components/admin/common/ProductConfirmDialog": {
       __esModule: true,
@@ -722,8 +750,36 @@ function rowActionsHarness(
       tree,
       (node) => node.type === MenuItem && text(node).startsWith(label),
     )[0];
-  const dialog = () => findAll(render(), (node) => node.type === Dialog)[0];
-  return { harness, calls, toasts, modal, render, item, dialog };
+  /** The dialog element with its content components rendered. */
+  const dialog = () => {
+    const found = findAll(render(), (node) => node.type === Dialog)[0];
+    return (
+      found && {
+        ...found,
+        props: { ...found.props, children: expand(found.props.children) },
+      }
+    );
+  };
+  /** Opens the menu item's dialog and lets the impact call finish. */
+  async function open(label) {
+    findAll(
+      item(render(), label),
+      (node) => node.type === "button",
+    )[0].props.onClick();
+    await flush();
+    return dialog();
+  }
+  return {
+    harness,
+    calls,
+    impactCalls,
+    toasts,
+    modal,
+    render,
+    item,
+    dialog,
+    open,
+  };
 }
 
 test("list actions are enabled or disabled by the standard's state", () => {
@@ -765,23 +821,21 @@ test("verify and activate run at once; unverify, deactivate and delete confirm",
   )[0].props.onClick();
   await ready.harness.done();
   same(ready.calls, [["activate", 13], ["refresh"]]);
+  same(ready.impactCalls, [], "no impact for activate");
   assert.equal(ready.modal.open, false);
 
-  for (const label of [
-    "actions.unverify",
-    "actions.deactivate",
-    "actions.delete",
+  for (const [label, standard] of [
+    ["actions.unverify", record],
+    ["actions.deactivate", record],
+    ["actions.delete", { ...record, is_active: false }],
   ]) {
-    const live = rowActionsHarness(record);
-    tree = live.render();
-    findAll(
-      live.item(tree, label),
-      (node) => node.type === "button",
-    )[0].props.onClick();
+    const live = rowActionsHarness(standard);
+    const dialog = await live.open(label);
     assert.equal(live.modal.open, true, `${label} asks first`);
     same(live.calls, [], "nothing runs before confirming");
-    const dialog = live.dialog();
+    same(live.impactCalls, [13]);
     assert.match(dialog.props.description, /confirm\./);
+    assert.equal(dialog.props.confirmDisabled, false);
     dialog.props.onConfirm();
     await live.harness.done();
     assert.equal(live.calls[0][1], 13);
@@ -789,25 +843,107 @@ test("verify and activate run at once; unverify, deactivate and delete confirm",
 });
 
 test("blocked actions show the API reason in the toast and dialog", async () => {
-  const blocked = rowActionsHarness(record, {
-    success: false,
-    message: "Validation failed.",
-    errors: { is_active: ["Deactivate it before deleting."] },
-  });
-  blocked.render();
-  findAll(
-    blocked.item(blocked.render(), "actions.delete"),
-    (node) => node.type === "button",
-  )[0].props.onClick();
-  blocked.dialog().props.onConfirm();
+  const blocked = rowActionsHarness(
+    { ...record, is_active: false },
+    {
+      success: false,
+      message: "Validation failed.",
+      errors: { code: ["A fertilizer recommendation uses it."] },
+    },
+  );
+  (await blocked.open("actions.delete")).props.onConfirm();
   await blocked.harness.done();
-  same(blocked.toasts, [["error", "Deactivate it before deleting."]]);
+  same(blocked.toasts, [["error", "A fertilizer recommendation uses it."]]);
   assert.equal(blocked.modal.open, true, "the dialog stays open");
-  const dialog = blocked.dialog();
-  assert.match(dialog.props.description, /Deactivate it before deleting\./);
+  assert.match(
+    blocked.dialog().props.description,
+    /A fertilizer recommendation uses it\./,
+  );
 });
 
-function formHarness(standard, result) {
+test("the confirm dialog loads the impact and lists at most five, with +n more from the total", async () => {
+  const items = Array.from({ length: 7 }, (_, index) => ({
+    id: index + 1,
+    crop: index === 0 ? null : `Crop ${index}`,
+    nutrients: index === 1 ? ["N", "P2O5"] : ["N"],
+    is_active: true,
+  }));
+  const live = rowActionsHarness(record, undefined, impactOf(8, items, 3));
+  findAll(
+    live.item(live.render(), "actions.unverify"),
+    (node) => node.type === "button",
+  )[0].props.onClick();
+  let dialog = live.dialog();
+  assert.equal(dialog.props.confirmDisabled, true, "waits for the impact");
+  assert.match(text(dialog), /impact\.loading/);
+  dialog.props.onConfirm();
+  await flush();
+  same(live.calls, [], "confirm does nothing while loading");
+  dialog = live.dialog();
+  const content = text(dialog);
+  assert.equal(dialog.props.confirmDisabled, false);
+  assert.match(content, /impact\.summary:\{"count":8,"active":3\}/);
+  assert.equal(content.match(/impact\.item:/g).length, 5);
+  assert.match(
+    content,
+    /impact\.item:\{"crop":"impact\.unknownCrop:\{\\"id\\":1\}"/,
+  );
+  assert.match(content, /"crop":"Crop 1","nutrients":"N, P2O5"/);
+  assert.doesNotMatch(content, /Crop 5/);
+  assert.match(content, /impact\.more:\{"count":3\}/);
+
+  const empty = await rowActionsHarness(record).open("actions.deactivate");
+  assert.match(text(empty), /impact\.none/);
+  assert.doesNotMatch(text(empty), /impact\.more/);
+
+  const failing = rowActionsHarness(record, undefined, {
+    success: false,
+    message: "Server error.",
+  });
+  const failed = await failing.open("actions.deactivate");
+  assert.match(text(failed), /impact\.failed/);
+  assert.equal(failed.props.confirmDisabled, false, "still allowed");
+  failed.props.onConfirm();
+  await failing.harness.done();
+  same(failing.calls[0], ["deactivate", 13]);
+
+  const thrown = await rowActionsHarness(
+    record,
+    undefined,
+    new Error("offline"),
+  ).open("actions.unverify");
+  assert.match(text(thrown), /impact\.failed/);
+});
+
+test("delete is disabled when the standard is active or used by recommendations", async () => {
+  const active = rowActionsHarness(record);
+  let dialog = await active.open("actions.delete");
+  assert.equal(dialog.props.confirmDisabled, true);
+  assert.match(text(dialog), /impact\.deleteActive/);
+  dialog.props.onConfirm();
+  await flush();
+  same(active.calls, [], "nothing is deleted");
+
+  const used = rowActionsHarness(
+    { ...record, is_active: false },
+    undefined,
+    impactOf(2, [{ id: 4, crop: "Wheat", nutrients: ["N"], is_active: false }]),
+  );
+  dialog = await used.open("actions.delete");
+  assert.equal(dialog.props.confirmDisabled, true);
+  assert.match(text(dialog), /impact\.deleteInUse:\{"count":2\}/);
+
+  const unused = rowActionsHarness({ ...record, is_active: false });
+  dialog = await unused.open("actions.delete");
+  assert.equal(dialog.props.confirmDisabled, false);
+  assert.doesNotMatch(text(dialog), /impact\.delete/);
+});
+
+function formHarness(
+  standard,
+  result,
+  { dirtyFields = {}, impact = impactOf(0) } = {},
+) {
   const harness = hooks(),
     toasts = [],
     errors = [],
@@ -831,7 +967,12 @@ function formHarness(standard, result) {
           clearErrors: () => {},
           reset: (next) => resets.push(next),
           handleSubmit: (submit) => () => submit(values),
-          formState: { errors: {}, isSubmitting: false, isDirty: false },
+          formState: {
+            errors: {},
+            isSubmitting: false,
+            isDirty: false,
+            dirtyFields,
+          },
         }),
         useWatch: () => [],
       },
@@ -857,6 +998,10 @@ function formHarness(standard, result) {
           navigation.push(["save", id, payload.ranges.length]);
           return result;
         },
+        getSoilTestStandardImpact: async (id) => {
+          navigation.push(["impact", id]);
+          return impact;
+        },
       },
       "./StandardBasicFields": stub("basic"),
       "./StandardRegionScope": stub("region"),
@@ -875,7 +1020,9 @@ function formHarness(standard, result) {
     harness.reset();
     return Form({ standard, options, activeStandards: [] });
   };
-  return { render, toasts, errors, navigation, resets, stubs };
+  const dialog = () =>
+    findAll(render(), (node) => node.type === stubs.dialog)[0];
+  return { render, dialog, toasts, errors, navigation, resets, stubs };
 }
 
 test("a 422 maps field errors to range rows and other fields", async () => {
@@ -940,6 +1087,93 @@ test("after create the form goes to the edit page", async () => {
     ["save", null, 0],
     ["replace", "/admin/soil-test-standards/21/edit"],
   ]);
+});
+
+const updated = {
+  success: true,
+  message: "Updated.",
+  data: { ...record, is_verified: false, is_active: false, warnings: [] },
+};
+
+test("a scientific save of a verified or active standard confirms first and shows the impact", async () => {
+  const light = { ranges: [null, { light_override: true }] };
+  const f = formHarness(record, updated, {
+    dirtyFields: light,
+    impact: impactOf(4),
+  });
+  f.render().props.onSubmit({});
+  let dialog = f.dialog();
+  assert.equal(dialog.props.description, "form.scientificReset");
+  assert.equal(dialog.props.confirmDisabled, true);
+  assert.match(text(dialog), /impact\.loading/);
+  await flush();
+  same(f.navigation, [["impact", 13]], "nothing is saved yet");
+  dialog = f.dialog();
+  assert.equal(dialog.props.confirmDisabled, false);
+  assert.match(text(dialog), /form\.scientificImpact:\{"count":4\}/);
+  dialog.props.onConfirm();
+  await flush();
+  same(f.navigation, [["impact", 13], ["save", 13, 2], ["refresh"]]);
+  assert.equal(f.dialog(), undefined, "the dialog closes");
+
+  // Only the first sentence when nothing uses it; a note when impact fails.
+  const unused = formHarness(record, updated, { dirtyFields: light });
+  unused.render().props.onSubmit({});
+  await flush();
+  assert.equal(text(unused.dialog()), "");
+  const failed = formHarness(record, updated, {
+    dirtyFields: { test_method: true },
+    impact: { success: false, message: "Server error." },
+  });
+  failed.render().props.onSubmit({});
+  await flush();
+  assert.match(text(failed.dialog()), /impact\.failed/);
+  assert.equal(failed.dialog().props.confirmDisabled, false);
+
+  // Active only (not verified) still asks.
+  const activeOnly = formHarness({ ...record, is_verified: false }, updated, {
+    dirtyFields: { region_ids: [true] },
+  });
+  activeOnly.render().props.onSubmit({});
+  await flush();
+  assert.ok(activeOnly.dialog());
+});
+
+test("notes-only saves and unverified, inactive standards save without a confirm", async () => {
+  for (const [standard, dirtyFields] of [
+    [record, { review_notes: true, knowledge_source: { id: true } }],
+    [
+      { ...record, is_verified: false, is_active: false },
+      { ranges: [{ min_value: true }], unit_code: true },
+    ],
+  ]) {
+    const f = formHarness(standard, updated, { dirtyFields });
+    f.render().props.onSubmit({});
+    await flush();
+    assert.equal(f.dialog(), undefined);
+    same(f.navigation, [["save", 13, 2], ["refresh"]]);
+  }
+});
+
+test("scientificChange covers ranges (light included), method, unit, basis, regions and nutrients only", () => {
+  for (const dirty of [
+    { ranges: [null, { light_override: true }] },
+    { ranges: [null, { status_code: true }] },
+    { test_method: true },
+    { unit_code: true },
+    { reporting_basis: true },
+    { region_scope: true },
+    { region_ids: [null, true] },
+    { nutrient_codes: [true] },
+  ])
+    assert.equal(form.scientificChange(dirty), true, JSON.stringify(dirty));
+  for (const dirty of [
+    {},
+    { review_notes: true },
+    { knowledge_source: { id: true } },
+    { ranges: [null, {}] },
+  ])
+    assert.equal(form.scientificChange(dirty), false, JSON.stringify(dirty));
 });
 
 function serviceHarness(responses = []) {
@@ -1016,6 +1250,20 @@ test("a 422 from activate returns the conflicting code", async () => {
   const result = await actions.runSoilTestStandardAction(13, "activate");
   assert.equal(result.success, false);
   assert.match(form.failureMessage(result, "fallback"), /nitrogen_rajasthan_2/);
+});
+
+test("the impact action reads GET /admin/soil-test-standards/{id}/impact", async () => {
+  const impact = impactOf(1).data;
+  const { actions, calls } = serviceHarness([
+    { status: true, data: impact, message: "OK" },
+  ]);
+  const result = await actions.getSoilTestStandardImpact(13);
+  same(
+    calls.map(({ url, options }) => [url, options.method ?? "GET"]),
+    [["/admin/soil-test-standards/13/impact", "GET"]],
+  );
+  same(result.data, impact);
+  assert.equal((await actions.getSoilTestStandardImpact(0)).success, false);
 });
 
 test("list filters come from the URL and unknown values are dropped", async () => {

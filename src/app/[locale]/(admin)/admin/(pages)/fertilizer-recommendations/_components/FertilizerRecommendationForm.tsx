@@ -32,7 +32,6 @@ import type {
   FertilizerRecommendation,
   FertilizerRecommendationConfiguration,
   FertilizerRecommendationFormValues,
-  RecommendationNutrientFormRow,
 } from "@/types/admin/fertilizerRecommendation";
 import type {
   TimelineChoices,
@@ -41,6 +40,7 @@ import type {
 } from "@/types/admin/cropStageTimeline";
 import NutrientRecommendations from "./NutrientRecommendations";
 import RecommendationSummary from "./RecommendationSummary";
+import { formRows, soilTestFor } from "./nutrientLevels";
 
 export default function FertilizerRecommendationForm({
   recommendation,
@@ -71,43 +71,7 @@ export default function FertilizerRecommendationForm({
       region_ids: recommendation?.region_ids ?? [],
       is_verified: recommendation?.is_verified ?? false,
       is_active: recommendation?.is_active ?? false,
-      nutrients:
-        recommendation?.nutrients
-          .reduce<RecommendationNutrientFormRow[]>((rows, entry) => {
-            let row = rows.find(
-              (item) => item.nutrient_code === entry.nutrient_code,
-            );
-            if (!row) {
-              row = {
-                nutrient_code: entry.nutrient_code,
-                soil_test_standard_code: null,
-                quantities: { general: "" },
-                status_units: {},
-                unit_code: entry.unit_code,
-                area_unit_code: entry.area_unit_code,
-              };
-              rows.push(row);
-            }
-            if (entry.soil_status !== "general")
-              row.soil_test_standard_code = entry.soil_test_standard_code;
-            row.quantities[entry.soil_status] = entry.recommended_quantity;
-            row.status_units![entry.soil_status] = {
-              unit_code: entry.unit_code,
-              area_unit_code: entry.area_unit_code,
-            };
-            return rows;
-          }, [])
-          .map((row) => {
-            if (
-              Object.values(row.status_units ?? {}).every(
-                (units) =>
-                  units.unit_code === row.unit_code &&
-                  units.area_unit_code === row.area_unit_code,
-              )
-            )
-              delete row.status_units;
-            return row;
-          }) ?? [],
+      nutrients: formRows(recommendation?.nutrient_groups ?? []),
     },
   });
   const {
@@ -131,6 +95,7 @@ export default function FertilizerRecommendationForm({
   const sameCrop = values.crop_id === initialCrop;
   const errorClass = "mt-1 text-xs text-error-600 dark:text-error-400";
   const card = "rounded-xl shadow-theme-xs";
+  const groups = recommendation?.nutrient_groups ?? [];
   const multiSelections = {
     varieties: (recommendation?.varieties ?? []).map((item) => ({
       id: item.id,
@@ -147,26 +112,31 @@ export default function FertilizerRecommendationForm({
     if (saving.current || leaving || !canManage) return;
     saving.current = true;
     clearErrors();
-    const submittedNutrients = data.nutrients.flatMap((row, rowIndex) =>
-      Object.entries(row.quantities)
-        .filter(([, quantity]) => quantity !== "")
+    // General and the nutrient's current levels with a value, all in the
+    // nutrient's one unit pair. Stale rows are not in the form, so they are dropped.
+    const submittedNutrients = data.nutrients.flatMap((row, rowIndex) => {
+      const levels = new Set(
+        (
+          soilTestFor(configuration, groups, row.nutrient_code)?.levels ?? []
+        ).map((level) => level.status_code),
+      );
+      return Object.entries(row.quantities)
+        .filter(
+          ([status, quantity]) =>
+            quantity !== "" && (status === "general" || levels.has(status)),
+        )
         .map(([soil_status, recommended_quantity]) => ({
           rowIndex,
           soil_status,
           payload: {
             nutrient_code: row.nutrient_code,
             soil_status,
-            soil_test_standard_code:
-              soil_status === "general" ? null : row.soil_test_standard_code,
             recommended_quantity,
-            unit_code:
-              row.status_units?.[soil_status]?.unit_code ?? row.unit_code,
-            area_unit_code:
-              row.status_units?.[soil_status]?.area_unit_code ??
-              row.area_unit_code,
+            unit_code: row.unit_code,
+            area_unit_code: row.area_unit_code,
           },
-        })),
-    );
+        }));
+    });
     try {
       const result = await saveFertilizerRecommendation(
         recommendation?.id ?? null,
@@ -199,15 +169,15 @@ export default function FertilizerRecommendationForm({
             const entry = submittedNutrients[Number(nutrientField[1])];
             if (entry) {
               const field = nutrientField[2];
+              // A level's own errors (unknown, duplicate, value, standard) go to its input.
               const target =
-                field === "recommended_quantity" || field === "soil_status"
+                field === "recommended_quantity" ||
+                field === "soil_status" ||
+                field === "soil_test_standard_code"
                   ? `nutrients.${entry.rowIndex}.quantities.${entry.soil_status}`
-                  : (field === "unit_code" || field === "area_unit_code") &&
-                      data.nutrients[entry.rowIndex].status_units
-                    ? `nutrients.${entry.rowIndex}.status_units.${entry.soil_status}.${field}`
-                    : field
-                      ? `nutrients.${entry.rowIndex}.${field}`
-                      : `nutrients.${entry.rowIndex}`;
+                  : field
+                    ? `nutrients.${entry.rowIndex}.${field}`
+                    : `nutrients.${entry.rowIndex}`;
               setError(
                 target as FieldPath<FertilizerRecommendationFormValues>,
                 { type: "server", message: messages.join(" ") },
@@ -661,7 +631,7 @@ export default function FertilizerRecommendationForm({
           <NutrientRecommendations
             form={form}
             configuration={configuration}
-            savedNutrients={recommendation?.nutrients ?? []}
+            groups={groups}
             busy={busy || !canManage}
           />
           <ComponentCard
@@ -728,6 +698,7 @@ export default function FertilizerRecommendationForm({
             control={control}
             getValues={getValues}
             configuration={configuration}
+            groups={groups}
             crop={crop}
           />
         </aside>
