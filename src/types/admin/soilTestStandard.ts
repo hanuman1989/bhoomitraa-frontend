@@ -13,6 +13,29 @@ export type SoilTestStandardAction =
 /** Status names come from Laravel in both interface languages. */
 export type SoilTestStatusName = Record<string, string>;
 
+/** One level of a standard, in its range order: what a recommendation gives a quantity for. */
+export interface SoilTestLevel {
+  status_code: string;
+  name: SoilTestStatusName;
+  light: SoilTestLight;
+  /** "> 0.3 and ≤ 0.6", formatted by Laravel. */
+  range_label: string;
+}
+
+/** The fertilizer recommendations whose soil-test rows use a standard's code. */
+export interface StandardImpact {
+  recommendations: number;
+  active_recommendations: number;
+  /** At most 20; `recommendations` is the full count. */
+  items: {
+    id: number;
+    crop: string | null;
+    nutrients: string[];
+    is_active: boolean;
+  }[];
+  levels_in_use: string[];
+}
+
 /** A note from create or update that does not block saving. */
 export type SoilTestStandardWarning = string;
 

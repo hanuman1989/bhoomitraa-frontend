@@ -26,8 +26,10 @@ import {
   activeConflict,
   formDefaults,
   formErrorPath,
+  scientificChange,
   toPayload,
 } from "./standardForm";
+import { loadImpact, type ImpactState } from "./StandardImpactSummary";
 
 const LIST = "/admin/soil-test-standards";
 
@@ -64,14 +66,20 @@ export default function SoilTestStandardForm({
     clearErrors,
     reset,
     handleSubmit,
-    formState: { errors, isSubmitting, isDirty },
+    formState: { errors, isSubmitting, isDirty, dirtyFields },
   } = form;
   /** The last saved state: Verified and Active come back from the API. */
   const [saved, setSaved] = useState(standard);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [leaving, setLeaving] = useState(false);
+  const [saving, setSaving] = useState(false);
+  /** A scientific save of a verified or active standard waits for this confirm. */
+  const [confirming, setConfirming] = useState<{
+    values: SoilTestStandardFormValues;
+    impact: ImpactState;
+  } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const busy = isSubmitting || leaving;
+  const busy = isSubmitting || saving || leaving;
   const guard = useLeaveGuard(isDirty && !busy);
   // Re-render when the fields of the conflict preview change.
   useWatch({
@@ -97,9 +105,28 @@ export default function SoilTestStandardForm({
     scrollToFirstError(formRef.current);
   }
 
-  async function submit(values: SoilTestStandardFormValues) {
+  /** Saving resets Verified and Active, so ask first; the impact loads meanwhile. */
+  function submit(values: SoilTestStandardFormValues) {
+    if (
+      saved &&
+      (saved.is_verified || saved.is_active) &&
+      scientificChange(dirtyFields)
+    ) {
+      setConfirming({ values, impact: { status: "loading" } });
+      void loadImpact(saved.id).then((impact) =>
+        setConfirming((current) =>
+          current?.values === values ? { values, impact } : current,
+        ),
+      );
+      return;
+    }
+    return save(values);
+  }
+
+  async function save(values: SoilTestStandardFormValues) {
     clearErrors();
     setWarnings([]);
+    setSaving(true);
     try {
       const result = await saveSoilTestStandard(
         saved?.id ?? null,
@@ -127,6 +154,8 @@ export default function SoilTestStandardForm({
     } catch {
       setError("root.server", { message: t("feedback.failed") });
       toast.error(t("feedback.failed"));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -208,6 +237,43 @@ export default function SoilTestStandardForm({
           {t(busy ? "form.saving" : "form.save")}
         </button>
       </div>
+      {confirming && (
+        <ProductConfirmDialog
+          title={t("form.scientificTitle")}
+          description={t("form.scientificReset")}
+          confirmLabel={t("form.save")}
+          busy={busy}
+          confirmDisabled={confirming.impact.status === "loading"}
+          onClose={() => setConfirming(null)}
+          onConfirm={() => {
+            if (confirming.impact.status === "loading") return;
+            setConfirming(null);
+            void save(confirming.values);
+          }}
+        >
+          {confirming.impact.status === "loading" ? (
+            <p
+              role="status"
+              className="text-sm text-gray-600 dark:text-gray-400"
+            >
+              {t("impact.loading")}
+            </p>
+          ) : confirming.impact.status === "failed" ? (
+            <p
+              role="alert"
+              className="text-warning-700 dark:text-warning-300 text-sm"
+            >
+              {t("impact.failed")}
+            </p>
+          ) : confirming.impact.impact.recommendations > 0 ? (
+            <p className="text-sm leading-6 text-gray-600 dark:text-gray-400">
+              {t("form.scientificImpact", {
+                count: confirming.impact.impact.recommendations,
+              })}
+            </p>
+          ) : null}
+        </ProductConfirmDialog>
+      )}
       {guard.confirming && (
         <ProductConfirmDialog
           title={t("form.leaveTitle")}

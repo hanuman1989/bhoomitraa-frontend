@@ -63,14 +63,12 @@ export async function saveFertilizerRecommendation(
         ({
           nutrient_code,
           soil_status,
-          soil_test_standard_code,
           recommended_quantity,
           unit_code,
           area_unit_code,
         }) => ({
           nutrient_code,
           soil_status,
-          soil_test_standard_code,
           recommended_quantity,
           unit_code,
           area_unit_code,

@@ -226,3 +226,30 @@ export function formatBound(value: number) {
   if (value === Infinity) return "∞";
   return value === -Infinity ? "−∞" : String(value);
 }
+
+/** Fields whose change makes Laravel reset Verified and Active. Notes and source do not. */
+const SCIENTIFIC_FIELDS = [
+  "ranges",
+  "test_method",
+  "unit_code",
+  "reporting_basis",
+  "region_scope",
+  "region_ids",
+  "nutrient_codes",
+] as const;
+
+/** True when any leaf of react-hook-form's dirtyFields is marked; a removed row counts. */
+function anyDirty(value: unknown): boolean {
+  if (value === true) return true;
+  if (Array.isArray(value)) return value.some(anyDirty);
+  if (value !== null && typeof value === "object")
+    return Object.values(value).some(anyDirty);
+  return false;
+}
+
+/** Whether the form changed a scientific field (every range field, light included). */
+export function scientificChange(
+  dirtyFields: Partial<Record<keyof SoilTestStandardFormValues, unknown>>,
+) {
+  return SCIENTIFIC_FIELDS.some((field) => anyDirty(dirtyFields[field]));
+}

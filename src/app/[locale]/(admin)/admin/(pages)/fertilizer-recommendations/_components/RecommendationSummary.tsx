@@ -1,7 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useWatch, type Control, type UseFormGetValues } from "react-hook-form";
-import { compatibleStandards } from "./NutrientRecommendations";
 import { useTranslations } from "next-intl";
 import ComponentCard from "@/components/admin/common/ComponentCard";
 import {
@@ -17,60 +17,56 @@ import {
 import type {
   FertilizerRecommendationConfiguration,
   FertilizerRecommendationFormValues,
+  NutrientGroup,
 } from "@/types/admin/fertilizerRecommendation";
 import type { TimelineOption } from "@/types/admin/cropStageTimeline";
+import LevelCoverageList, { type LevelCoverageItem } from "./LevelCoverageList";
+import { levelCoverage, soilTestFor } from "./nutrientLevels";
 
 export default function RecommendationSummary({
   control,
   getValues,
   configuration,
+  groups = [],
   crop,
 }: {
   control: Control<FertilizerRecommendationFormValues>;
   getValues: UseFormGetValues<FertilizerRecommendationFormValues>;
   configuration: FertilizerRecommendationConfiguration;
+  groups?: NutrientGroup[];
   crop: TimelineOption | null;
 }) {
   const t = useTranslations("fertilizerRecommendations");
   useWatch({ control });
   const values = getValues();
-  let hasGeneral = false,
-    hasSoil = false;
+  // Only quantities that would save: a supported nutrient, a valid unit pair
+  // and, for a level, one of the nutrient's current levels.
+  const counts: LevelCoverageItem[] = [];
   for (const row of values.nutrients) {
     if (
       !configuration.nutrient_codes.some(
         (option) => option.value === row.nutrient_code,
+      ) ||
+      !configuration.unit_codes.some(
+        (option) => option.value === row.unit_code,
+      ) ||
+      !configuration.area_unit_codes.some(
+        (option) => option.value === row.area_unit_code,
       )
     )
       continue;
-    const standard = compatibleStandards(
-      configuration,
-      values,
-      row.nutrient_code,
-    ).find((option) => option.code === row.soil_test_standard_code);
-    for (const [status, quantity] of Object.entries(row.quantities)) {
-      const units = row.status_units?.[status] ?? row;
-      if (
-        !/^\d+(?:\.\d{1,4})?$/.test(quantity) ||
-        Number(quantity) > 9999999999.9999 ||
-        !configuration.unit_codes.some(
-          (option) => option.value === units.unit_code,
-        ) ||
-        !configuration.area_unit_codes.some(
-          (option) => option.value === units.area_unit_code,
-        )
-      )
-        continue;
-      if (status === "general") hasGeneral = true;
-      else if (
-        standard?.soil_statuses.some((option) => option.value === status) &&
-        standard.unit_codes.includes(units.unit_code) &&
-        standard.area_unit_codes.includes(units.area_unit_code)
-      )
-        hasSoil = true;
-    }
+    counts.push({
+      nutrientCode: row.nutrient_code,
+      ...levelCoverage(
+        row.quantities,
+        soilTestFor(configuration, groups, row.nutrient_code),
+      ),
+    });
   }
-  const rows = [
+  const hasGeneral = counts.some((item) => item.general),
+    hasSoil = counts.some((item) => item.filled > 0);
+  const filled = counts.filter((item) => item.general || item.filled > 0);
+  const rows: { label: string; value: ReactNode; icon: typeof LeafIcon }[] = [
     {
       label: t("fields.crop_id"),
       value: crop?.label ?? t("form.selectCrop"),
@@ -102,14 +98,19 @@ export default function RecommendationSummary({
     },
     {
       label: t("fields.coverage"),
-      value: t(
-        hasGeneral && hasSoil
-          ? "coverage.both"
-          : hasGeneral
-            ? "coverage.generalOnly"
-            : hasSoil
-              ? "coverage.soilOnly"
-              : "coverage.none",
+      value: (
+        <>
+          {t(
+            hasGeneral && hasSoil
+              ? "coverage.both"
+              : hasGeneral
+                ? "coverage.generalOnly"
+                : hasSoil
+                  ? "coverage.soilOnly"
+                  : "coverage.none",
+          )}
+          <LevelCoverageList items={filled} />
+        </>
       ),
       icon: MapLayersIcon,
     },

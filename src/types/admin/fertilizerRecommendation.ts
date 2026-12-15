@@ -6,34 +6,29 @@ import type {
 } from "@/types/admin/cropActivityTemplate";
 import type { Region } from "@/types/admin/region";
 import type { FertilizerNutrientOptions } from "@/types/admin/fertilizer";
+import type {
+  SoilTestLevel,
+  SoilTestLight,
+  SoilTestStatusName,
+} from "@/types/admin/soilTestStandard";
 
 export interface RecommendationOption {
   value: string;
   label: string;
 }
-export interface RecommendationSoilTestStandard {
-  code: string;
-  label: string;
-  nutrient_code: string | null;
-  compatible_nutrient_codes: string[];
-  parameter_code: string;
-  measurement_unit: string;
-  reporting_basis: string;
-  test_method: string | null;
-  reference: string | null;
-  is_verified: boolean;
-  is_available: boolean;
-  unavailable_reason: string | null;
-  applicability: {
-    crop_ids?: number[];
-    crop_variety_ids?: number[];
-    season_ids?: number[];
-    region_ids?: number[];
-    irrigation_conditions?: string[];
-  };
-  soil_statuses: RecommendationOption[];
-  unit_codes: string[];
-  area_unit_codes: string[];
+/** A nutrient's soil-test levels, from its linked All India standard. */
+export interface NutrientSoilTest {
+  available: boolean;
+  standard: {
+    code: string;
+    parameter_label: string;
+    method_label: string | null;
+    unit_label: string;
+  } | null;
+  /** In the standard's order; empty when not available. */
+  levels: SoilTestLevel[];
+  /** Why it is not available, e.g. "The Zn standard is not active." */
+  reason: string | null;
 }
 export interface FertilizerRecommendationConfiguration {
   coverage_options: RecommendationOption[];
@@ -44,15 +39,11 @@ export interface FertilizerRecommendationConfiguration {
   nutrient_codes: RecommendationOption[];
   unit_codes: RecommendationOption[];
   area_unit_codes: RecommendationOption[];
-  soil_statuses_by_nutrient: Record<string, RecommendationOption[]>;
-  soil_test_standards: RecommendationSoilTestStandard[];
-  default_standard_code_by_nutrient: Record<string, string | null>;
-  soil_test_standards_by_nutrient: Record<
+  /** Per nutrient code: its linked standard and soil-test levels. */
+  resolved_standard_by_nutrient: Record<
     string,
-    RecommendationSoilTestStandard[]
+    { nutrient_code: string; soil_test: NutrientSoilTest }
   >;
-  soil_test_based_available: boolean;
-  soil_test_based_unavailable_reason: string | null;
 }
 /** The existing product composition editor consumes /options, not /configuration. */
 export type FertilizerRecommendationOptions = Omit<
@@ -60,24 +51,44 @@ export type FertilizerRecommendationOptions = Omit<
   "nutrient_codes"
 > &
   FertilizerNutrientOptions;
+/** One row sent on save; Laravel fills in the soil-test standard code. */
 export interface RecommendationNutrientPayload {
   nutrient_code: string;
   soil_status: string;
-  soil_test_standard_code: string | null;
   recommended_quantity: string;
   unit_code: string;
   area_unit_code: string;
 }
 export interface RecommendationNutrient extends RecommendationNutrientPayload {
   id: number;
+  soil_test_standard_code: string | null;
   soil_test_standard_label: string | null;
   soil_test_standard_available: boolean;
   nutrient_label: string;
   soil_status_label: string;
   unit_label: string;
   area_unit_label: string;
+  status_name: SoilTestStatusName;
+  light: SoilTestLight | null;
+  /** A saved row whose level or standard can no longer be used; it is dropped on save. */
+  stale: boolean;
+  stale_message: string | null;
   created_at: string | null;
   updated_at: string | null;
+}
+export type StaleRow = RecommendationNutrient & {
+  stale: true;
+  stale_message: string;
+};
+/** One nutrient's saved rows for the edit form, with its current levels. */
+export interface NutrientGroup {
+  nutrient_code: string;
+  nutrient_label: string;
+  general: RecommendationNutrient | null;
+  /** In the standard's level order; stale rows come last. */
+  soil_test_rows: RecommendationNutrient[];
+  levels: SoilTestLevel[];
+  soil_test: NutrientSoilTest;
 }
 export interface FertilizerRecommendation {
   id: number;
@@ -113,6 +124,7 @@ export interface FertilizerRecommendation {
   is_verified: boolean;
   is_active: boolean;
   nutrients: RecommendationNutrient[];
+  nutrient_groups: NutrientGroup[];
   nutrient_plan_summary: {
     nutrients_count: number;
     soil_statuses_count: number;
@@ -140,15 +152,15 @@ export type FertilizerRecommendationPayload = Pick<
   | "is_verified"
   | "is_active"
 > & { nutrients: RecommendationNutrientPayload[] };
-/** One editor row groups the API's individual soil-status records. */
+/** One editor row: a nutrient's General and level quantities, with one unit pair. */
 export interface RecommendationNutrientFormRow {
   nutrient_code: string;
-  soil_test_standard_code: string | null;
+  /** By status code: "general" and the nutrient's levels. "" is not sent; "0" is. */
   quantities: Record<string, string>;
   unit_code: string;
   area_unit_code: string;
-  /** Present only when saved statuses have different units; no conversion occurs. */
-  status_units?: Record<string, { unit_code: string; area_unit_code: string }>;
+  /** Ticked once the admin re-checked quantities whose saved units differed. */
+  units_checked: boolean;
 }
 export type FertilizerRecommendationFormValues = Omit<
   FertilizerRecommendationPayload,
