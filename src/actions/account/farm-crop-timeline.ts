@@ -33,6 +33,7 @@ import type {
   SoilQuestionHistoryRow,
   SoilTestCreateInput,
   SoilTestHistoryFilter,
+  SoilTestOptions,
   SoilTestReportDetail,
   SoilTestReportSummary,
   SoilTestResultsInput,
@@ -763,14 +764,36 @@ function soilTestFiles(form: FormData): FormData {
   return data;
 }
 
-export async function getSoilTestSmartAction(
+/**
+ * What the Soil Test dialog needs: its payload and the parameter options of the
+ * farm's state. `parts` says which to load; the other is null. One action loads
+ * both, because Next.js runs actions called from the browser one after another.
+ */
+export async function loadSoilTest(
   activityId: number,
-): Promise<ActionResult<SoilTestSmartAction>> {
-  return run(
-    activityId,
-    () => accountCropTimelineAPI.soilTest(activityId),
-    soilTestLoad,
-  );
+  stateId: number | null,
+  parts: { payload: boolean; options: boolean },
+): Promise<{
+  payload: ActionResult<SoilTestSmartAction> | null;
+  options: ActionResult<SoilTestOptions> | null;
+}> {
+  const [payload, options] = await Promise.all([
+    parts.payload
+      ? run(
+          activityId,
+          () => accountCropTimelineAPI.soilTest(activityId),
+          soilTestLoad,
+        )
+      : null,
+    parts.options
+      ? run(
+          activityId,
+          () => accountCropTimelineAPI.soilTestOptions(stateId),
+          soilTestLoad,
+        )
+      : null,
+  ]);
+  return { payload, options };
 }
 
 /**

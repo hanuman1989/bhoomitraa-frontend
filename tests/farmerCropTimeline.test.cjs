@@ -181,6 +181,7 @@ function timeline(overrides = {}) {
       variety: "DBW 370",
       season: "Rabi",
       farm: "Mall 9 Bigha",
+      state_id: 12,
       area_label: "1.361 Acre",
       location: "Jaipur",
       sowing_date: "2026-11-01",

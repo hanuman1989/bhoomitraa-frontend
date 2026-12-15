@@ -46,11 +46,13 @@ function ResultTile({
  */
 export default function SoilTestReportSummary({
   data,
+  parameters,
   onViewReport,
   onAttach,
   onAddResults,
 }: {
   data: SoilTestSmartAction;
+  parameters: SoilTestParameter[];
   onViewReport: () => void;
   onAttach: () => void;
   onAddResults: () => void;
@@ -59,7 +61,7 @@ export default function SoilTestReportSummary({
   const report = data.displayed_report;
   if (!report) return null;
   const parameter = (code: string) =>
-    data.parameters.find((item) => item.code === code);
+    parameters.find((item) => item.code === code);
   return (
     <div className="space-y-4">
       {data.banner && (

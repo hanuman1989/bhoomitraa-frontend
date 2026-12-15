@@ -105,10 +105,10 @@ export default function SoilTestSmartActionDialog({
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
   const ts = useTranslations("farmerCropTimeline.smartActions");
   const tt = useTranslations("farmerCropTimeline");
-  const soil = useSoilTest(activity.id, onSaved);
+  const soil = useSoilTest(activity.id, timeline.crop.state_id, onSaved);
   const upload = useUploadForm();
   const results = useResultsForm();
-  const { data, report, saving, problem } = soil;
+  const { data, parameters, report, saving, problem } = soil;
   const [views, setViews] = useState<SoilTestView[]>([{ name: "summary" }]);
   const view = views[views.length - 1];
   // What to do after the farmer agrees to discard unsaved input.
@@ -152,20 +152,20 @@ export default function SoilTestSmartActionDialog({
 
   /** Opens the results form: blank for a new report, or filled from a saved report. */
   async function startResults(reportId?: number) {
-    if (!data) return;
+    if (!parameters) return;
     soil.clearProblem();
     results.setReady(false);
     open({ name: "manual-results", reportId });
-    if (reportId === undefined) results.start(data.parameters, null);
+    if (reportId === undefined) results.start(parameters, null);
     else await loadCorrection(reportId);
   }
 
   /** Fills the correction form from the report in full, loading it first when needed. */
   async function loadCorrection(reportId: number) {
-    if (!data) return;
+    if (!parameters) return;
     const detail =
       report?.id === reportId ? report : await soil.openReport(reportId);
-    if (detail) results.start(data.parameters, detail);
+    if (detail) results.start(parameters, detail);
   }
 
   function showReport(name: "results" | "report-details", reportId: number) {
@@ -272,14 +272,14 @@ export default function SoilTestSmartActionDialog({
   }
 
   function body(): ReactNode {
-    if (!data)
+    if (!data || !parameters)
       return soil.loadError ? (
         <CropNotice error>
           {soil.loadError}{" "}
           <button
             type="button"
             className="font-semibold underline"
-            onClick={soil.reload}
+            onClick={soil.retry}
           >
             {tt("retry")}
           </button>
@@ -305,6 +305,7 @@ export default function SoilTestSmartActionDialog({
             )}
             <SoilTestReportSummary
               data={data}
+              parameters={parameters}
               onViewReport={() => showPreview(shown.id, shown.files)}
               onAttach={() => startUpload(shown.id)}
               onAddResults={() => void startResults(shown.id)}
@@ -355,7 +356,7 @@ export default function SoilTestSmartActionDialog({
           );
         return (
           <SoilTestResultsForm
-            parameters={data.parameters}
+            parameters={parameters}
             drafts={results.drafts}
             errors={results.errors}
             formError={results.formError}
@@ -369,10 +370,7 @@ export default function SoilTestSmartActionDialog({
       }
       case "results":
         return withReport(view.reportId, (detail) => (
-          <SoilTestResults
-            parameters={data.parameters}
-            results={detail.results}
-          />
+          <SoilTestResults parameters={parameters} results={detail.results} />
         ));
       case "report-details":
         return withReport(view.reportId, (detail) => (
@@ -383,10 +381,7 @@ export default function SoilTestSmartActionDialog({
               onViewReport={() => showPreview(detail.id, detail.files)}
               onAttach={() => startUpload(detail.id)}
             />
-            <SoilTestResults
-              parameters={data.parameters}
-              results={detail.results}
-            />
+            <SoilTestResults parameters={parameters} results={detail.results} />
           </>
         ));
       case "history":
@@ -444,7 +439,7 @@ export default function SoilTestSmartActionDialog({
   );
 
   function footerButtons(): ReactNode {
-    if (!data)
+    if (!data || !parameters)
       return (
         <button
           type="button"
@@ -641,8 +636,7 @@ export default function SoilTestSmartActionDialog({
   const removedLabels = results.review.removed
     .map(
       (code) =>
-        data?.parameters.find((parameter) => parameter.code === code)?.label ??
-        code,
+        parameters?.find((parameter) => parameter.code === code)?.label ?? code,
     )
     .join(", ");
 

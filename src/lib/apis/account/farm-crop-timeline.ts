@@ -32,6 +32,7 @@ import type {
   SoilField,
   SoilQuestionHistoryRow,
   SoilTestHistoryFilter,
+  SoilTestOptions,
   SoilTestReportDetail,
   SoilTestReportSummary,
   SoilTestResultsInput,
@@ -276,6 +277,12 @@ export const accountCropTimelineAPI = {
   soilTest: (activityId: number) =>
     apiRequest<ApiResponse<SoilTestSmartAction>>(soilTest(activityId), {
       audience: "web",
+    }),
+  /** The parameters with their units, bases and methods; without a state, the All India ones. */
+  soilTestOptions: (stateId: number | null) =>
+    apiRequest<ApiResponse<SoilTestOptions>>("/account/soil-test/options", {
+      audience: "web",
+      params: { state_id: stateId ?? undefined },
     }),
   /** A new report (multipart `files[]` and/or `results`); the key makes a repeat save once. */
   createSoilTest: (

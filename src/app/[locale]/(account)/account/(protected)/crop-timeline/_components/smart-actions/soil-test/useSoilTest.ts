@@ -7,12 +7,13 @@ import {
   createSoilTestReport,
   getSoilTestHistory,
   getSoilTestReport,
-  getSoilTestSmartAction,
+  loadSoilTest,
   saveSoilTestResults,
 } from "@/actions/account/farm-crop-timeline";
 import type {
   SoilTestCreateInput,
   SoilTestHistoryFilter,
+  SoilTestParameter,
   SoilTestReportDetail,
   SoilTestReportSummary,
   SoilTestResultInput,
@@ -45,19 +46,25 @@ export interface ResultsOutcome {
 }
 
 /**
- * Every Soil Test server call for one activity: the payload, a report in full,
- * history pages, uploads and results. A successful write updates the timeline
+ * Every Soil Test server call for one activity: the payload, the parameters of
+ * the farm's state (kept while the dialog is open), a report in full, history
+ * pages, uploads and results. A successful write updates the timeline
  * through `onSaved` and refreshes the payload. A failure keeps the farmer's
  * input and reports the problem; nothing is claimed as saved.
  */
 export function useSoilTest(
   activityId: number,
+  stateId: number | null,
   onSaved: (result: SoilTestSaveData) => void,
 ) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
   const [data, setData] = useState<SoilTestSmartAction | null>(null);
+  const [parameters, setParameters] = useState<SoilTestParameter[] | null>(
+    null,
+  );
   const [loadError, setLoadError] = useState("");
-  const [attempt, setAttempt] = useState(0);
+  // What the next load fetches; a new object starts it.
+  const [parts, setParts] = useState({ payload: true, options: true });
   const [report, setReport] = useState<SoilTestReportDetail | null>(null);
   const [reportError, setReportError] = useState("");
   const [history, setHistory] = useState<SoilTestHistoryState>({
@@ -80,10 +87,19 @@ export function useSoilTest(
     startTransition(async () => {
       setLoadError("");
       try {
-        const result = await getSoilTestSmartAction(activityId);
+        const { payload, options } = await loadSoilTest(
+          activityId,
+          stateId,
+          parts,
+        );
         if (!active) return;
-        if (result.success && result.data) setData(result.data);
-        else setLoadError(result.message || t("loadFailed"));
+        if (payload?.success && payload.data) setData(payload.data);
+        if (options?.success && options.data)
+          setParameters(options.data.parameters);
+        const failed = [payload, options].find(
+          (result) => result && !(result.success && result.data),
+        );
+        if (failed) setLoadError(failed.message || t("loadFailed"));
       } catch {
         if (active) setLoadError(t("loadFailed"));
       }
@@ -91,13 +107,19 @@ export function useSoilTest(
     return () => {
       active = false;
     };
-  }, [activityId, attempt, t]);
+  }, [activityId, stateId, parts, t]);
 
+  /** After a failed load: fetches only what is still missing. */
+  function retry() {
+    setParts({ payload: !data, options: !parameters });
+  }
+
+  /** After a 409: fetches the payload again; the parameters stay. */
   function reload() {
     setProblem(null);
     setData(null);
     setReport(null);
-    setAttempt((count) => count + 1);
+    setParts({ payload: true, options: !parameters });
   }
 
   /** Loads one report in full (All Results, details, corrections); null when it failed. */
@@ -291,7 +313,9 @@ export function useSoilTest(
 
   return {
     data,
+    parameters,
     loadError,
+    retry,
     reload,
     report,
     reportError,

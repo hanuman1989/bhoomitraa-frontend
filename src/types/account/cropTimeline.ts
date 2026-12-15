@@ -27,6 +27,8 @@ export interface TimelineCrop {
   variety: string | null;
   season: string | null;
   farm: string | null;
+  /** The state the farm is in, for choices that depend on it, e.g. Soil Test options. */
+  state_id: number | null;
   area_label: string | null;
   location: string | null;
   sowing_date: string | null;
@@ -741,11 +743,14 @@ export interface SoilHistoryPage<Row> {
 export interface SoilTestOption {
   code: string;
   label: string;
+  /** Whether a soil test standard of the parameter uses it; not shown to farmers. */
+  has_standard: boolean;
 }
 
 /**
- * One lab parameter from the backend registry. `units` lists the allowed units
- * (the default first); a `unitless` parameter (pH) has none and no unit choice.
+ * One lab parameter from the backend registry. The unit, basis and
+ * method lists are shown in the order received. A `unitless` parameter (pH)
+ * has no units and no unit choice.
  * `icon` is an icon key, `symbol` a letter badge such as "N".
  */
 export interface SoilTestParameter {
@@ -762,10 +767,15 @@ export interface SoilTestParameter {
   default_unit: string | null;
   /** How a report may state the value, e.g. "Available P"; empty when there is no choice. */
   basis_options: SoilTestOption[];
-  /** The test methods of the approved standards; a report may also name another one. */
+  /** The test methods of the parameter's standards; a report may also name another one. */
   method_options: SoilTestOption[];
   max: number;
   max_decimals: number;
+}
+
+/** The parameters a farmer can enter, ordered for the farm's state. */
+export interface SoilTestOptions {
+  parameters: SoilTestParameter[];
 }
 
 /**
@@ -865,7 +875,6 @@ export interface SoilTestSmartAction {
   /** The report shown now (this crop's, or an applicable farm report); null when none. */
   displayed_report: SoilTestReportSummary | null;
   banner: { tone: "success"; text: string; other_text: string } | null;
-  parameters: SoilTestParameter[];
   upload_limits: {
     mime_types: string[];
     extensions: string[];
