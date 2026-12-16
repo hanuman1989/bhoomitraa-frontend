@@ -16,10 +16,8 @@ import Badge from "@/components/admin/ui/badge/Badge";
 import { PlusIcon, TrashBinIcon } from "@/icons";
 import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
 import {
-  nutrientContentUnits,
   optionalCompositionTypes,
   type Fertilizer,
-  type FertilizerNutrientOption,
   type FertilizerNutrientOptions,
   type FertilizerNutrientValues,
   type FertilizerNutrientsPayload,
@@ -47,12 +45,8 @@ export default function Step2NutrientComposition({
     [removing, setRemoving] = useState<string | null>(null);
   // Each nutrient and content unit pair may appear once, as in the backend.
   const maxRows =
-    nutrientOptions.nutrient_codes.length * nutrientContentUnits.length;
-  // A nutrient the interface has no translation for keeps the backend label.
-  const nutrientLabel = (option: FertilizerNutrientOption) =>
-    t.has(`nutrients.${option.value}`)
-      ? t(`nutrients.${option.value}`)
-      : option.label;
+    nutrientOptions.nutrient_codes.length *
+    nutrientOptions.content_units.length;
   const {
     register,
     control,
@@ -93,11 +87,9 @@ export default function Step2NutrientComposition({
     if (busy) return;
     const result = await onSave({
       nutrients: values.nutrients.map((row) => ({
-        nutrient_code:
-          row.nutrient_code as FertilizerNutrientsPayload["nutrients"][number]["nutrient_code"],
+        nutrient_code: row.nutrient_code,
         content_value: row.content_value,
-        content_unit_code:
-          row.content_unit_code as FertilizerNutrientsPayload["nutrients"][number]["content_unit_code"],
+        content_unit_code: row.content_unit_code,
       })),
       composition_notes: values.composition_notes.trim() || null,
     });
@@ -176,11 +168,20 @@ export default function Step2NutrientComposition({
                             .filter((option) => option.group === group.value)
                             .map((option) => (
                               <option key={option.value} value={option.value}>
-                                {nutrientLabel(option)}
+                                {option.label}
                               </option>
                             ))}
                         </optgroup>
                       ))}
+                      {/* A saved code the backend no longer lists stays visible. */}
+                      {field.nutrient_code &&
+                        !nutrientOptions.nutrient_codes.some(
+                          (option) => option.value === field.nutrient_code,
+                        ) && (
+                          <option value={field.nutrient_code}>
+                            {field.nutrient_code}
+                          </option>
+                        )}
                     </FilterSelect>
                     <p
                       id={`nutrient-${formId}-${index}-code-error`}
@@ -232,8 +233,9 @@ export default function Step2NutrientComposition({
                       {...register(`nutrients.${index}.content_unit_code`, {
                         required: t("validation.required"),
                         validate: (value) =>
-                          nutrientContentUnits.some((unit) => unit === value) ||
-                          t("validation.selection"),
+                          nutrientOptions.content_units.some(
+                            (unit) => unit.value === value,
+                          ) || t("validation.selection"),
                         deps: [
                           `nutrients.${index}.content_value`,
                           `nutrients.${index}.nutrient_code`,
@@ -248,11 +250,19 @@ export default function Step2NutrientComposition({
                       aria-describedby={`nutrient-${formId}-${index}-unit-error`}
                     >
                       <option value="">{t("composition.selectUnit")}</option>
-                      {nutrientContentUnits.map((unit) => (
-                        <option key={unit} value={unit}>
-                          {t(`contentUnits.${unit}`)}
+                      {nutrientOptions.content_units.map((unit) => (
+                        <option key={unit.value} value={unit.value}>
+                          {unit.label}
                         </option>
                       ))}
+                      {field.content_unit_code &&
+                        !nutrientOptions.content_units.some(
+                          (unit) => unit.value === field.content_unit_code,
+                        ) && (
+                          <option value={field.content_unit_code}>
+                            {field.content_unit_code}
+                          </option>
+                        )}
                     </FilterSelect>
                     <p
                       id={`nutrient-${formId}-${index}-unit-error`}
@@ -299,7 +309,11 @@ export default function Step2NutrientComposition({
                   append({
                     nutrient_code: "",
                     content_value: "",
-                    content_unit_code: "percent_ww",
+                    content_unit_code: nutrientOptions.content_units.some(
+                      (unit) => unit.value === "percent_ww",
+                    )
+                      ? "percent_ww"
+                      : (nutrientOptions.content_units[0]?.value ?? ""),
                   });
               }}
               className="border-brand-400 text-brand-500 dark:border-brand-700 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed p-3 text-sm font-semibold disabled:opacity-50"
@@ -356,7 +370,10 @@ export default function Step2NutrientComposition({
                       {t("composition.valueLabel", {
                         nutrient: row.nutrient_code,
                         value: row.content_value,
-                        unit: t(`contentUnits.${row.content_unit_code}`),
+                        unit:
+                          nutrientOptions.content_units.find(
+                            (unit) => unit.value === row.content_unit_code,
+                          )?.label ?? row.content_unit_code,
                       })}
                     </Badge>
                   ))}

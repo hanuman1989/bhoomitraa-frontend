@@ -41,7 +41,7 @@ export default function FertilizerForm({
   viewOnly,
 }: {
   initialFertilizer: Fertilizer | null;
-  /** Loaded only for step 2. */
+  /** Loaded only for step 2, step 5 and the view page. */
   nutrientOptions: FertilizerNutrientOptions | null;
   step: FertilizerStep;
   choices: TimelineChoices;
@@ -192,9 +192,10 @@ export default function FertilizerForm({
           }
         />
       )}
-      {(viewOnly || step === 5) && fertilizer && (
+      {(viewOnly || step === 5) && fertilizer && nutrientOptions && (
         <Step5ReviewSave
           fertilizer={fertilizer}
+          nutrientOptions={nutrientOptions}
           busy={busy}
           canReview={canReview}
           viewOnly={viewOnly}

@@ -58,18 +58,20 @@ export default async function FertilizerEditor({
           locale: await getLocale(),
         });
     } else if (current !== 1) notFound();
-    if (!viewOnly && current === 2) {
-      // The nutrient list and its groups come from the backend options.
+    if (viewOnly || current === 2 || current === 5) {
+      // The nutrients, their groups and the content units come from the backend options.
       const options = await fertilizersAPI.nutrientOptions();
       if (
         !options.status ||
         !Array.isArray(options.data?.nutrient_codes) ||
-        !Array.isArray(options.data?.nutrient_groups)
+        !Array.isArray(options.data?.nutrient_groups) ||
+        !Array.isArray(options.data?.content_units)
       )
         throw new ApiError(t("feedback.loadFailed"), 502);
       nutrientOptions = {
         nutrient_codes: options.data.nutrient_codes,
         nutrient_groups: options.data.nutrient_groups,
+        content_units: options.data.content_units,
       };
     }
     if (!viewOnly && current === 4) {

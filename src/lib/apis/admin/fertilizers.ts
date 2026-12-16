@@ -13,7 +13,7 @@ import type {
 
 const endpoint = "/admin/fertilizers";
 export const fertilizersAPI = {
-  /** The nutrient list and its groups, with labels in the request locale. */
+  /** The nutrient list, its groups and the content units, with labels in the request locale. */
   nutrientOptions: () =>
     apiRequest<ApiResponse<FertilizerNutrientOptions>>(
       "/admin/nutrients/options",
