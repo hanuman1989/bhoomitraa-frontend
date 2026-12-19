@@ -130,7 +130,13 @@ const navItems: NavItem[] = [
   {
     icon: <FlaskConicalIcon />,
     key: "fertilizersManager",
-    subItems: [{ key: "fertilizers", path: "/admin/fertilizers" }],
+    subItems: [
+      { key: "fertilizers", path: "/admin/fertilizers" },
+      {
+        key: "fertilizerRecommendations",
+        path: "/admin/fertilizer-recommendations",
+      },
+    ],
   },
   {
     icon: <ChartNoAxesColumnIncreasingIcon />,

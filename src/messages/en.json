@@ -1463,6 +1463,7 @@
     "items": {
       "fertilizersManager": "Fertilizers Manager",
       "fertilizers": "Fertilizers",
+      "fertilizerRecommendations": "Fertilizer Recommendations",
       "yieldAdvisoryManager": "Yield & Advisory Manager",
       "cropYieldBenchmarks": "Crop Yield Benchmarks",
       "dashboard": "Dashboard",
@@ -6227,6 +6228,200 @@
         "conflict": "No active conflict"
       },
       "help": "Saved standards start Pending and Inactive. Verify and activate them from the standards list."
+    }
+  },
+  "fertilizerRecommendations": {
+    "title": "Fertilizer Recommendations",
+    "description": "Nutrient quantities for one crop, in kg per hectare, with soil test levels from each nutrient's linked standard.",
+    "manager": "Fertilizers Manager",
+    "home": "Home",
+    "add": "Add Recommendation",
+    "loading": "Loading fertilizer recommendations…",
+    "retry": "Try again",
+    "back": "Back to Fertilizer Recommendations",
+    "cancel": "Cancel",
+    "verified": "Verified",
+    "unverified": "Unverified",
+    "active": "Active",
+    "inactive": "Inactive",
+    "none": "—",
+    "recordId": "Recommendation #{id}",
+    "empty": "No fertilizer recommendations have been added yet.",
+    "emptyFiltered": "No fertilizer recommendations match the selected filters.",
+    "showing": "Showing {from} to {to} of {total}",
+    "warningsTitle": "Activated with overlaps:",
+    "pages": {
+      "create": "Create",
+      "edit": "Edit",
+      "view": "View",
+      "createTitle": "Create Fertilizer Recommendation",
+      "editTitle": "Edit Fertilizer Recommendation",
+      "viewTitle": "Fertilizer Recommendation",
+      "createDescription": "Nutrient quantities for one crop, in kg per hectare. Soil test levels come from each nutrient's linked soil test standard.",
+      "editDescription": "Change the crop, applicability or nutrient quantities of this recommendation.",
+      "viewDescription": "The crop, applicability and nutrient quantities of this recommendation."
+    },
+    "columns": {
+      "crop": "Crop",
+      "applicability": "Applicability",
+      "nutrients": "Nutrients",
+      "coverage": "Coverage",
+      "verified": "Verified",
+      "active": "Active",
+      "updated": "Updated",
+      "actions": "Actions"
+    },
+    "filters": {
+      "label": "Filter fertilizer recommendations",
+      "crop": "Crop",
+      "allCrops": "All crops",
+      "verified": "Verified",
+      "active": "Active",
+      "coverage": "Coverage",
+      "all": "All",
+      "withLevels": "With soil test levels",
+      "generalOnly": "General only",
+      "reset": "Reset"
+    },
+    "actions": {
+      "menu": "Actions for {name} recommendation #{id}",
+      "view": "View",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "verify": "Verify",
+      "unverify": "Unverify",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "delete": "Delete"
+    },
+    "actionHelp": {
+      "activate": "Verify it first."
+    },
+    "confirm": {
+      "unverify": "Unverify the {name} recommendation #{id}? It also becomes inactive, so farmers no longer get it.",
+      "deactivate": "Deactivate the {name} recommendation #{id}? Farmers no longer get it.",
+      "delete": "Delete the {name} recommendation #{id}? This cannot be undone."
+    },
+    "feedback": {
+      "failed": "The fertilizer recommendation could not be saved. Please try again.",
+      "saved": "Fertilizer recommendation saved.",
+      "loadFailed": "Fertilizer recommendations could not be loaded.",
+      "invalid": "The request is not valid.",
+      "deleted": "Fertilizer recommendation deleted.",
+      "varietiesFailed": "The varieties of this crop could not be loaded.",
+      "reset": "Verified and Active were reset."
+    },
+    "form": {
+      "basics": "Basic Information",
+      "crop": "Crop",
+      "cropRequired": "Choose a crop.",
+      "selectCrop": "Select a crop",
+      "irrigation": "Irrigation Condition",
+      "anyIrrigation": "Any irrigation",
+      "applicability": "Applicability",
+      "source": "Knowledge Source (optional)",
+      "noSource": "None",
+      "sourceHelp": "The publication or guide these quantities come from.",
+      "retry": "Try again",
+      "variety": {
+        "title": "Varieties",
+        "all": "All varieties",
+        "specific": "Specific",
+        "required": "Pick at least one variety.",
+        "none": "This crop has no active varieties.",
+        "chooseCrop": "Choose a crop first.",
+        "loading": "Loading varieties…"
+      },
+      "season": {
+        "title": "Seasons",
+        "all": "All seasons",
+        "specific": "Specific",
+        "required": "Pick at least one season.",
+        "none": "No seasons are available."
+      },
+      "region": {
+        "title": "Regions",
+        "all": "All India",
+        "specific": "Specific states",
+        "required": "Pick at least one state.",
+        "none": "No states are available.",
+        "hint": "All India removes the region restriction only; it does not prove the guidance fits everywhere."
+      },
+      "nutrients": "Nutrient Recommendations",
+      "nutrientsHelp": "All quantities are {unit}. Leave a level empty to use the General quantity; 0 means not needed.",
+      "addNutrient": "Add Nutrient",
+      "moreAvailable": "· {count} more available",
+      "noNutrients": "No nutrients yet. Add the nutrients this crop needs.",
+      "nutrientsRequired": "Add at least one nutrient.",
+      "chipGo": "{name} added, go to its card",
+      "chipAdd": "Add {name}",
+      "general": "General quantity",
+      "generalRequired": "Enter the General quantity, or remove this nutrient.",
+      "quantityFormat": "Use a number with up to 4 decimals.",
+      "usesGeneral": "Uses General",
+      "usesGeneralValue": "Uses General ({value})",
+      "levels": "Soil test levels",
+      "levelsHelp": "Leave a level empty to use the General quantity. 0 means not needed.",
+      "allIndia": "All India",
+      "verified": "Verified",
+      "noLevels": "Only the General quantity is used.",
+      "remove": "Remove",
+      "removeNutrient": "Remove {name}",
+      "stale": "{level}: {quantity} {unit}. This level is no longer in the standard. It will be removed when you save.",
+      "save": "Save Recommendation",
+      "saving": "Saving…",
+      "leaveTitle": "Leave without saving?",
+      "leave": "Your changes to this recommendation will be lost.",
+      "leaveAction": "Leave"
+    },
+    "coverage": {
+      "missing": "Quantity missing",
+      "generalOnly": "General only",
+      "generalPlus": "General + {filled}/{total}"
+    },
+    "addDialog": {
+      "title": "Add nutrients",
+      "close": "Close",
+      "search": "Search",
+      "searchPlaceholder": "Nutrient name or symbol",
+      "levels": "{count, plural, one {# level} other {# levels}}",
+      "added": "Added",
+      "noMatch": "No nutrient matches.",
+      "selected": "{count} selected",
+      "cancel": "Cancel",
+      "add": "{count, plural, =0 {Add nutrients} one {Add # nutrient} other {Add # nutrients}}"
+    },
+    "publication": {
+      "title": "Publication",
+      "verified": "Verified",
+      "active": "Active",
+      "verifiedHelp": "Set from the list after saving.",
+      "activeHelp": "Needs a verified recommendation.",
+      "resetNote": "Changing crop, applicability or any quantity later resets Verified and Active.",
+      "willReset": "You changed this recommendation. Saving resets Verified and Active."
+    },
+    "summary": {
+      "title": "Summary",
+      "crop": "Crop",
+      "varieties": "Varieties",
+      "seasons": "Seasons",
+      "regions": "Regions",
+      "irrigation": "Irrigation",
+      "source": "Knowledge source",
+      "notChosen": "Not chosen",
+      "nonePicked": "None picked",
+      "allVarieties": "All varieties",
+      "allSeasons": "All seasons",
+      "allIndia": "All India",
+      "anyIrrigation": "Any irrigation",
+      "noSource": "None",
+      "coverage": "Coverage",
+      "noNutrients": "No nutrients yet",
+      "help": "Coverage shows what is filled in. It is not a scientific approval."
+    },
+    "view": {
+      "usesGeneral": "Uses General",
+      "stale": "{level}: {quantity} {unit}. This level is no longer in the standard."
     }
   }
 }
