@@ -1,5 +1,4 @@
 "use client";
-import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { InfoIcon, PlusIcon } from "@/icons";
 import type { SoilTestParameter } from "@/types/account/cropTimeline";
@@ -7,62 +6,67 @@ import { CropNotice, cropButton } from "../../../crops/_components/CropUi";
 import SoilTestParameterField from "./SoilTestParameterField";
 import type { ResultDraft, ResultDrafts } from "./soilTestForm";
 
+/** A note at the top: values were read from the report (`read`), or why they were not (`info`). */
+export interface ResultsBanner {
+  tone: "read" | "info";
+  text: string;
+  otherText?: string;
+}
+
 /**
- * Enter, correct or review test results: the six main parameters, and the
- * other six under More Parameters. Collapsing keeps what was typed. Every
- * field may stay blank; blank fields are never saved.
- *
- * `mode` "review" is the same form filled with values read from the report:
- * only its notices change, each read field shows its `hint`, and the parent
- * adds the review parts above (`beforeFields`) and below (`afterFields`) the
- * fields. "manual" and "edit" look the same.
+ * Enter or correct test results: the six main parameters, and the other six
+ * under More Parameters. Collapsing keeps what was typed. Every field may
+ * stay blank; blank fields are never saved.
  */
 export default function SoilTestResultsForm({
-  mode = "manual",
   parameters,
   drafts,
   errors,
+  warnings = {},
+  banner = null,
   formError,
   moreOpen,
   shared,
   disabled,
-  hints,
-  beforeFields,
-  afterFields,
   onChange,
   onToggleMore,
 }: {
-  mode?: "manual" | "edit" | "review";
   parameters: SoilTestParameter[];
   drafts: ResultDrafts;
   errors: Record<string, string>;
+  /** The API's message for each value read from the report that needs a check. */
+  warnings?: Record<string, string>;
+  banner?: ResultsBanner | null;
   formError: string;
   moreOpen: boolean;
   /** Correcting a farm or other crop's report: its change applies there too. */
   shared: boolean;
   disabled: boolean;
-  /** A note under each field that was read, by parameter code. */
-  hints?: Record<string, ReactNode>;
-  beforeFields?: ReactNode;
-  afterFields?: ReactNode;
   onChange: (code: string, draft: ResultDraft) => void;
   onToggleMore: () => void;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
-  const review = mode === "review";
   const field = (parameter: SoilTestParameter) => (
     <SoilTestParameterField
       key={parameter.code}
       parameter={parameter}
       draft={drafts[parameter.code]}
       error={errors[parameter.code]}
-      hint={hints?.[parameter.code]}
+      warning={warnings[parameter.code]}
       disabled={disabled}
       onChange={(draft) => onChange(parameter.code, draft)}
     />
   );
   return (
     <div className="space-y-4">
+      {banner && (
+        <CropNotice warning={banner.tone === "read"}>
+          <span className="block font-semibold">{banner.text}</span>
+          {banner.otherText && (
+            <span className="block">{banner.otherText}</span>
+          )}
+        </CropNotice>
+      )}
       {shared && <CropNotice>{t("sharedNotice")}</CropNotice>}
       <p className="border-success-300 bg-success-25 dark:border-success-700 dark:bg-success-950 flex items-start gap-3 rounded-2xl border-2 border-dashed p-4">
         <InfoIcon
@@ -71,14 +75,13 @@ export default function SoilTestResultsForm({
         />
         <span>
           <span className="text-success-800 dark:text-success-200 block font-semibold">
-            {review ? t("review.notice") : t("manualNotice")}
+            {t("manualNotice")}
           </span>
           <span className="block text-gray-700 dark:text-gray-200">
-            {review ? t("review.noticeOther") : t("manualNoticeOther")}
+            {t("manualNoticeOther")}
           </span>
         </span>
       </p>
-      {beforeFields}
       <div className="grid gap-3 md:grid-cols-2">
         {parameters
           .filter((parameter) => parameter.group === "primary")
@@ -109,7 +112,6 @@ export default function SoilTestResultsForm({
             : `${t("moreParameters")} / ${t("moreParametersOther")}`}
         </button>
       </div>
-      {afterFields}
       {formError && <CropNotice error>{formError}</CropNotice>}
       <p className="flex items-start gap-3 rounded-xl bg-gray-50 p-3 text-sm dark:bg-gray-800">
         <InfoIcon
@@ -118,12 +120,10 @@ export default function SoilTestResultsForm({
         />
         <span>
           <span className="block text-gray-950 dark:text-white">
-            {review ? t("review.bottomNotice") : t("manualFooterNotice")}
+            {t("manualFooterNotice")}
           </span>
           <span className="block text-gray-600 dark:text-gray-300">
-            {review
-              ? t("review.bottomNoticeOther")
-              : t("manualFooterNoticeOther")}
+            {t("manualFooterNoticeOther")}
           </span>
         </span>
       </p>

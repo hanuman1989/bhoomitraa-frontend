@@ -11,15 +11,21 @@ import {
   TableRow,
   TableCell,
 } from "@/components/admin/ui/table";
-import type { FertilizersResponse } from "@/types/admin/fertilizer";
+import type {
+  FertilizerNutrientOptions,
+  FertilizersResponse,
+} from "@/types/admin/fertilizer";
 import FertilizerRowActions from "./FertilizerRowActions";
 
 export default function FertilizersList({
   result,
+  contentUnits,
   filtered,
   canReview,
 }: {
   result: FertilizersResponse;
+  /** Empty when the options request failed; badges then show the unit code. */
+  contentUnits: FertilizerNutrientOptions["content_units"];
   filtered: boolean;
   canReview: boolean;
 }) {
@@ -158,7 +164,10 @@ export default function FertilizersList({
                           value: numbers.format(
                             row.content_value as Intl.StringNumericLiteral,
                           ),
-                          unit: t(`contentUnits.${row.content_unit_code}`),
+                          unit:
+                            contentUnits.find(
+                              (unit) => unit.value === row.content_unit_code,
+                            )?.label ?? row.content_unit_code,
                         })}
                       </Badge>
                     ))}

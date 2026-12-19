@@ -1,23 +1,29 @@
 import type { PaginatedResponse } from "@/types/api";
-import type {
-  ApplicabilityScope,
-  TemplateNamedRelation,
-  TemplateSeasonRelation,
-} from "@/types/admin/cropActivityTemplate";
-import type { Region } from "@/types/admin/region";
-import type { FertilizerNutrientOptions } from "@/types/admin/fertilizer";
-import type {
-  SoilTestLevel,
-  SoilTestLight,
-  SoilTestStatusName,
-} from "@/types/admin/soilTestStandard";
 
-export interface RecommendationOption {
-  value: string;
+/** Mirrors the Laravel admin fertilizer recommendation API. */
+export type RecommendationScope = "all" | "specific";
+export type RecommendationAction =
+  "verify" | "unverify" | "activate" | "deactivate" | "duplicate";
+/** The level colour from the soil test standard; the only value mapped locally. */
+export type RecommendationLight = string;
+
+export interface NamedRecord {
+  id: number;
+  name: string | null;
+}
+export interface CodeLabel {
+  code: string;
   label: string;
 }
-/** A nutrient's soil-test levels, from its linked All India standard. */
-export interface NutrientSoilTest {
+
+export interface RecommendationLevelOption {
+  status_code: string;
+  label: string;
+  light: RecommendationLight;
+  range_label: string;
+}
+/** A nutrient's usable All India soil test standard, or why there is none. */
+export interface RecommendationSoilTest {
   available: boolean;
   standard: {
     code: string;
@@ -25,166 +31,134 @@ export interface NutrientSoilTest {
     method_label: string | null;
     unit_label: string;
   } | null;
-  /** In the standard's order; empty when not available. */
-  levels: SoilTestLevel[];
-  /** Why it is not available, e.g. "The Zn standard is not active." */
+  levels: RecommendationLevelOption[];
   reason: string | null;
 }
-export interface FertilizerRecommendationConfiguration {
-  coverage_options: RecommendationOption[];
-  variety_scopes: RecommendationOption[];
-  season_scopes: RecommendationOption[];
-  region_scopes: RecommendationOption[];
-  irrigation_conditions: RecommendationOption[];
-  nutrient_codes: RecommendationOption[];
-  unit_codes: RecommendationOption[];
-  area_unit_codes: RecommendationOption[];
-  /** Per nutrient code: its linked standard and soil-test levels. */
-  resolved_standard_by_nutrient: Record<
-    string,
-    { nutrient_code: string; soil_test: NutrientSoilTest }
-  >;
+export interface RecommendationNutrientOption {
+  code: string;
+  label: string;
+  group: string;
+  group_label: string;
+  soil_test: RecommendationSoilTest;
 }
-/** The existing product composition editor consumes /options, not /configuration. */
-export type FertilizerRecommendationOptions = Omit<
-  FertilizerRecommendationConfiguration,
-  "nutrient_codes"
-> &
-  FertilizerNutrientOptions;
-/** One row sent on save; Laravel fills in the soil-test standard code. */
-export interface RecommendationNutrientPayload {
-  nutrient_code: string;
-  soil_status: string;
-  recommended_quantity: string;
-  unit_code: string;
-  area_unit_code: string;
+export interface FertilizerRecommendationOptions {
+  crops: NamedRecord[];
+  seasons: NamedRecord[];
+  states: NamedRecord[];
+  irrigation_conditions: CodeLabel[];
+  knowledge_sources: { id: number; title: string }[];
+  units: CodeLabel[];
+  area_units: CodeLabel[];
+  nutrients: RecommendationNutrientOption[];
 }
-export interface RecommendationNutrient extends RecommendationNutrientPayload {
-  id: number;
-  soil_test_standard_code: string | null;
-  soil_test_standard_label: string | null;
-  soil_test_standard_available: boolean;
-  nutrient_label: string;
-  soil_status_label: string;
-  unit_label: string;
-  area_unit_label: string;
-  status_name: SoilTestStatusName;
-  light: SoilTestLight | null;
-  /** A saved row whose level or standard can no longer be used; it is dropped on save. */
+
+export interface RecommendationSavedLevel {
+  status_code: string;
+  label: string;
+  quantity: string | null;
+  standard_code: string | null;
+  /** No longer in the nutrient's current standard. */
   stale: boolean;
-  stale_message: string | null;
-  created_at: string | null;
-  updated_at: string | null;
 }
-export type StaleRow = RecommendationNutrient & {
-  stale: true;
-  stale_message: string;
-};
-/** One nutrient's saved rows for the edit form, with its current levels. */
-export interface NutrientGroup {
+export interface RecommendationNutrient {
   nutrient_code: string;
-  nutrient_label: string;
-  general: RecommendationNutrient | null;
-  /** In the standard's level order; stale rows come last. */
-  soil_test_rows: RecommendationNutrient[];
-  levels: SoilTestLevel[];
-  soil_test: NutrientSoilTest;
+  label: string;
+  unit_code: string;
+  unit_label: string;
+  area_unit_code: string;
+  area_unit_label: string;
+  general_quantity: string | null;
+  soil_test: Omit<RecommendationSoilTest, "levels">;
+  levels: (RecommendationLevelOption & { quantity: string | null })[];
+  saved_levels: RecommendationSavedLevel[];
+  coverage: {
+    label: string;
+    general_plus: { filled: number; total: number } | null;
+  };
 }
 export interface FertilizerRecommendation {
   id: number;
-  crop_id: number;
-  crop_name: string | null;
-  crop_color: string | null;
-  crop_image_url: string | null;
-  crop: {
-    id: number;
-    name: string | null;
-    crop_color: string | null;
-    image_url: string | null;
-  } | null;
-  variety_scope: ApplicabilityScope;
-  crop_variety_ids: number[];
-  varieties_count: number;
-  varieties: (TemplateNamedRelation & { is_active: boolean })[];
-  season_scope: ApplicabilityScope;
-  season_ids: number[];
-  seasons_count: number;
-  seasons: (TemplateSeasonRelation & { is_active: boolean })[];
-  region_scope: ApplicabilityScope;
-  region_ids: number[];
-  regions_count: number;
-  regions: (Pick<
-    Region,
-    "id" | "name" | "parent_id" | "region_type" | "is_active"
-  > & { state: (TemplateNamedRelation & { is_active: boolean }) | null })[];
-  has_general: boolean;
-  has_soil_test_based: boolean;
-  irrigation_condition: string | null;
-  irrigation_condition_label: string;
+  crop: NamedRecord;
+  variety_scope: RecommendationScope;
+  varieties: NamedRecord[];
+  season_scope: RecommendationScope;
+  seasons: NamedRecord[];
+  region_scope: RecommendationScope;
+  regions: NamedRecord[];
+  irrigation_condition: CodeLabel | null;
+  knowledge_source: { id: number; title: string } | null;
+  nutrients: RecommendationNutrient[];
   is_verified: boolean;
   is_active: boolean;
-  nutrients: RecommendationNutrient[];
-  nutrient_groups: NutrientGroup[];
-  nutrient_plan_summary: {
-    nutrients_count: number;
-    soil_statuses_count: number;
-    records_count: number;
-  };
-  permissions: {
-    can_manage: boolean;
-    can_activate: boolean;
-    can_verify: boolean;
-  };
   created_at: string | null;
   updated_at: string | null;
+  /** Only on the activate response: active recommendations that partly overlap. */
+  warnings?: string[];
 }
-export type FertilizerRecommendationListItem = FertilizerRecommendation;
-export type FertilizerRecommendationPayload = Pick<
-  FertilizerRecommendation,
-  | "crop_id"
-  | "variety_scope"
-  | "crop_variety_ids"
-  | "season_scope"
-  | "season_ids"
-  | "region_scope"
-  | "region_ids"
-  | "irrigation_condition"
-  | "is_verified"
-  | "is_active"
-> & { nutrients: RecommendationNutrientPayload[] };
-/** One editor row: a nutrient's General and level quantities, with one unit pair. */
-export interface RecommendationNutrientFormRow {
-  nutrient_code: string;
-  /** By status code: "general" and the nutrient's levels. "" is not sent; "0" is. */
-  quantities: Record<string, string>;
-  unit_code: string;
-  area_unit_code: string;
-  /** Ticked once the admin re-checked quantities whose saved units differed. */
-  units_checked: boolean;
-}
-export type FertilizerRecommendationFormValues = Omit<
-  FertilizerRecommendationPayload,
-  "crop_id" | "irrigation_condition" | "nutrients"
-> & {
-  crop_id: string;
-  irrigation_condition: string;
-  nutrients: RecommendationNutrientFormRow[];
-};
-export interface FertilizerRecommendationFilters {
-  keyword: string;
-  crop_id: string;
-  coverage: string;
-  irrigation_condition: string;
-  is_verified: "" | "0" | "1";
-  is_active: "" | "0" | "1";
-}
-export interface FertilizerRecommendationStatistics {
-  total: number;
-  verified: number;
-  pending_verification: number;
-  general_coverage: number;
-  soil_test_based_coverage: number;
-  active: number;
+
+export interface FertilizerRecommendationListItem {
+  id: number;
+  crop: NamedRecord;
+  applicability: {
+    varieties: string;
+    seasons: string;
+    regions: string;
+    irrigation: string;
+  };
+  nutrient_count: number;
+  coverage: { label: string; with_levels: number; general_only: number };
+  is_verified: boolean;
+  is_active: boolean;
+  updated_at: string | null;
 }
 export type FertilizerRecommendationsResponse =
-  PaginatedResponse<FertilizerRecommendation>;
+  PaginatedResponse<FertilizerRecommendationListItem>;
+
+/** URL filters; "" means not filtered. */
+export interface FertilizerRecommendationFilters {
+  crop_id: string;
+  is_verified: "" | "1" | "0";
+  is_active: "" | "1" | "0";
+  coverage: "" | "general_only" | "with_levels";
+}
+
+export interface RecommendationNutrientPayload {
+  nutrient_code: string;
+  unit_code: string;
+  area_unit_code: string;
+  general_quantity: string;
+  /** Only filled levels, by status code. */
+  levels: Record<string, string>;
+}
+export interface FertilizerRecommendationPayload {
+  crop_id: number;
+  irrigation_condition: string | null;
+  variety_scope: RecommendationScope;
+  crop_variety_ids: number[];
+  season_scope: RecommendationScope;
+  season_ids: number[];
+  region_scope: RecommendationScope;
+  region_ids: number[];
+  knowledge_source_id: number | null;
+  nutrients: RecommendationNutrientPayload[];
+}
+
+export interface RecommendationNutrientValues {
+  nutrient_code: string;
+  general_quantity: string;
+  levels: Record<string, string>;
+  /** Saved rows the current standard no longer has; shown until removed. */
+  stale: RecommendationSavedLevel[];
+}
+export interface FertilizerRecommendationFormValues {
+  crop_id: string;
+  irrigation_condition: string;
+  variety_scope: RecommendationScope;
+  crop_variety_ids: number[];
+  season_scope: RecommendationScope;
+  season_ids: number[];
+  region_scope: RecommendationScope;
+  region_ids: number[];
+  knowledge_source_id: string;
+  nutrients: RecommendationNutrientValues[];
+}

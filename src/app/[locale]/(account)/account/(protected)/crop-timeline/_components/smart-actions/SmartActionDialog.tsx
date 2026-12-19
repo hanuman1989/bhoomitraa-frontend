@@ -5,7 +5,6 @@ import SmartActionShell from "./SmartActionShell";
 import {
   hasSmartActionDialog,
   smartActionDialogs,
-  soilReportDialog,
   type SmartActionDialogProps,
 } from "./smartActionDialogs";
 
@@ -37,10 +36,7 @@ export default function SmartActionDialog(props: SmartActionDialogProps) {
     </SmartActionShell>
   );
   if (!hasSmartActionDialog(action.key)) return placeholder(false);
-  const Dialog =
-    action.key === "soil_test" && props.initialView?.screen === "current"
-      ? soilReportDialog
-      : smartActionDialogs[action.key];
+  const Dialog = smartActionDialogs[action.key];
   if (!Dialog) return placeholder(false);
   return (
     <Suspense fallback={placeholder(true)}>

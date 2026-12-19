@@ -1,7 +1,5 @@
 import type {
-  SoilTestExtractionCandidate,
-  SoilTestExtractionConfirmRequest,
-  SoilTestExtractionMetadata,
+  SoilTestExtraction,
   SoilTestParameter,
   SoilTestReportDetail,
   SoilTestResultInput,
@@ -66,21 +64,29 @@ export function draftsFromReport(
   return drafts;
 }
 
+/** Whether the report has values read from its file that wait for the farmer to check. */
+export function hasReading(extraction: SoilTestExtraction | undefined) {
+  return (
+    extraction?.status === "review_required" && extraction.candidates.length > 0
+  );
+}
+
 /**
- * The review form: each value read from the report with its unit, basis and
- * method as read, to check and edit. A unit the reading did not find stays
- * "Unit not known", and a value it could not read stays blank. Parameters it
- * did not read stay blank too.
+ * The form for checking a reading: the saved values, with each value read
+ * from the file in its place (value, unit, basis and method as read). A
+ * parameter the report did not give, or that could not be read clearly,
+ * keeps its saved value or stays blank.
  */
-export function draftsFromReading(
+export function draftsFromExtraction(
   parameters: SoilTestParameter[],
-  candidates: SoilTestExtractionCandidate[],
+  report: SoilTestReportDetail,
 ): ResultDrafts {
-  const drafts = blankDrafts(parameters);
-  for (const candidate of candidates) {
-    if (!drafts[candidate.parameter_code]) continue;
-    drafts[candidate.parameter_code] = {
-      value: candidate.reported_value ?? "",
+  const drafts = draftsFromReport(parameters, report);
+  for (const candidate of report.extraction.candidates) {
+    const code = candidate.parameter_code;
+    if (!drafts[code] || candidate.reported_value === null) continue;
+    drafts[code] = {
+      value: candidate.reported_value,
       unit:
         candidate.unit_code === "unitless" ? "" : (candidate.unit_code ?? ""),
       basis: candidate.reporting_basis ?? "",
@@ -88,6 +94,24 @@ export function draftsFromReading(
     };
   }
   return drafts;
+}
+
+/** The values the reading filled in, for the banner. */
+export function readCount(extraction: SoilTestExtraction): number {
+  return extraction.candidates.filter(
+    (candidate) => candidate.reported_value !== null,
+  ).length;
+}
+
+/** The API's message to show under each field to check; the first one per parameter. */
+export function extractionWarnings(
+  extraction: SoilTestExtraction,
+): Record<string, string> {
+  const byCode: Record<string, string> = {};
+  for (const warning of extraction.warnings)
+    if (warning.parameter_code && !byCode[warning.parameter_code])
+      byCode[warning.parameter_code] = warning.message;
+  return byCode;
 }
 
 export function filledCount(drafts: ResultDrafts): number {
@@ -117,7 +141,7 @@ export function newResults(
 }
 
 /**
- * What Confirm & Save sends for a saved report: the whole reviewed form, so
+ * What Confirm & Save sends for a saved report: the whole corrected form, so
  * every filled value is confirmed with its details, and `remove` for a saved
  * value the farmer cleared (`removed` lists them, to confirm first). Blank
  * parameters are never sent, never as 0.
@@ -147,55 +171,6 @@ export function hasChanges(initial: ResultDrafts, drafts: ResultDrafts) {
     if (!before) return isFilled(draft);
     return (isFilled(draft) || isFilled(before)) && !sameDraft(draft, before);
   });
-}
-
-/** The report details of the review form, as typed. "" means blank. */
-export interface ReportDetailsDraft {
-  testDate: string;
-  sampleDate: string;
-  laboratory: string;
-  reportNumber: string;
-}
-
-/** The details read from the report; blank where the reading found none. */
-export function detailsFromReading(
-  metadata: SoilTestExtractionMetadata | null,
-): ReportDetailsDraft {
-  return {
-    testDate: metadata?.test_date ?? "",
-    sampleDate: metadata?.sample_collected_at ?? "",
-    laboratory: metadata?.laboratory_name ?? "",
-    reportNumber: metadata?.report_number ?? "",
-  };
-}
-
-/** What Verify & Save sends: a blank detail is null, so the report keeps what it has. */
-export function detailsInput(
-  details: ReportDetailsDraft,
-): SoilTestExtractionConfirmRequest["metadata"] {
-  const filled = (text: string) => text.trim() || null;
-  const metadata = {
-    test_date: filled(details.testDate),
-    sample_collected_at: filled(details.sampleDate),
-    laboratory_name: filled(details.laboratory),
-    report_number: filled(details.reportNumber),
-  };
-  return Object.values(metadata).some((value) => value !== null)
-    ? metadata
-    : undefined;
-}
-
-/** 422 errors keyed `metadata.<field>` → the first message per detail field. */
-export function detailsErrors(
-  errors: Record<string, string[]> | undefined,
-): Partial<Record<keyof ReportDetailsDraft, string>> {
-  const message = (key: string) => errors?.[`metadata.${key}`]?.[0];
-  return {
-    testDate: message("test_date"),
-    sampleDate: message("sample_collected_at"),
-    laboratory: message("laboratory_name"),
-    reportNumber: message("report_number"),
-  };
 }
 
 /** 422 errors keyed `results.<code>.<field>` → the first message per parameter code. */

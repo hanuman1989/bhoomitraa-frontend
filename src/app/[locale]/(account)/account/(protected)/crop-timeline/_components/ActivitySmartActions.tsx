@@ -23,9 +23,7 @@ export function shouldShowSoilReportSummary(
 /**
  * One card per smart action configured on the activity template, then the
  * crop's soil report summary, once, when Soil Assessment or Soil Test carries
- * it (both carry the same one) and there is soil evidence. See full report
- * opens the crop's current report; Create report creates a saved
- * assessment's missing report.
+ * it (both carry the same one) and there is soil evidence.
  */
 export default function ActivitySmartActions({
   activity,
@@ -41,10 +39,6 @@ export default function ActivitySmartActions({
   const report =
     requiredActions.find((action) => action.soil_report_summary)
       ?.soil_report_summary ?? null;
-  const assessment = requiredActions.find(
-    (action) => action.key === "soil_assessment",
-  );
-  const assessmentId = report?.assessment_id ?? null;
   const open = actions.isPanelOpen(activity.id, "actions");
   const panelId = `activity-${activity.id}-smart-actions`;
   return (
@@ -91,26 +85,7 @@ export default function ActivitySmartActions({
           })}
           {shouldShowSoilReportSummary(report) && (
             <div className="sm:col-span-2 xl:col-span-3">
-              <SoilReportSummaryCard
-                variant="full"
-                summary={report}
-                onView={() =>
-                  actions.soilReport(
-                    activity,
-                    report.report_route.crop_cycle_id,
-                  )
-                }
-                onCreate={
-                  assessment && assessmentId !== null
-                    ? () =>
-                        actions.smartAction(activity, assessment, {
-                          screen: "report",
-                          assessmentId,
-                          create: true,
-                        })
-                    : undefined
-                }
-              />
+              <SoilReportSummaryCard variant="full" summary={report} />
             </div>
           )}
         </div>

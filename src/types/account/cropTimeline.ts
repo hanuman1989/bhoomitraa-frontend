@@ -27,6 +27,8 @@ export interface TimelineCrop {
   variety: string | null;
   season: string | null;
   farm: string | null;
+  /** The state the farm is in, for choices that depend on it, e.g. Soil Test options. */
+  state_id: number | null;
   area_label: string | null;
   location: string | null;
   sowing_date: string | null;
@@ -409,8 +411,6 @@ export interface SoilAssessmentRecord extends SoilRecordSummary {
   answers: Record<SoilField, SoilAnswer>;
   notes: string | null;
   photos: SoilPhoto[];
-  /** On history rows: this assessment's soil report. */
-  report?: SoilReportSummary;
 }
 
 /** A history row for one question. */
@@ -463,8 +463,6 @@ export interface SoilAssessmentSmartAction {
   questions: SoilQuestion[];
   draft: SoilAssessmentDraft | null;
   saved: SoilAssessmentRecord | null;
-  /** The soil report of the latest applicable saved assessment; null before the first. */
-  latest_report: SoilReportSummary | null;
   previous: SoilPreviousReference | null;
   history: { available: boolean; count: number };
   photo_rules: { max_files: number; max_size_kb: number; extensions: string[] };
@@ -487,28 +485,13 @@ export type SoilAssessmentProgressInput = SoilConcurrency & {
   notes?: string | null;
 };
 
-/** Finalize from the Farm Manager: the saved assessment and its soil report. */
+/** Finalize from the Farm Manager: the saved assessment. */
 export interface SoilAssessmentSaved {
   soil_assessment: SoilAssessmentRecord;
-  report: SoilReportFinalize;
 }
 
-/**
- * Where the Soil Assessment dialog opens instead of its usual screen: every
- * assessment, one assessment's soil report (`create` builds a missing one),
- * or the crop's current soil health report (`current`, read from the
- * summary's `report_route.crop_cycle_id` when given, else the timeline's crop).
- */
-export type SoilAssessmentStartView =
-  | { screen: "history" }
-  | { screen: "report"; assessmentId: number; create: boolean }
-  | { screen: "current"; cropCycleId?: number };
-
-/** Whose current soil health report: a crop (its cycle id) or a whole farm. */
-export interface SoilHealthReportTarget {
-  type: "crop" | "farm";
-  id: number;
-}
+/** Where the Soil Assessment dialog opens instead of its usual screen: every assessment. */
+export type SoilAssessmentStartView = { screen: "history" };
 
 /** Farmer-visible Soil Report text, always in both languages. */
 export interface SoilReportText {
@@ -518,9 +501,6 @@ export interface SoilReportText {
 
 /** How a problem was found. */
 export type SoilReportEvidence = "reported" | "suspected" | "lab_supported";
-
-/** The colour of a status. A word from the API is always shown beside it. */
-export type SoilReportLight = "red" | "yellow" | "green" | "grey";
 
 /** `red` for a high or critical problem, else `amber`. */
 export type SoilReportColour = "red" | "amber";
@@ -549,8 +529,7 @@ export interface SoilReportTopProblem {
 }
 
 /**
- * One report at a glance, the same shape on the timeline, the Soil
- * Assessment dialog, history rows and finalize. `missing`: a saved
+ * One report at a glance, as the timeline's summary card shows it. `missing`: a saved
  * assessment without a report yet (basis, counts and version are null, and
  * `can_create` is true). `none`: a report with no evidence.
  */
@@ -568,312 +547,6 @@ export interface SoilReportSummary {
   can_create: boolean;
   assessment_id: number | null;
   report_id: number | null;
-}
-
-/** Finalize's report: built after the assessment was saved, or failed. */
-export interface SoilReportFinalize {
-  status: "ready" | "failed";
-  id: number | null;
-  message: SoilReportText | null;
-  summary: SoilReportSummary;
-}
-
-/** A lab tile. `level` is "Ask expert" when the value could not be rated. */
-export interface SoilReportLabTile {
-  parameter_code: string;
-  label: SoilReportText;
-  value_label: SoilReportText | null;
-  /** e.g. `classified`, `unclassified`, `not_tested`. */
-  state: string;
-  light: SoilReportLight | null;
-  level: SoilReportText | null;
-  /** Shown only in Technical details. */
-  reason: SoilReportText | null;
-}
-
-/** One of the farmer's assessment answers. */
-export interface SoilReportAnswer {
-  category: string;
-  label: SoilReportText;
-  value: SoilReportText;
-}
-
-export interface SoilReportSoil {
-  lab: SoilReportLabTile[];
-  answers: SoilReportAnswer[];
-  tip: SoilReportText | null;
-  old_test_note: SoilReportText | null;
-}
-
-/** A treatment inside a problem; `reference`: its card is shown above. */
-export interface SoilReportTreatmentLink {
-  treatment_id: number;
-  reference: boolean;
-}
-
-export interface SoilReportProblem {
-  number: number;
-  soil_problem_id: number;
-  name: SoilReportText;
-  meaning: SoilReportText | null;
-  colour: SoilReportColour;
-  evidence: SoilReportEvidence;
-  evidence_label: SoilReportText;
-  /** Lab chips first, then answer chips. */
-  why: { source: "lab" | "assessment"; label: SoilReportText }[];
-  /** The soil test disagrees or cannot confirm. */
-  message: SoilReportText | null;
-  /** In the order to show them. */
-  treatments: SoilReportTreatmentLink[];
-  no_treatment_text: SoilReportText | null;
-  details: Record<
-    "causes" | "crop_impact" | "signs" | "how_to_confirm",
-    SoilReportText | null
-  >;
-}
-
-/** `needs_soil_test` takes priority over `needs_expert`. */
-export type SoilReportAlert = "needs_soil_test" | "needs_expert";
-
-/** A product for a treatment; the amount is never given. */
-export interface SoilReportFertilizer {
-  fertilizer_id: number;
-  name: SoilReportText;
-  image_url: string | null;
-}
-
-export interface SoilReportTreatment {
-  treatment_id: number;
-  name: SoilReportText;
-  timing_label: SoilReportText | null;
-  short_description: SoilReportText | null;
-  alert: SoilReportAlert | null;
-  alert_text: SoilReportText | null;
-  fertilizers: { choice: "any_one"; items: SoilReportFertilizer[] };
-  how_to: {
-    /** Line breaks are kept. */
-    guidance: SoilReportText | null;
-    precautions: SoilReportText | null;
-    image_urls: string[];
-  };
-}
-
-/** What the crop needs of one nutrient. */
-export interface SoilReportNutrient {
-  nutrient: string;
-  name: SoilReportText;
-  basis: "soil_test" | "general" | "unavailable";
-  basis_label: SoilReportText | null;
-  level: SoilReportText | null;
-  light: SoilReportLight | null;
-  crop_total: string | null;
-  crop_total_label: SoilReportText | null;
-  not_needed: boolean;
-  unavailable_label: SoilReportText | null;
-}
-
-/** One product option; `amount` is always null ("Amount: ask expert"). */
-export interface SoilReportProductItem extends SoilReportFertilizer {
-  amount: null;
-  amount_label: SoilReportText;
-}
-
-/** All products that give one nutrient, best first: "use any one". */
-export interface SoilReportCropProducts {
-  nutrient: string;
-  label: SoilReportText;
-  choice: "any_one";
-  items: (SoilReportProductItem & {
-    gives: string;
-    also_gives: string[];
-    also_gives_label: SoilReportText | null;
-  })[];
-  /** Items shown before "See more"; missing in older responses (show all). */
-  visible_count?: number;
-  more_label?: SoilReportText | null;
-}
-
-/** The products of one treatment, with its alert. */
-export interface SoilReportTreatmentProducts {
-  treatment_id: number;
-  name: SoilReportText;
-  label: SoilReportText;
-  choice: "any_one";
-  items: SoilReportProductItem[];
-  alert: SoilReportAlert | null;
-  alert_text: SoilReportText | null;
-}
-
-/**
- * A fertilizer timing row. Unverified: the backend has not documented its
- * shape, so both fields are optional and a row without them is skipped.
- */
-export interface SoilReportTimingRow {
-  timing_label?: SoilReportText | null;
-  name?: SoilReportText | null;
-}
-
-export interface SoilReportFertilizerSection {
-  /** False: `reason` says why there is no crop recommendation. */
-  available: boolean;
-  reason: SoilReportText | null;
-  expert_alert: { title: SoilReportText; text: SoilReportText };
-  basis_note: SoilReportText | null;
-  nutrients: SoilReportNutrient[];
-  crop_products: SoilReportCropProducts[];
-  treatment_products: SoilReportTreatmentProducts[];
-  timing: SoilReportTimingRow[];
-  timing_note: SoilReportText | null;
-  precautions: SoilReportText[];
-}
-
-/** Every treatment once, in field order. */
-export interface SoilReportNextStep {
-  treatment_id: number;
-  timing_label: SoilReportText | null;
-  name: SoilReportText;
-  ask_expert: boolean;
-}
-
-export interface SoilReportActions {
-  soil_test: "add" | "view";
-  assessment: "do" | "new";
-  /** `update` a saved report, `refresh` a live one. */
-  update: "update" | "refresh";
-}
-
-export interface SoilReportMeasurement {
-  parameter_code: string;
-  reported_value: string | null;
-  numeric_value: string | null;
-  qualifier: string | null;
-  unit_code: string | null;
-  reporting_basis: string | null;
-  test_method: string | null;
-  confirmed: boolean;
-  state: string;
-  status: string | null;
-  standard_code: string | null;
-  reason: SoilReportText | null;
-}
-
-export interface SoilReportStandard {
-  code: string;
-  source: string | null;
-  source_reference: string | null;
-  unit_code: string | null;
-  reporting_basis: string | null;
-  test_method: string | null;
-  classification_ranges: {
-    status: string;
-    min_value: number | null;
-    min_operator: string | null;
-    max_value: number | null;
-    max_operator: string | null;
-  }[];
-  fingerprint: string | null;
-  retired: boolean;
-}
-
-export interface SoilReportMatchedRule {
-  soil_problem_id: number;
-  evidence: string;
-  evidence_all: string[];
-  sources: string[];
-  rules: { id: number; version: number | null; evidence: string }[];
-  supporting_lab: SoilReportLabEvidence[];
-  contradicting_lab: SoilReportLabEvidence[];
-}
-
-export interface SoilReportLabEvidence {
-  parameter_code: string;
-  status: string;
-  standard_code: string | null;
-}
-
-/** The recommendation row used for each nutrient, and why. */
-export interface SoilReportRecommendationRow {
-  nutrient_code: string;
-  basis: string;
-  row_id: number | null;
-  soil_status: string | null;
-  standard_code: string | null;
-  compared_standard_code: string | null;
-  recommended_quantity: string | null;
-  unit_code: string | null;
-  area_unit_code: string | null;
-  reason: string | null;
-  reason_detail: string | null;
-  reason_label: SoilReportText | null;
-}
-
-export interface SoilReportTechnical {
-  measurements: SoilReportMeasurement[];
-  standards: SoilReportStandard[];
-  matched_rules: SoilReportMatchedRule[];
-  recommendation: {
-    id: number | null;
-    nutrients: SoilReportRecommendationRow[];
-  } | null;
-  engine_version: string;
-  snapshot_version: number;
-}
-
-/**
- * A soil report (engine 4). `saved`: the stored version of one assessment's
- * report; Update report may save a new version (new `id`, `revision`).
- * `live`: built from the latest information each time it is read, with no
- * id, version or history. Never iterate `treatments` for order: use
- * `problems[].treatments` and `next_steps`.
- */
-export interface SoilReport {
-  id: number | null;
-  assessment_id: number | null;
-  version_label: "saved" | "live";
-  engine_version: string;
-  snapshot_version: number;
-  revision: number | null;
-  basis: SoilReportBasis;
-  title: SoilReportText;
-  generated_at: string;
-  generated_at_label: SoilReportText;
-  updated_label: SoilReportText | null;
-  assessed_at: string | null;
-  assessed_at_label: SoilReportText | null;
-  area_scope: string;
-  area_label: SoilReportText;
-  is_latest: boolean;
-  /** For an older report: the newest assessment of the same area. */
-  latest_report: { assessment_id: number; report_id: number | null } | null;
-  older_notice: SoilReportText | null;
-  newer_evidence_available: boolean;
-  newer_evidence_notice: SoilReportText | null;
-  can_regenerate: boolean;
-  regenerate_texts: Record<
-    "button" | "confirm_title" | "confirm_text" | "hint",
-    SoilReportText
-  >;
-  /** Versions 1–3 only: Update report to see the full report. */
-  update_notice: SoilReportText | null;
-  basis_line: SoilReportText;
-  counts: SoilReportCounts;
-  counts_labels: SoilReportCountLabels;
-  context: {
-    crop: { id: number; name: SoilReportText } | null;
-    farm: { id: number; name: string };
-    crop_area_label: SoilReportText | null;
-  };
-  soil: SoilReportSoil;
-  problems: SoilReportProblem[];
-  /** Also in `problems`, with their `message`; not shown again. */
-  not_confirmed: { soil_problem_id: number; name: SoilReportText }[];
-  /** Keyed by treatment id (`{}` when empty). */
-  treatments: Record<string, SoilReportTreatment>;
-  fertilizer: SoilReportFertilizerSection;
-  next_steps: SoilReportNextStep[];
-  actions: SoilReportActions;
-  listen_text: SoilReportText;
-  technical: SoilReportTechnical;
 }
 
 /** Finalize from the Crop Timeline: also the timeline's activity change. */
@@ -1070,11 +743,14 @@ export interface SoilHistoryPage<Row> {
 export interface SoilTestOption {
   code: string;
   label: string;
+  /** Whether a soil test standard of the parameter uses it; not shown to farmers. */
+  has_standard: boolean;
 }
 
 /**
- * One lab parameter from the backend registry. `units` lists the allowed units
- * (the default first); a `unitless` parameter (pH) has none and no unit choice.
+ * One lab parameter from the backend registry. The unit, basis and
+ * method lists are shown in the order received. A `unitless` parameter (pH)
+ * has no units and no unit choice.
  * `icon` is an icon key, `symbol` a letter badge such as "N".
  */
 export interface SoilTestParameter {
@@ -1091,10 +767,15 @@ export interface SoilTestParameter {
   default_unit: string | null;
   /** How a report may state the value, e.g. "Available P"; empty when there is no choice. */
   basis_options: SoilTestOption[];
-  /** The test methods of the approved standards; a report may also name another one. */
+  /** The test methods of the parameter's standards; a report may also name another one. */
   method_options: SoilTestOption[];
   max: number;
   max_decimals: number;
+}
+
+/** The parameters a farmer can enter, ordered for the farm's state. */
+export interface SoilTestOptions {
+  parameters: SoilTestParameter[];
 }
 
 /**
@@ -1128,124 +809,6 @@ export interface SoilTestFile {
   kind: "image" | "pdf" | "other";
 }
 
-/** Automatic reading of uploaded reports. The provider is never named. */
-export interface SoilTestOcrSettings {
-  enabled: boolean;
-  max_pages: number;
-  max_images: number;
-  max_file_size_mb: number;
-  supported_mime_types: string[];
-  /** The upload screen notice while reading is on; null when it is off. */
-  notice: string | null;
-}
-
-export type SoilTestExtractionStatus =
-  | "not_requested"
-  | "pending"
-  | "processing"
-  | "review_required"
-  | "completed"
-  | "failed";
-
-/** Optional for older or summary resources that do not embed extraction status. */
-export interface SoilTestExtractionSummary {
-  status: SoilTestExtractionStatus;
-  status_label: string;
-  attempt_id: string | null;
-  /** Why the report is not read (`not_requested` only), e.g. "too_many_pages". */
-  reason: string | null;
-  reason_label: string | null;
-  /** The backend allows an eligible report to start automatic reading. */
-  can_start: boolean;
-  can_retry: boolean;
-  can_confirm: boolean;
-}
-
-/** A code with the API's message, e.g. a warning or a candidate issue. */
-export interface SoilTestExtractionMessage {
-  code: string;
-  message: string;
-}
-
-/** One value read from the report, waiting for the farmer's check. */
-export interface SoilTestExtractionCandidate {
-  parameter_code: string;
-  /** Null when it could not be read: the field stays blank. */
-  reported_value: string | null;
-  qualifier: SoilTestResult["qualifier"];
-  /** "unitless" for pH; null when no allowed unit was printed ("Unit not known"). */
-  unit_code: string | null;
-  reporting_basis: string | null;
-  test_method: string | null;
-  reading_status: "clear" | "ambiguous" | "unreadable";
-  issues: SoilTestExtractionMessage[];
-  source: { file_id: string; page: number | null; text: string | null };
-}
-
-/** Report details read from the report; any of them may be missing. */
-export interface SoilTestExtractionMetadata {
-  test_date: string | null;
-  sample_collected_at: string | null;
-  laboratory_name: string | null;
-  report_number: string | null;
-  sample_reference: string | null;
-  sample_depth_from_cm: number | null;
-  sample_depth_to_cm: number | null;
-}
-
-/** The reading state the dialog polls. Values are listed only while they wait for review. */
-export interface SoilTestExtractionState {
-  soil_test_id: number;
-  status: SoilTestExtractionStatus;
-  status_label: string;
-  attempt_id: string | null;
-  reason: string | null;
-  reason_label: string | null;
-  /** Sent back with Verify & Save; a newer change of the report is a 409. */
-  report_revision: string | null;
-  attempts: number;
-  candidate_count: number;
-  metadata: SoilTestExtractionMetadata | null;
-  candidates: SoilTestExtractionCandidate[];
-  /** Parameter codes the report does not have. */
-  not_reported: string[];
-  warnings: SoilTestExtractionMessage[];
-  error: string | null;
-  error_label: string | null;
-  can_start: boolean;
-  can_retry: boolean;
-  can_confirm: boolean;
-}
-
-/** A reading start or retry response (202): the report waits in the queue. */
-export interface SoilTestExtractionStart {
-  soil_test_id: number;
-  attempt_id: string | null;
-  status: SoilTestExtractionStatus;
-}
-
-/** Verify & Save: only filled values, keyed by parameter code. Blank details are null. */
-export interface SoilTestExtractionConfirmRequest {
-  attempt_id: string;
-  report_revision: string;
-  confirmed: true;
-  confirm_shared_correction?: true;
-  metadata?: {
-    test_date: string | null;
-    sample_collected_at: string | null;
-    laboratory_name: string | null;
-    report_number: string | null;
-  };
-  results: Record<string, SoilTestResultInput>;
-}
-
-/** Confirmation returns the refreshed extraction state and report, not a timeline mutation. */
-export interface SoilTestExtractionConfirmData {
-  extraction: SoilTestExtractionState;
-  report: SoilTestReportDetail;
-  activity_id: string;
-}
-
 /** A soil test report as a summary: the report shown in the dialog and each history item. */
 export interface SoilTestReportSummary {
   id: number;
@@ -1273,11 +836,6 @@ export interface SoilTestReportSummary {
   results_count: number;
   primary_results: SoilTestResult[];
   has_more_results: boolean;
-  extraction?: SoilTestExtractionSummary;
-  /** "farmer_confirmed" while values the farmer checked stand; never an admin review. */
-  confirmation_status: "farmer_confirmed" | null;
-  /** "Checked by you", from the API; null for manual or unconfirmed reports. */
-  confirmation_label: string | null;
 }
 
 /** One report in full, for All Results, report details and corrections. */
@@ -1295,6 +853,49 @@ export interface SoilTestReportDetail extends SoilTestReportSummary {
   can_edit_results: boolean;
   /** A shared report: a correction must be confirmed. */
   needs_shared_confirmation: boolean;
+  extraction: SoilTestExtraction;
+}
+
+/** One value read from a report file, to check in the results form. */
+export interface SoilTestExtractionCandidate {
+  parameter_code: string;
+  /** As printed; null when the report is not clear (a range or two values). */
+  reported_value: string | null;
+  unit_code: string | null;
+  reporting_basis: string | null;
+  test_method: string | null;
+  reading_status: "clear" | "ambiguous";
+}
+
+/** Something to check, with the API's message; `parameter_code` names its field. */
+export interface SoilTestExtractionWarning {
+  code: string;
+  parameter_code?: string;
+  message: string;
+}
+
+/**
+ * The reading of a report file. `available`: it can be read now, else `reason`
+ * says why. While `status` is `review_required` the candidates wait for the
+ * farmer; Confirm & Save sends `attempt_id`.
+ */
+export interface SoilTestExtraction {
+  available: boolean;
+  status: "not_requested" | "review_required" | "failed" | "completed";
+  status_label: string;
+  reason: string | null;
+  reason_label: string | null;
+  error: string | null;
+  error_message: string | null;
+  attempt_id: string | null;
+  candidates: SoilTestExtractionCandidate[];
+  not_reported: string[];
+  metadata: {
+    test_date: string | null;
+    laboratory_name: string | null;
+    report_number: string | null;
+  } | null;
+  warnings: SoilTestExtractionWarning[];
 }
 
 /** The Soil Test dialog payload for one activity. Labels are display-ready. */
@@ -1317,16 +918,12 @@ export interface SoilTestSmartAction {
   /** The report shown now (this crop's, or an applicable farm report); null when none. */
   displayed_report: SoilTestReportSummary | null;
   banner: { tone: "success"; text: string; other_text: string } | null;
-  parameters: SoilTestParameter[];
   upload_limits: {
     mime_types: string[];
     extensions: string[];
     max_files: number;
     max_file_kb: number;
   };
-  ocr?: SoilTestOcrSettings;
-  /** Optional report whose existing extraction state should be resumed. */
-  resumable_report_id?: number | null;
 }
 
 /** Every Soil Test write: the activity change, the refreshed payload and the saved report. */
@@ -1359,6 +956,8 @@ export interface SoilTestResultsInput {
   results: Record<string, SoilTestResultInput | { remove: true }>;
   expected_updated_at: string;
   confirm_shared_correction: boolean;
+  /** Confirms the report's reading: the values were checked in the form. */
+  extraction_attempt_id?: string;
 }
 
 export type SoilTestHistoryFilter = "all" | "farm" | "crop";

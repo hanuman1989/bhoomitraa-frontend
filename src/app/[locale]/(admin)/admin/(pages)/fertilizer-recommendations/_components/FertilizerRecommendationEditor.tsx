@@ -2,89 +2,65 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/dal";
 import { fertilizerRecommendationsAPI } from "@/lib/apis/admin/fertilizerRecommendations";
-import {
-  getTimelineOptions,
-  getTimelineSelections,
-  getTimelineRegions,
-} from "@/lib/apis/admin/cropStageTimelines";
+import { cropVarietiesAPI } from "@/lib/apis/admin/cropVarieties";
 import { ApiError } from "@/lib/api/ApiError";
 import { handleActionError } from "@/lib/api/handleActionError";
-import FertilizerRecommendationForm from "./FertilizerRecommendationForm";
-import FertilizerRecommendationDetails from "./FertilizerRecommendationDetails";
 import type {
   FertilizerRecommendation,
-  FertilizerRecommendationConfiguration,
+  FertilizerRecommendationOptions,
+  NamedRecord,
 } from "@/types/admin/fertilizerRecommendation";
-import type {
-  TimelineChoices,
-  TimelineSelections,
-  TimelineState,
-} from "@/types/admin/cropStageTimeline";
+import FertilizerRecommendationForm from "./FertilizerRecommendationForm";
+import RecommendationLoadError from "./RecommendationLoadError";
 
+/** Loads the options, and on edit the recommendation and its crop's active varieties. */
 export default async function FertilizerRecommendationEditor({
   id,
-  viewOnly = false,
 }: {
   id?: string;
-  viewOnly?: boolean;
 }) {
   const t = await getTranslations("fertilizerRecommendations");
-  let configuration: FertilizerRecommendationConfiguration;
-  let recommendation: FertilizerRecommendation | null = null;
-  let choices: TimelineChoices = {},
-    selections: TimelineSelections = {},
-    states: TimelineState[] = [];
+  const number = id === undefined ? null : Number(id);
+  if (number !== null && (!Number.isSafeInteger(number) || number < 1))
+    notFound();
+  let options: FertilizerRecommendationOptions,
+    recommendation: FertilizerRecommendation | null,
+    varieties: NamedRecord[] = [];
   try {
     await requireAdmin();
-    const number = id === undefined ? null : Number(id);
-    if (number !== null && (!Number.isSafeInteger(number) || number < 1))
-      notFound();
-    const [configurationResponse, response] = await Promise.all([
-      fertilizerRecommendationsAPI.configuration(),
-      number === null ? undefined : fertilizerRecommendationsAPI.show(number),
+    const [optionsResponse, shown] = await Promise.all([
+      fertilizerRecommendationsAPI.options(),
+      number === null ? null : fertilizerRecommendationsAPI.show(number),
     ]);
     if (
-      !configurationResponse.status ||
-      !configurationResponse.data ||
-      (response && (!response.status || !response.data?.id))
+      !optionsResponse.status ||
+      !Array.isArray(optionsResponse.data?.nutrients) ||
+      (shown && (!shown.status || !shown.data?.id))
     )
       throw new ApiError(t("feedback.loadFailed"), 502);
-    configuration = configurationResponse.data;
-    recommendation = response?.data ?? null;
-    if (!viewOnly) {
-      const cropId = recommendation?.crop_id ?? null;
-      const [crop, variety, season, regions] = await Promise.all([
-        getTimelineOptions("crop", null, true),
-        cropId ? getTimelineOptions("variety", cropId, true) : undefined,
-        getTimelineOptions("season", null, true),
-        getTimelineRegions(recommendation?.regions ?? []),
-      ]);
-      choices = { crop, variety, season };
-      states = regions;
-      selections = await getTimelineSelections(choices, { crop: cropId });
+    options = optionsResponse.data;
+    recommendation = shown?.data ?? null;
+    if (recommendation) {
+      const active = await cropVarietiesAPI.list({
+        crop_id: recommendation.crop.id,
+        status: 1,
+        per_page: 100,
+      });
+      if (!active.status || !Array.isArray(active.data))
+        throw new ApiError(t("feedback.loadFailed"), 502);
+      varieties = active.data.map(({ id, name }) => ({ id, name }));
     }
   } catch (error: unknown) {
     if (error instanceof ApiError && error.status === 404) notFound();
     const failure = await handleActionError(error, t("feedback.loadFailed"));
-    return (
-      <p
-        role="alert"
-        className="bg-error-50 text-error-700 dark:bg-error-950 dark:text-error-300 rounded-xl p-5"
-      >
-        {failure.message}
-      </p>
-    );
+    return <RecommendationLoadError message={failure.message} showBack />;
   }
-  return viewOnly && recommendation ? (
-    <FertilizerRecommendationDetails recommendation={recommendation} />
-  ) : (
+  return (
     <FertilizerRecommendationForm
       key={recommendation?.id ?? "new"}
       recommendation={recommendation}
-      configuration={configuration}
-      choices={choices}
-      selections={selections}
-      states={states}
+      options={options}
+      initialVarieties={varieties}
     />
   );
 }

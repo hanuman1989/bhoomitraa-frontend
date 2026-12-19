@@ -131,11 +131,11 @@ const navItems: NavItem[] = [
     icon: <FlaskConicalIcon />,
     key: "fertilizersManager",
     subItems: [
+      { key: "fertilizers", path: "/admin/fertilizers" },
       {
         key: "fertilizerRecommendations",
         path: "/admin/fertilizer-recommendations",
       },
-      { key: "fertilizers", path: "/admin/fertilizers" },
     ],
   },
   {
@@ -328,31 +328,20 @@ const AppSidebar: React.FC = () => {
     [pathname],
   );
 
-  useEffect(() => {
-    // Check if the current path matches any submenu item
-    let submenuMatched = false;
-    ["main", "support", "others"].forEach((menuType) => {
+  const [submenuPathname, setSubmenuPathname] = useState<string | null>(null);
+  if (pathname !== submenuPathname) {
+    setSubmenuPathname(pathname);
+    // Open the submenu that holds the current path; close it if none does.
+    let matched: typeof openSubmenu = null;
+    for (const menuType of ["main", "support", "others"] as const) {
       const items = menuType === "main" ? navItems : othersItems;
       items.forEach((nav, index) => {
-        if (nav.subItems) {
-          nav.subItems.forEach((subItem) => {
-            if (isActive(subItem.path)) {
-              setOpenSubmenu({
-                type: menuType as "main" | "support" | "others",
-                index,
-              });
-              submenuMatched = true;
-            }
-          });
-        }
+        if (nav.subItems?.some((subItem) => isActive(subItem.path)))
+          matched = { type: menuType, index };
       });
-    });
-
-    // If no submenu item matches, close the open submenu
-    if (!submenuMatched) {
-      setOpenSubmenu(null);
     }
-  }, [pathname, isActive]);
+    setOpenSubmenu(matched);
+  }
 
   useEffect(() => {
     // Set the height of the submenu items when the submenu is opened

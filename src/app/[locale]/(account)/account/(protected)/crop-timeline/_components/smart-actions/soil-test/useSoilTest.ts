@@ -4,18 +4,17 @@ import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import {
   addSoilTestFiles,
-  confirmSoilTestExtraction,
   createSoilTestReport,
   getSoilTestHistory,
   getSoilTestReport,
-  getSoilTestSmartAction,
+  loadSoilTest,
+  readSoilTestReport,
   saveSoilTestResults,
 } from "@/actions/account/farm-crop-timeline";
 import type {
   SoilTestCreateInput,
-  SoilTestExtractionConfirmData,
-  SoilTestExtractionConfirmRequest,
   SoilTestHistoryFilter,
+  SoilTestParameter,
   SoilTestReportDetail,
   SoilTestReportSummary,
   SoilTestResultInput,
@@ -31,6 +30,20 @@ export interface SoilTestProblem {
   message: string;
   reload: boolean;
 }
+
+/**
+ * What reading a report gave:
+ * - `report`: the report with its `extraction` (values to check, or why it failed);
+ *   `busy` when another request was reading it, so its stored reading was fetched;
+ * - `failed`: no answer (a network error or a timeout); the report stays saved;
+ * - `readOnly`: the crop can no longer be changed;
+ * - `notRead`: the report cannot be read; `message` is the API's reason.
+ */
+export type SoilTestReadOutcome =
+  | { kind: "report"; report: SoilTestReportDetail; busy: boolean }
+  | { kind: "failed" }
+  | { kind: "readOnly" }
+  | { kind: "notRead"; message: string };
 
 export interface SoilTestHistoryState {
   filter: SoilTestHistoryFilter;
@@ -48,19 +61,25 @@ export interface ResultsOutcome {
 }
 
 /**
- * Every Soil Test server call for one activity: the payload, a report in full,
- * history pages, uploads and results. A successful write updates the timeline
+ * Every Soil Test server call for one activity: the payload, the parameters of
+ * the farm's state (kept while the dialog is open), a report in full, history
+ * pages, uploads and results. A successful write updates the timeline
  * through `onSaved` and refreshes the payload. A failure keeps the farmer's
  * input and reports the problem; nothing is claimed as saved.
  */
 export function useSoilTest(
   activityId: number,
+  stateId: number | null,
   onSaved: (result: SoilTestSaveData) => void,
 ) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
   const [data, setData] = useState<SoilTestSmartAction | null>(null);
+  const [parameters, setParameters] = useState<SoilTestParameter[] | null>(
+    null,
+  );
   const [loadError, setLoadError] = useState("");
-  const [attempt, setAttempt] = useState(0);
+  // What the next load fetches; a new object starts it.
+  const [parts, setParts] = useState({ payload: true, options: true });
   const [report, setReport] = useState<SoilTestReportDetail | null>(null);
   const [reportError, setReportError] = useState("");
   const [history, setHistory] = useState<SoilTestHistoryState>({
@@ -72,6 +91,8 @@ export function useSoilTest(
     error: "",
   });
   const [saving, setSaving] = useState(false);
+  // Reading a report file: the full-screen loader shows and nothing can be closed.
+  const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState<SoilTestProblem | null>(null);
   // The newest report and history requests; a late answer to an older one is ignored.
   const reportRequest = useRef(0);
@@ -83,10 +104,19 @@ export function useSoilTest(
     startTransition(async () => {
       setLoadError("");
       try {
-        const result = await getSoilTestSmartAction(activityId);
+        const { payload, options } = await loadSoilTest(
+          activityId,
+          stateId,
+          parts,
+        );
         if (!active) return;
-        if (result.success && result.data) setData(result.data);
-        else setLoadError(result.message || t("loadFailed"));
+        if (payload?.success && payload.data) setData(payload.data);
+        if (options?.success && options.data)
+          setParameters(options.data.parameters);
+        const failed = [payload, options].find(
+          (result) => result && !(result.success && result.data),
+        );
+        if (failed) setLoadError(failed.message || t("loadFailed"));
       } catch {
         if (active) setLoadError(t("loadFailed"));
       }
@@ -94,18 +124,19 @@ export function useSoilTest(
     return () => {
       active = false;
     };
-  }, [activityId, attempt, t]);
+  }, [activityId, stateId, parts, t]);
 
+  /** After a failed load: fetches only what is still missing. */
+  function retry() {
+    setParts({ payload: !data, options: !parameters });
+  }
+
+  /** After a 409: fetches the payload again; the parameters stay. */
   function reload() {
     setProblem(null);
     setData(null);
     setReport(null);
-    setAttempt((count) => count + 1);
-  }
-
-  /** Loads the payload again while the screen stays, e.g. after leaving a report's reading. */
-  function refresh() {
-    setAttempt((count) => count + 1);
+    setParts({ payload: true, options: !parameters });
   }
 
   /** Loads one report in full (All Results, details, corrections); null when it failed. */
@@ -200,6 +231,7 @@ export function useSoilTest(
    * is given), the rest are added to it. It stops at the first failure and
    * returns the report id, so Retry adds the remaining pages to the same
    * report; each page keeps its Idempotency-Key, so none is saved twice.
+   * `report` is the report as last saved, with whether it can be read.
    */
   async function uploadFiles(
     items: UploadItem[],
@@ -209,11 +241,16 @@ export function useSoilTest(
       shared: boolean;
     },
     onStatus: (id: string, status: UploadItem["status"]) => void,
-  ): Promise<{ saved: boolean; reportId: number | null }> {
+  ): Promise<{
+    saved: boolean;
+    reportId: number | null;
+    report?: SoilTestReportDetail;
+  }> {
     if (saving) return { saved: false, reportId: options.reportId };
     setSaving(true);
     setProblem(null);
     let reportId = options.reportId;
+    let report: SoilTestReportDetail | undefined;
     let current: UploadItem | null = null;
     try {
       for (const item of items) {
@@ -244,18 +281,49 @@ export function useSoilTest(
         }
         onStatus(item.id, "done");
         reportId = result.data.report.id;
+        report = result.data.report;
         applied(result.data);
       }
       toast.success(
         t(options.reportId === null ? "reportSaved" : "filesAdded"),
       );
-      return { saved: true, reportId };
+      return { saved: true, reportId, report };
     } catch {
       if (current) onStatus(current.id, "failed");
       setProblem({ message: t("saveFailed"), reload: false });
       return { saved: false, reportId };
     } finally {
       setSaving(false);
+    }
+  }
+
+  /**
+   * Reads the values from a saved report's file. When another request is
+   * already reading it (409 `extraction_busy`), the report is fetched once and
+   * its stored reading used. The report is already saved whatever happens.
+   */
+  async function readReport(reportId: number): Promise<SoilTestReadOutcome> {
+    setReading(true);
+    setProblem(null);
+    try {
+      const result = await readSoilTestReport(activityId, reportId);
+      const reason = result.errors?.reload?.[0];
+      if (reason === "read_only") return { kind: "readOnly" };
+      if (!result.success && result.errors?.extraction)
+        return { kind: "notRead", message: result.errors.extraction[0] };
+      const busy = reason === "extraction_busy";
+      const detail = busy
+        ? await openReport(reportId)
+        : result.success
+          ? (result.data ?? null)
+          : null;
+      if (!detail) return { kind: "failed" };
+      setReport(detail);
+      return { kind: "report", report: detail, busy };
+    } catch {
+      return { kind: "failed" };
+    } finally {
+      setReading(false);
     }
   }
 
@@ -297,63 +365,24 @@ export function useSoilTest(
     return writeResults(() => saveSoilTestResults(activityId, reportId, input));
   }
 
-  /** Verify & Save of a reading: the values the farmer checked become the report's results. */
-  function confirmReading(
-    reportId: number,
-    input: SoilTestExtractionConfirmRequest,
-  ): Promise<ResultsOutcome> {
-    return writeConfirmation(reportId, () =>
-      confirmSoilTestExtraction(activityId, reportId, input),
-    );
-  }
-
-  async function writeConfirmation(
-    reportId: number,
-    request: () => Promise<ActionResult<SoilTestExtractionConfirmData>>,
-  ): Promise<ResultsOutcome> {
-    if (saving) return { saved: false };
-    setSaving(true);
-    setProblem(null);
-    try {
-      const result = await request();
-      if (!result.success || !result.data) {
-        showProblem(result);
-        return { saved: false, errors: result.errors };
-      }
-      const { report: confirmedReport } = result.data;
-      setReport(confirmedReport);
-      setData((current) =>
-        current?.displayed_report?.id === reportId
-          ? { ...current, displayed_report: confirmedReport }
-          : current,
-      );
-      if (history.items.length > 0) void loadHistory(history.filter);
-      toast.success(result.message || t("toast.resultsVerified"));
-      return { saved: true };
-    } catch {
-      setProblem({ message: t("saveFailed"), reload: false });
-      return { saved: false };
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return {
     data,
+    parameters,
     loadError,
+    retry,
     reload,
-    refresh,
     report,
     reportError,
     openReport,
     history,
     loadHistory,
     saving,
+    reading,
     problem,
     clearProblem: () => setProblem(null),
     uploadFiles,
+    readReport,
     saveNewResults,
     saveCorrection,
-    confirmReading,
   };
 }

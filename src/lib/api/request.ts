@@ -32,6 +32,7 @@ export async function apiRequest<T = unknown>(
     audience = "admin",
     responseType = "json",
     idempotencyKey,
+    timeoutMs = 30_000,
   }: ApiRequestOptions = {},
 ): Promise<T | Blob> {
   // Only allow relative backend API paths, never arbitrary URLs.
@@ -98,7 +99,7 @@ export async function apiRequest<T = unknown>(
             ? data
             : JSON.stringify(data),
       cache: "no-store",
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     throw new ApiError("Backend service unavailable", 503);

@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import SuspenseFallback from "@/components/admin/common/SuspenseFallback";
-
 import FertilizerRecommendationHeader from "../../_components/FertilizerRecommendationHeader";
 import FertilizerRecommendationEditor from "../../_components/FertilizerRecommendationEditor";
 

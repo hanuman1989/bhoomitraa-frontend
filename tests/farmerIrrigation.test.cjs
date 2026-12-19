@@ -172,6 +172,47 @@ function text(tree) {
 }
 
 /** Records what the irrigation layers create on the Google map. */
+/** Browser image and canvas stand-ins that record how each map pin is drawn. */
+function fakePinCanvas() {
+  const drawings = new Map();
+  class Image {
+    set src(value) {
+      this.url = value;
+      queueMicrotask(() => this.onload());
+    }
+  }
+  const createElement = () => {
+    const drawing = {};
+    const context = {
+      globalAlpha: 1,
+      fillStyle: "",
+      beginPath() {},
+      arc() {},
+      stroke() {},
+      drawImage(image) {
+        drawing.image = image.url;
+        drawing.imageAlpha = this.globalAlpha;
+      },
+      fill() {
+        drawing.dot = this.fillStyle;
+        drawing.dotAlpha = this.globalAlpha;
+      },
+    };
+    return {
+      getContext: () => context,
+      toDataURL() {
+        const url = `data:image/png;pin-${drawings.size}`;
+        drawings.set(url, drawing);
+        return url;
+      },
+    };
+  };
+  return {
+    drawings,
+    globals: { window: { Image }, document: { createElement } },
+  };
+}
+
 function fakeSdk() {
   const created = { data: [], lines: [] };
   const latLngs = (points) => {
@@ -1087,13 +1128,15 @@ test("each view has its own panel height and the layer toggles are kept per farm
   );
 });
 
-test("the map layer draws pins and patterned pipelines, selects on tap and fades while a location is edited", () => {
+test("the map layer draws pins and patterned pipelines, selects on tap and fades while a location is edited", async () => {
   const runtime = hooks();
   const mapModule = load(feature + "irrigationMap.ts");
-  const Layer = load(feature + "IrrigationMapLayer.tsx", {
-    react: runtime.react,
-    "./irrigationMap": mapModule,
-  }).default;
+  const pins = fakePinCanvas();
+  const Layer = load(
+    feature + "IrrigationMapLayer.tsx",
+    { react: runtime.react, "./irrigationMap": mapModule },
+    pins.globals,
+  ).default;
   const { sdk, created } = fakeSdk();
   const pipe = (id, type, lng, status = "operational") => ({
     type: "Feature",
@@ -1151,10 +1194,8 @@ test("the map layer draws pins and patterned pipelines, selects on tap and fades
     live().filter((line) => line.options.path[0].lng === lng);
   const patternOf = (lng) =>
     linesOf(lng).find((line) => [44, 45].includes(line.options.zIndex));
-  const icon = (feature) => {
-    const url = sources().style(feature).icon.url;
-    return decodeURIComponent(url.slice(url.indexOf(",") + 1));
-  };
+  const drawing = (feature) =>
+    pins.drawings.get(sources().style(feature).icon.url);
   assert.deepEqual(
     sources().features.map((feature) => feature.getId()),
     ["1"],
@@ -1162,9 +1203,19 @@ test("the map layer draws pins and patterned pipelines, selects on tap and fades
   const pin = sources().features[0];
   assert.equal(sources().style(pin).clickable, true);
   assert.equal(sources().style(pin).title, "Main Borewell");
+  // The type's pin artwork shows at once; the drawn pin replaces it once loaded.
+  assert.equal(
+    sources().style(pin).icon.url,
+    "/images/irrigation/map-pins/borewell.png",
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
   // Inactive pins are faded and carry the grey status dot.
-  assert.match(icon(pin), /<g opacity="0.5">/);
-  assert.match(icon(pin), /fill="#667085"/);
+  assert.deepEqual(drawing(pin), {
+    image: "/images/irrigation/map-pins/borewell.png",
+    imageAlpha: 0.5,
+    dot: "#667085",
+    dotAlpha: 0.5,
+  });
   sources().listeners.click({ feature: pin });
   assert.deepEqual(selected, ["1"]);
 
@@ -1204,7 +1255,13 @@ test("the map layer draws pins and patterned pipelines, selects on tap and fades
   );
   props.hiddenId = null;
   runtime.render(Layer, props);
-  assert.match(icon(sources().features[0]), /<g opacity="0.35">/);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(drawing(sources().features[0]), {
+    image: "/images/irrigation/map-pins/borewell.png",
+    imageAlpha: 0.35,
+    dot: "#667085",
+    dotAlpha: 0.35,
+  });
   // Each layer toggles on its own.
   props.layers = { sources: false, pipelines: true };
   runtime.render(Layer, props);
@@ -1567,6 +1624,7 @@ test("list rows show the type, dimensions, a text status and the map state, with
   const runtime = hooks();
   const ui = load(feature + "IrrigationUi.tsx", {
     react: runtime.react,
+    "next/image": "Image",
     "next-intl": intl,
     "@/utils": utils,
     "@/icons": icons,
@@ -1673,6 +1731,7 @@ test("summary cards show mapped counts, attention, routes and partial, unavailab
   const runtime = hooks();
   const ui = load(feature + "IrrigationUi.tsx", {
     react: runtime.react,
+    "next/image": "Image",
     "next-intl": intl,
     "@/utils": utils,
     "@/icons": icons,

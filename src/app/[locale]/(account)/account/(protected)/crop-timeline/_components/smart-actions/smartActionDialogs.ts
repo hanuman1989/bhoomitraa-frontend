@@ -29,16 +29,11 @@ export interface SmartActionDialogProps {
   onOpenAction: (activityId: number, key: SmartActionKey) => void;
   /**
    * Where a dialog with several screens opens, e.g. Soil Assessment straight
-   * on a soil report or its history (from the timeline's report panel).
+   * on its history.
    */
   initialView?: SoilAssessmentStartView;
   /** Reloads the timeline after a change that onSaved does not carry. */
   onRefresh?: () => void;
-  /**
-   * Opens the crop's current soil report (View updated report after a soil
-   * test is saved), in the crop's first Soil Assessment or on its own.
-   */
-  onViewSoilReport?: () => void;
 }
 
 /**
@@ -66,14 +61,6 @@ export const smartActionDialogs: Partial<
   ),
   soil_test: lazy(() => import("./soil-test/SoilTestSmartActionDialog")),
 };
-
-/**
- * The crop's current soil report on its own: a Soil Test opened on the
- * report (`initialView` "current") when the crop has no Soil Assessment.
- */
-export const soilReportDialog = lazy(
-  () => import("./soil-report/SoilReportSmartActionDialog"),
-);
 
 /** The API sends keys as strings; only listed keys have a dialog. */
 export function hasSmartActionDialog(key: string): key is SmartActionKey {

@@ -8,12 +8,17 @@ import ComponentCard from "@/components/admin/common/ComponentCard";
 import Badge from "@/components/admin/ui/badge/Badge";
 import ImagePreview from "@/components/common/ImagePreview";
 import type { ActionResult, ApiValidationErrors } from "@/types/api";
-import type { Fertilizer, FertilizerStep } from "@/types/admin/fertilizer";
+import type {
+  Fertilizer,
+  FertilizerNutrientOptions,
+  FertilizerStep,
+} from "@/types/admin/fertilizer";
 
 const sectionClass =
   "rounded-xl shadow-theme-xs [&>div:first-child]:py-3 [&_h3]:text-xl [&_h3]:font-semibold";
 export default function Step5ReviewSave({
   fertilizer,
+  nutrientOptions,
   busy,
   canReview,
   viewOnly,
@@ -22,6 +27,7 @@ export default function Step5ReviewSave({
   onSave,
 }: {
   fertilizer: Fertilizer;
+  nutrientOptions: FertilizerNutrientOptions;
   busy: boolean;
   canReview: boolean;
   viewOnly: boolean;
@@ -148,13 +154,18 @@ export default function Step5ReviewSave({
               className="bg-brand-25 dark:bg-brand-500/10 rounded-xl p-4"
             >
               <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                {t(`nutrients.${row.nutrient_code}`)}
+                {nutrientOptions.nutrient_codes.find(
+                  (option) => option.value === row.nutrient_code,
+                )?.label ?? row.nutrient_code}
               </p>
               <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
                 {t("composition.valueLabel", {
                   nutrient: row.nutrient_code,
                   value: row.content_value,
-                  unit: t(`contentUnits.${row.content_unit_code}`),
+                  unit:
+                    nutrientOptions.content_units.find(
+                      (unit) => unit.value === row.content_unit_code,
+                    )?.label ?? row.content_unit_code,
                 })}
               </p>
             </div>

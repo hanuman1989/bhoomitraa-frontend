@@ -1,23 +1,15 @@
 "use client";
-import {
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
   ArrowRightIcon,
   ChartNoAxesColumnIncreasingIcon,
   CheckLineIcon,
   EyeIcon,
-  PencilIcon,
   PlusIcon,
   TimeIcon,
 } from "@/icons";
 import type {
-  SoilTestExtractionState,
   SoilTestFile,
   SoilTestReportDetail,
   SoilTestReportSummary as ReportSummary,
@@ -28,40 +20,30 @@ import {
   cropButton,
   cropPrimary,
 } from "../../../../crops/_components/CropUi";
-import SoilTestCandidateHint from "../../../../_components/smart-actions/soil-test/SoilTestCandidateHint";
 import SoilTestEntryOptions from "../../../../_components/smart-actions/soil-test/SoilTestEntryOptions";
-import SoilTestExtractionFailed from "../../../../_components/smart-actions/soil-test/SoilTestExtractionFailed";
-import SoilTestExtractionProgress from "../../../../_components/smart-actions/soil-test/SoilTestExtractionProgress";
 import SoilTestHistory from "../../../../_components/smart-actions/soil-test/SoilTestHistory";
 import SoilTestNoReport from "../../../../_components/smart-actions/soil-test/SoilTestNoReport";
 import SoilTestReportCard from "../../../../_components/smart-actions/soil-test/SoilTestReportCard";
 import SoilTestReportPreview from "../../../../_components/smart-actions/soil-test/SoilTestReportPreview";
 import SoilTestReportSummary from "../../../../_components/smart-actions/soil-test/SoilTestReportSummary";
 import SoilTestResults from "../../../../_components/smart-actions/soil-test/SoilTestResults";
-import SoilTestResultsForm from "../../../../_components/smart-actions/soil-test/SoilTestResultsForm";
-import SoilTestReviewDetails from "../../../../_components/smart-actions/soil-test/SoilTestReviewDetails";
-import SoilTestReviewIntro from "../../../../_components/smart-actions/soil-test/SoilTestReviewIntro";
+import SoilTestResultsForm, {
+  type ResultsBanner,
+} from "../../../../_components/smart-actions/soil-test/SoilTestResultsForm";
 import SoilTestSkeleton from "../../../../_components/smart-actions/soil-test/SoilTestSkeleton";
 import SoilTestUploadForm from "../../../../_components/smart-actions/soil-test/SoilTestUploadForm";
 import { soilTestFileUrl } from "../../../../_components/smart-actions/soil-test/soilTestFiles";
 import {
-  detailsInput,
+  hasReading,
   newResults,
+  readCount,
 } from "../../../../_components/smart-actions/soil-test/soilTestForm";
 import { IconTile } from "../../CategoryIcon";
 import TimelineDialogShell from "../../TimelineDialogShell";
+import TimelineGeneratingLoader from "../../TimelineGeneratingLoader";
 import type { SmartActionDialogProps } from "../smartActionDialogs";
 import { useSoilTest } from "./useSoilTest";
-import {
-  isReading,
-  readingScreen,
-  useSoilTestExtraction,
-} from "./useSoilTestExtraction";
-import {
-  useResultsForm,
-  useReviewDetails,
-  useUploadForm,
-} from "./useSoilTestForms";
+import { useResultsForm, useUploadForm } from "./useSoilTestForms";
 
 /** The screens of the dialog. A stack of them makes Back return to the screen before. */
 type SoilTestView =
@@ -69,7 +51,6 @@ type SoilTestView =
   | { name: "entry-options" }
   | { name: "upload"; reportId?: number }
   | { name: "manual-results"; reportId?: number }
-  | ReadingView
   | { name: "results"; reportId: number }
   | { name: "history" }
   | { name: "report-details"; reportId: number }
@@ -79,12 +60,6 @@ type SoilTestView =
       files: SoilTestFile[];
       index: number;
     };
-
-/** The screens of a report extraction: the loader, review, or failure. */
-type ReadingView =
-  | { name: "extraction-progress"; reportId: number }
-  | { name: "extraction-review"; reportId: number }
-  | { name: "extraction-failed"; reportId: number };
 
 /** Footer buttons share a phone row equally and size to their label from `sm`. */
 const footerButton = "min-h-11 flex-1 sm:flex-none";
@@ -126,12 +101,7 @@ function TwoLineButton({
  * a report (upload or manual entry), correcting results, all results, history
  * and report pages. Server calls live in useSoilTest and form state in
  * useSoilTestForms; this file chooses the screen, its title and its footer.
- * Every successful save updates the timeline through `onSaved`; after saved
- * values, the summary offers View updated report (`onViewSoilReport`).
- *
- * Eligible saved reports start extraction on the server. Opening the dialog
- * resumes eligible legacy reports and displays any active reading state.
- * Reading calls and polling live in useSoilTestExtraction.
+ * Every successful save updates the timeline through `onSaved`.
  */
 export default function SoilTestSmartActionDialog({
   action,
@@ -139,37 +109,26 @@ export default function SoilTestSmartActionDialog({
   timeline,
   onClose,
   onSaved,
-  onViewSoilReport,
 }: SmartActionDialogProps) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
   const ts = useTranslations("farmerCropTimeline.smartActions");
   const tt = useTranslations("farmerCropTimeline");
-  // The last saved report is used to load extraction status after upload.
-  const lastSaved = useRef<SoilTestReportDetail | null>(null);
-  const soil = useSoilTest(activity.id, (result) => {
-    lastSaved.current = result.report;
-    onSaved(result);
-  });
+  const soil = useSoilTest(activity.id, timeline.crop.state_id, onSaved);
   const upload = useUploadForm();
   const results = useResultsForm();
-  const details = useReviewDetails();
-  const { data, report, saving, problem } = soil;
+  const { data, parameters, report, saving, reading, problem } = soil;
   const [views, setViews] = useState<SoilTestView[]>([{ name: "summary" }]);
   const view = views[views.length - 1];
-  // The loader polls its report; leaving the loader stops polling.
-  const reading = useSoilTestExtraction(
-    activity.id,
-    view.name === "extraction-progress" ? view.reportId : null,
-    (state) => showReading(state),
-  );
   // What to do after the farmer agrees to discard unsaved input.
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  // Values were saved here: the soil report now has them to show.
-  const [resultsSaved, setResultsSaved] = useState(false);
+  // Why a saved report was not read (from the API), shown once on the summary.
+  const [summaryNotice, setSummaryNotice] = useState("");
+  // Confirm & Save met values read from an older version of the report (409).
+  const [staleReading, setStaleReading] = useState(false);
 
   const open = (next: SoilTestView) => {
-    reading.clearError();
+    setSummaryNotice("");
     setViews((stack) => [...stack, next]);
   };
   const back = () =>
@@ -191,25 +150,11 @@ export default function SoilTestSmartActionDialog({
 
   const formDirty =
     (view.name === "upload" && upload.pending > 0) ||
-    (view.name === "manual-results" && results.ready && results.dirty) ||
-    (view.name === "extraction-review" && (results.dirty || details.dirty));
-
-  // Open reports resume from the backend; eligible legacy reports start once.
-  const resumed = useRef(false);
-  const resume = useEffectEvent(
-    (reportId: number) => void openReading(reportId),
-  );
-  useEffect(() => {
-    if (!data || resumed.current) return;
-    resumed.current = true;
-    const reportId =
-      data.resumable_report_id ?? data.displayed_report?.id ?? null;
-    if (reportId) resume(reportId);
-  }, [data]);
+    (view.name === "manual-results" && results.ready && results.dirty);
 
   /** Leaves a form; asks first when it holds unsaved values or pages. */
   function leaveForm(then: () => void) {
-    if (saving) return;
+    if (saving || reading) return;
     if (formDirty) setPendingLeave(() => then);
     else then();
   }
@@ -222,20 +167,90 @@ export default function SoilTestSmartActionDialog({
 
   /** Opens the results form: blank for a new report, or filled from a saved report. */
   async function startResults(reportId?: number) {
-    if (!data) return;
+    if (!parameters) return;
     soil.clearProblem();
     results.setReady(false);
     open({ name: "manual-results", reportId });
-    if (reportId === undefined) results.start(data.parameters, null);
+    if (reportId === undefined) results.start(parameters, null);
     else await loadCorrection(reportId);
+  }
+
+  /** The banner over values read from the report: how many, and to check each one. */
+  function readBanner(detail: SoilTestReportDetail): ResultsBanner {
+    const count = readCount(detail.extraction);
+    return {
+      tone: "read",
+      text: t("readBanner", { count }),
+      otherText: t("readBannerOther", { count }),
+    };
+  }
+
+  /**
+   * Starts the form from a report: a reading that waits for the farmer fills
+   * it in (never read again); otherwise its saved values, with `banner` if given.
+   */
+  function startFrom(
+    detail: SoilTestReportDetail,
+    banner: ResultsBanner | null = null,
+  ) {
+    if (!parameters) return;
+    setStaleReading(false);
+    const reading = hasReading(detail.extraction);
+    results.start(parameters, detail, {
+      reading,
+      banner: reading ? readBanner(detail) : banner,
+    });
   }
 
   /** Fills the correction form from the report in full, loading it first when needed. */
   async function loadCorrection(reportId: number) {
-    if (!data) return;
+    if (!parameters) return;
     const detail =
       report?.id === reportId ? report : await soil.openReport(reportId);
-    if (detail) results.start(data.parameters, detail);
+    if (detail) startFrom(detail);
+  }
+
+  /**
+   * Reads a report just saved, behind the full-screen loader, and opens
+   * Add or Update Results: filled in with the values read, or empty with why
+   * it could not be read. Back from the form returns to the summary.
+   */
+  async function readSavedReport(saved: SoilTestReportDetail) {
+    if (!parameters) return;
+    const outcome = await soil.readReport(saved.id);
+    const detail = outcome.kind === "report" ? outcome.report : null;
+    // A finished reading with nothing to check (already confirmed): as without reading.
+    const nothingToCheck =
+      detail &&
+      !hasReading(detail.extraction) &&
+      detail.extraction.status !== "failed" &&
+      !(outcome.kind === "report" && outcome.busy);
+    if (
+      outcome.kind === "readOnly" ||
+      outcome.kind === "notRead" ||
+      nothingToCheck
+    ) {
+      home();
+      if (outcome.kind === "readOnly") soil.reload();
+      if (outcome.kind === "notRead") setSummaryNotice(outcome.message);
+      return;
+    }
+    setViews([
+      { name: "summary" },
+      { name: "manual-results", reportId: saved.id },
+    ]);
+    // Read: filled in. Not read: the same form, empty, with the API's reason (ours without an answer).
+    const message = detail?.extraction.error_message;
+    startFrom(
+      detail ?? saved,
+      message
+        ? { tone: "info", text: message }
+        : {
+            tone: "info",
+            text: t("readFailed"),
+            otherText: t("readFailedOther"),
+          },
+    );
   }
 
   function showReport(name: "results" | "report-details", reportId: number) {
@@ -251,98 +266,6 @@ export default function SoilTestSmartActionDialog({
   function showHistory() {
     open({ name: "history" });
     void soil.loadHistory("all");
-  }
-
-  /** Resumes an active reading, or starts an eligible legacy report once. */
-  async function openReading(reportId: number) {
-    let state = await reading.load(reportId);
-    if (!state) return;
-    if (state.status === "not_requested" && state.can_start) {
-      if (!(await reading.start(reportId))) return;
-      state = await reading.load(reportId);
-    }
-    if (state) showReading(state);
-  }
-
-  /** Shows a reading's screen (see readingScreen). */
-  function showReading(state: SoilTestExtractionState) {
-    const screen = readingScreen(state);
-    if (screen === "summary") leaveReading();
-    else if (screen === "extraction-review") startReview(state);
-    else openReadingView({ name: screen, reportId: state.soil_test_id });
-  }
-
-  /** A reading screen opens over the summary, so Back and Skip return there. */
-  function openReadingView(next: ReadingView) {
-    soil.clearProblem();
-    setViews([{ name: "summary" }, next]);
-    // View Report needs the report's pages.
-    if (!summaryOf(next.reportId)) void soil.openReport(next.reportId);
-  }
-
-  /** The results form, filled with the values read, to check against the report. */
-  function startReview(state: SoilTestExtractionState) {
-    if (!data) return;
-    results.startReading(data.parameters, state.candidates);
-    details.start(state.metadata);
-    openReadingView({
-      name: "extraction-review",
-      reportId: state.soil_test_id,
-    });
-  }
-
-  /** Back to the summary, which loads again to show the report's new state. */
-  function leaveReading() {
-    home();
-    soil.refresh();
-  }
-
-  /** Retries a failed reading when the backend allows it. */
-  async function retryReading(reportId: number) {
-    if (await reading.start(reportId))
-      openReadingView({ name: "extraction-progress", reportId });
-  }
-
-  /** Reloads status after saving; the status endpoint never starts a reading. */
-  async function afterUpload() {
-    const saved = lastSaved.current;
-    if (!saved) {
-      home();
-      return;
-    }
-    const state = await reading.load(saved.id);
-    if (state) showReading(state);
-    else home();
-  }
-
-  /** Confirm & Save of the review: every filled value; blank ones are never sent as 0. */
-  async function confirmReview() {
-    const state = reading.state;
-    if (
-      view.name !== "extraction-review" ||
-      !state?.can_confirm ||
-      !state.attempt_id ||
-      !state.report_revision
-    )
-      return;
-    const metadata = detailsInput(details.details);
-    const shared = summaryOf(view.reportId)?.is_shared ?? false;
-    const outcome = await soil.confirmReading(view.reportId, {
-      attempt_id: state.attempt_id,
-      report_revision: state.report_revision,
-      confirmed: true,
-      ...(shared ? { confirm_shared_correction: true as const } : {}),
-      ...(metadata ? { metadata } : {}),
-      results: newResults(results.drafts),
-    });
-    if (outcome.saved) {
-      setResultsSaved(true);
-      home();
-      soil.refresh();
-      return;
-    }
-    results.failed(outcome.errors);
-    details.failed(outcome.errors);
   }
 
   async function saveUpload() {
@@ -361,10 +284,15 @@ export default function SoilTestSmartActionDialog({
     );
     // After a partial save the rest of the pages go to the report already created.
     upload.setReportId(outcome.reportId);
-    if (outcome.saved) {
-      upload.reset(null);
-      void afterUpload();
-    }
+    if (!outcome.saved) return;
+    upload.reset(null);
+    const extraction = outcome.report?.extraction;
+    if (outcome.report && extraction?.available)
+      return readSavedReport(outcome.report);
+    home();
+    // Why it was not read, unless reading is simply turned off.
+    if (extraction?.reason && extraction.reason !== "disabled")
+      setSummaryNotice(extraction.reason_label ?? "");
   }
 
   async function saveResults() {
@@ -376,11 +304,13 @@ export default function SoilTestSmartActionDialog({
             results: results.review.results,
             expected_updated_at: report?.updated_at ?? "",
             confirm_shared_correction: report?.is_shared ?? false,
+            ...(results.attemptId
+              ? { extraction_attempt_id: results.attemptId }
+              : {}),
           });
-    if (outcome.saved) {
-      setResultsSaved(true);
-      home();
-    } else results.failed(outcome.errors);
+    if (outcome.saved) home();
+    else results.failed(outcome.errors);
+    setStaleReading(outcome.errors?.reload?.[0] === "stale_extraction");
   }
 
   /** Clearing a saved value removes it from the report, so the farmer confirms first. */
@@ -390,9 +320,20 @@ export default function SoilTestSmartActionDialog({
   }
 
   function reloadAll() {
+    // Values read from an older version of the report: reopen the form with the latest.
+    if (staleReading && view.name === "manual-results")
+      return void reopenResults(view.reportId);
     upload.reset(null);
     home();
     soil.reload();
+  }
+
+  async function reopenResults(reportId: number | undefined) {
+    if (reportId === undefined) return;
+    soil.clearProblem();
+    results.setReady(false);
+    const detail = await soil.openReport(reportId);
+    if (detail) startFrom(detail);
   }
 
   const titles: Record<SoilTestView["name"], string> = {
@@ -406,27 +347,12 @@ export default function SoilTestSmartActionDialog({
       view.name === "manual-results" && view.reportId
         ? t("titles.update")
         : t("titles.manual"),
-    "extraction-progress": t("extraction.title"),
-    "extraction-review": t("review.title"),
-    "extraction-failed": t("failed.title"),
     results: t("titles.results"),
     history: t("titles.history"),
     "report-details": t("titles.details"),
     "report-preview": t("titles.preview"),
   };
-  const compact = [
-    "entry-options",
-    "upload",
-    "extraction-progress",
-    "extraction-failed",
-  ].includes(view.name);
-  // The pages of the report on a reading screen, for View Report.
-  const readingFiles =
-    view.name === "extraction-progress" ||
-    view.name === "extraction-review" ||
-    view.name === "extraction-failed"
-      ? (summaryOf(view.reportId)?.files ?? [])
-      : [];
+  const compact = view.name === "entry-options" || view.name === "upload";
 
   /** A screen that needs a report in full: loading, its error with Retry, or the content. */
   function withReport(
@@ -451,14 +377,14 @@ export default function SoilTestSmartActionDialog({
   }
 
   function body(): ReactNode {
-    if (!data)
+    if (!data || !parameters)
       return soil.loadError ? (
         <CropNotice error>
           {soil.loadError}{" "}
           <button
             type="button"
             className="font-semibold underline"
-            onClick={soil.reload}
+            onClick={soil.retry}
           >
             {tt("retry")}
           </button>
@@ -471,48 +397,27 @@ export default function SoilTestSmartActionDialog({
         const shown = data.displayed_report;
         if (!shown)
           return (
-            <SoilTestNoReport
-              permissions={data.permissions}
-              onUpload={() => startUpload()}
-              onManual={() => void startResults()}
-            />
+            <>
+              {summaryNotice && <CropNotice>{summaryNotice}</CropNotice>}
+              <SoilTestNoReport
+                permissions={data.permissions}
+                onUpload={() => startUpload()}
+                onManual={() => void startResults()}
+              />
+            </>
           );
         return (
           <>
             {data.permissions.read_only_reason && (
               <CropNotice>{data.permissions.read_only_reason}</CropNotice>
             )}
-            {reading.error && <CropNotice error>{reading.error}</CropNotice>}
-            {resultsSaved && onViewSoilReport && (
-              <div
-                role="status"
-                className="border-success-200 bg-success-25 dark:border-success-800 dark:bg-success-950 flex flex-wrap items-center gap-3 rounded-2xl border p-3"
-              >
-                <p className="min-w-0 flex-1 basis-56 text-sm text-gray-700 dark:text-gray-200">
-                  {t("reportUsesResults")}
-                </p>
-                <button
-                  type="button"
-                  onClick={onViewSoilReport}
-                  className={`${cropPrimary} min-h-12`}
-                >
-                  {t("viewUpdatedReport")}
-                  <ArrowRightIcon
-                    aria-hidden="true"
-                    className="size-4 rtl:rotate-180"
-                  />
-                </button>
-              </div>
-            )}
+            {summaryNotice && <CropNotice>{summaryNotice}</CropNotice>}
             <SoilTestReportSummary
               data={data}
-              extractionState={
-                reading.state?.soil_test_id === shown.id ? reading.state : null
-              }
+              parameters={parameters}
               onViewReport={() => showPreview(shown.id, shown.files)}
               onAttach={() => startUpload(shown.id)}
               onAddResults={() => void startResults(shown.id)}
-              onOpenReading={() => void openReading(shown.id)}
             />
           </>
         );
@@ -529,7 +434,6 @@ export default function SoilTestSmartActionDialog({
           <SoilTestUploadForm
             items={upload.items}
             limits={data.upload_limits}
-            ocr={data.ocr}
             attach={view.reportId !== undefined}
             shared={summaryOf(view.reportId)?.is_shared ?? false}
             details={upload.details}
@@ -561,9 +465,11 @@ export default function SoilTestSmartActionDialog({
           );
         return (
           <SoilTestResultsForm
-            parameters={data.parameters}
+            parameters={parameters}
             drafts={results.drafts}
             errors={results.errors}
+            warnings={results.warnings}
+            banner={results.banner}
             formError={results.formError}
             moreOpen={results.moreOpen}
             shared={reportId !== undefined && Boolean(report?.is_shared)}
@@ -573,74 +479,9 @@ export default function SoilTestSmartActionDialog({
           />
         );
       }
-      case "extraction-progress":
-        return (
-          <SoilTestExtractionProgress
-            slow={reading.slow}
-            connectionProblem={reading.connectionProblem}
-          />
-        );
-      case "extraction-failed":
-        return (
-          <SoilTestExtractionFailed
-            message={reading.state?.error_label ?? null}
-          />
-        );
-      case "extraction-review": {
-        const state = reading.state;
-        if (!state) return <SoilTestSkeleton />;
-        const reportId = view.reportId;
-        return (
-          <SoilTestResultsForm
-            mode="review"
-            parameters={data.parameters}
-            drafts={results.drafts}
-            errors={results.errors}
-            formError={results.formError}
-            moreOpen={results.moreOpen}
-            shared={summaryOf(reportId)?.is_shared ?? false}
-            disabled={saving}
-            hints={Object.fromEntries(
-              state.candidates.map((candidate) => [
-                candidate.parameter_code,
-                <SoilTestCandidateHint
-                  key={candidate.parameter_code}
-                  candidate={candidate}
-                />,
-              ]),
-            )}
-            beforeFields={
-              <SoilTestReviewIntro
-                parameters={data.parameters}
-                notReported={state.not_reported}
-                warnings={state.warnings}
-                canViewOriginal={readingFiles.length > 0}
-                disabled={saving}
-                onViewOriginal={() => showPreview(reportId, readingFiles)}
-              />
-            }
-            afterFields={
-              <SoilTestReviewDetails
-                details={details.details}
-                fromReport={details.fromReport}
-                open={details.open}
-                errors={details.errors}
-                disabled={saving}
-                onToggle={details.toggle}
-                onChange={details.setDetails}
-              />
-            }
-            onChange={results.change}
-            onToggleMore={results.toggleMore}
-          />
-        );
-      }
       case "results":
         return withReport(view.reportId, (detail) => (
-          <SoilTestResults
-            parameters={data.parameters}
-            results={detail.results}
-          />
+          <SoilTestResults parameters={parameters} results={detail.results} />
         ));
       case "report-details":
         return withReport(view.reportId, (detail) => (
@@ -651,10 +492,7 @@ export default function SoilTestSmartActionDialog({
               onViewReport={() => showPreview(detail.id, detail.files)}
               onAttach={() => startUpload(detail.id)}
             />
-            <SoilTestResults
-              parameters={data.parameters}
-              results={detail.results}
-            />
+            <SoilTestResults parameters={parameters} results={detail.results} />
           </>
         ));
       case "history":
@@ -712,7 +550,7 @@ export default function SoilTestSmartActionDialog({
   );
 
   function footerButtons(): ReactNode {
-    if (!data)
+    if (!data || !parameters)
       return (
         <button
           type="button"
@@ -854,101 +692,6 @@ export default function SoilTestSmartActionDialog({
           </div>
         );
       }
-      case "extraction-progress":
-        return (
-          <div className="flex w-full items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className={`${cropButton} ${footerButton}`}
-            >
-              {tt("close")}
-            </button>
-            {readingFiles.length > 0 && (
-              <button
-                type="button"
-                onClick={() => showPreview(view.reportId, readingFiles)}
-                className={`${cropButton} ${footerButton}`}
-              >
-                <EyeIcon aria-hidden="true" className="size-4" />
-                {t("viewReport")}
-              </button>
-            )}
-          </div>
-        );
-      case "extraction-failed": {
-        const state = reading.state;
-        return (
-          <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className={`${cropButton} ${footerButton}`}
-            >
-              {tt("close")}
-            </button>
-            <div className="flex flex-wrap gap-3 max-sm:w-full">
-              {readingFiles.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => showPreview(view.reportId, readingFiles)}
-                  className={`${cropButton} ${footerButton}`}
-                >
-                  <EyeIcon aria-hidden="true" className="size-4" />
-                  {t("viewReport")}
-                </button>
-              )}
-              {data.permissions.can_edit_results && (
-                <button
-                  type="button"
-                  disabled={reading.busy}
-                  onClick={() => void startResults(view.reportId)}
-                  className={`${cropButton} ${footerButton}`}
-                >
-                  <PencilIcon aria-hidden="true" className="size-4" />
-                  {t("failed.enterManually")}
-                </button>
-              )}
-              {state?.can_retry && (
-                <button
-                  type="button"
-                  disabled={reading.busy}
-                  onClick={() => void retryReading(view.reportId)}
-                  className={`${cropPrimary} ${footerButton}`}
-                >
-                  {t("failed.tryAgain")}
-                </button>
-              )}
-            </div>
-          </div>
-        );
-      }
-      case "extraction-review":
-        return (
-          <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            {checkLine}
-            {backButton(() => leaveForm(leaveReading))}
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => leaveForm(leaveReading)}
-              className="text-success-700 dark:text-success-300 min-h-11 px-2 font-semibold underline max-sm:order-last max-sm:w-full"
-            >
-              {t("skipForNow")}
-            </button>
-            <button
-              type="button"
-              disabled={
-                saving || !reading.state?.can_confirm || results.filled === 0
-              }
-              onClick={() => void confirmReview()}
-              className={`${cropPrimary} ${footerButton}`}
-            >
-              {saving ? t("saving") : t("confirmAndSave")}
-              <CheckLineIcon aria-hidden="true" className="size-4" />
-            </button>
-          </div>
-        );
       case "results":
       case "report-details": {
         const detail = report?.id === view.reportId ? report : null;
@@ -1001,16 +744,10 @@ export default function SoilTestSmartActionDialog({
   const uploadStopped =
     view.name === "upload" &&
     upload.items.some((item) => item.status === "done");
-  // A 409 on the review reloads its reading (after asking, if values were changed).
-  const reloadProblem =
-    view.name === "extraction-review"
-      ? () => leaveForm(() => void openReading(view.reportId))
-      : reloadAll;
   const removedLabels = results.review.removed
     .map(
       (code) =>
-        data?.parameters.find((parameter) => parameter.code === code)?.label ??
-        code,
+        parameters?.find((parameter) => parameter.code === code)?.label ?? code,
     )
     .join(", ");
 
@@ -1034,7 +771,7 @@ export default function SoilTestSmartActionDialog({
         />
       }
       size={compact ? "lg" : "xl"}
-      busy={saving}
+      busy={saving || reading}
       focusKey={view.name}
       onClose={() => leaveForm(onClose)}
       footer={
@@ -1048,7 +785,7 @@ export default function SoilTestSmartActionDialog({
                   <button
                     type="button"
                     className="font-semibold underline"
-                    onClick={reloadProblem}
+                    onClick={reloadAll}
                   >
                     {t("reload")}
                   </button>
@@ -1060,16 +797,17 @@ export default function SoilTestSmartActionDialog({
               </CropNotice>
             </div>
           )}
-          {reading.error && (
-            <div className="w-full">
-              <CropNotice error>{reading.error}</CropNotice>
-            </div>
-          )}
           {footerButtons()}
         </>
       }
     >
       {body()}
+      {reading && (
+        <TimelineGeneratingLoader
+          title={t("readingReport")}
+          description={t("readingReportOther")}
+        />
+      )}
       {pendingLeave && (
         <CropConfirmDialog
           title={t("discardTitle")}

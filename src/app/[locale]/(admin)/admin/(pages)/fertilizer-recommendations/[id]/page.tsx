@@ -1,9 +1,8 @@
 import { Suspense } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import SuspenseFallback from "@/components/admin/common/SuspenseFallback";
-
 import FertilizerRecommendationHeader from "../_components/FertilizerRecommendationHeader";
-import FertilizerRecommendationEditor from "../_components/FertilizerRecommendationEditor";
+import FertilizerRecommendationView from "../_components/FertilizerRecommendationView";
 
 export const instant = false;
 export default async function Page({
@@ -20,7 +19,7 @@ export default async function Page({
       <Suspense
         fallback={<SuspenseFallback variant="page" title={t("loading")} />}
       >
-        <FertilizerRecommendationEditor id={id} viewOnly />
+        <FertilizerRecommendationView id={id} />
       </Suspense>
     </>
   );

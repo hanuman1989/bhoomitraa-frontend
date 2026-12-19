@@ -7,7 +7,6 @@ import type {
   SoilTestStandardOptions,
   SoilTestStandardPayload,
   SoilTestStandardsResponse,
-  StandardImpact,
 } from "@/types/admin/soilTestStandard";
 
 const endpoint = "/admin/soil-test-standards";
@@ -28,9 +27,6 @@ export const soilTestStandardsAPI = {
       method: "PUT",
       data,
     }),
-  /** The recommendations that use the standard; read before a change. */
-  impact: (id: number) =>
-    apiRequest<ApiResponse<StandardImpact>>(`${endpoint}/${id}/impact`),
   delete: (id: number) =>
     apiRequest<ApiResponse<null>>(`${endpoint}/${id}`, { method: "DELETE" }),
   /** verify, unverify, activate or deactivate; none takes a body. */

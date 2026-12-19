@@ -1,3 +1,5 @@
+Removed on 15 Dec 2026; kept as reference for the rebuild.
+
 # Soil Health Report v3 — backend changes the frontend is waiting for
 
 Status on 2026-12-09, after the frontend corrections. The frontend never fills these gaps by itself: where a value is missing it shows the API's own "not available" text, or nothing. Contract: [BACKEND_SOIL_REPORT_IMPLEMENTATION.md](BACKEND_SOIL_REPORT_IMPLEMENTATION.md) §13.

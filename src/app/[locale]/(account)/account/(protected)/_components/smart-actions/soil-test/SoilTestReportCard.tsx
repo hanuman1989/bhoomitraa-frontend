@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
   CalenderIcon,
-  CheckCircleIcon,
   EyeIcon,
   FileIcon,
   FlaskConicalIcon,
@@ -40,8 +39,7 @@ function Fact({
 /**
  * One report's card: where it came from, its test date (or when it was saved),
  * the area and the lab, with View Report when it has files, or Attach Report
- * when it has none and the farmer may add one. Values the farmer checked after
- * a reading carry the API's "Checked by you" label beside the source.
+ * when it has none and the farmer may add one.
  */
 export default function SoilTestReportCard({
   report,
@@ -69,12 +67,6 @@ export default function SoilTestReportCard({
           <p className="text-sm text-gray-600 dark:text-gray-300">
             {report.other_source_label}
           </p>
-          {report.confirmation_label && (
-            <p className="bg-success-50 text-success-800 dark:bg-success-950 dark:text-success-200 mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold">
-              <CheckCircleIcon aria-hidden="true" className="size-4" />
-              {report.confirmation_label}
-            </p>
-          )}
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <Fact

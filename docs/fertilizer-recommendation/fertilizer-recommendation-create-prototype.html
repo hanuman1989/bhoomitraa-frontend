@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create Fertilizer Recommendation prototype</title>
+<meta name="claude:search" content="Clickable prototype of an admin form that creates a fertilizer recommendation for one crop. The admin picks crop and applicability, adds nutrients by group, and enters a General quantity and soil-test level quantities in kg per hectare. A live summary shows coverage, and saving previews the rows that would be stored. Styled like a TailAdmin dashboard form.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F2F4F7,#0C111D);--card:light-dark(#fff,#161B26);--ink:light-dark(#1D2939,#F2F4F7);--soft:light-dark(#475467,#98A2B3);--mute:light-dark(#667085,#85888E);--line:light-dark(#E4E7EC,#333741);--field:light-dark(#D0D5DD,#475467);--sub:light-dark(#F9FAFB,#1F242F);--brand:#465FFF;--brandbg:light-dark(#EEF4FF,#1D2453);--ok:light-dark(#067647,#47CD89);--okbg:light-dark(#ECFDF3,#053321);--warn:light-dark(#B54708,#FDB022);--warnbg:light-dark(#FFFAEB,#4E1D09);--bad:light-dark(#B42318,#F97066);--badbg:light-dark(#FEF3F2,#55160C);--info:light-dark(#175CD3,#84CAFF);--infobg:light-dark(#EFF8FF,#102A56)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #84ADFF;outline-offset:2px}
+a{color:var(--brand)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1360px;margin:0 auto;padding:24px 16px 64px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--brandbg);border-radius:12px;padding:10px 14px;font-size:14px}
+.bar div{display:flex;gap:8px;flex-wrap:wrap}
+h1{margin:20px 0 0;font-size:32px;line-height:1.1;font-weight:700}
+.lead{margin:8px 0 0;color:var(--soft)}
+.crumb{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:14px;color:var(--mute)}
+.grid{display:flex;flex-wrap:wrap;gap:24px;margin-top:24px;align-items:flex-start}
+.main{flex:999 1 620px;display:flex;flex-direction:column;gap:24px}
+.side{flex:1 1 300px;position:sticky;top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.card>h2,.hd{margin:0;padding:18px 24px;font-size:18px;font-weight:600;border-bottom:1px solid var(--line)}
+.bd{padding:24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}
+.lbl{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
+.req{color:#F04438}
+.inp{width:100%;height:44px;border:1px solid var(--field);border-radius:8px;padding:0 14px;font-size:16px;background:var(--card)}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.box{border:1px solid var(--line);border-radius:12px;padding:16px}
+.box b{font-size:15px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px}
+.p-ok{background:var(--okbg);color:var(--ok)}.p-warn{background:var(--warnbg);color:var(--warn)}.p-bad{background:var(--badbg);color:var(--bad)}.p-none{background:var(--sub);color:var(--soft)}
+.radios{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.radios label{border:1px solid var(--field);border-radius:10px;padding:10px 12px;font-weight:600;display:flex;gap:8px;align-items:center;min-height:44px}
+.radios label:has(input:checked){border:1.5px solid var(--brand);background:var(--brandbg)}
+.ticks{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ticks label{display:flex;gap:6px;align-items:center;border:1px solid var(--field);border-radius:999px;padding:6px 12px;font-size:14px;min-height:36px}
+.ticks label:has(input:checked){border-color:var(--brand);background:var(--brandbg)}
+.err{color:var(--bad);font-size:13px;margin:6px 0 0}
+.btn{height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--field);background:var(--card);font-weight:500}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.btn.out{border-color:var(--brand);color:var(--brand);font-weight:600;height:40px}
+.btn.sm{height:36px;padding:0 12px;font-size:14px}
+.link{border:0;background:none;color:var(--bad);font-size:14px;padding:8px}
+</style>
+<div class="wrap">
+<div class="bar"><span><b>Prototype</b> · sample data; the real nutrients, levels and statuses come from the API</span><div><button class="btn sm" id="m-create" type="button">New form</button><button class="btn sm" id="m-edit" type="button">Edit example</button></div></div>
+<h1 id="title">Create Fertilizer Recommendation</h1>
+<p class="lead">Nutrient quantities for one crop, in kg per hectare. Soil-test levels come from each nutrient's linked soil test standard.</p>
+<nav class="crumb" aria-label="Breadcrumb"><a href="#">Home</a><span>›</span><a href="#">Fertilizers Manager</a><span>›</span><a href="#">Fertilizer Recommendations</a><span>›</span><span id="crumb-last" style="color:var(--ink);font-weight:500">Create</span></nav>
+
+<div class="grid">
+<form class="main" id="form" novalidate>
+
+<section class="card" aria-labelledby="h-basic">
+<h2 id="h-basic">Basic Information</h2>
+<div class="bd">
+<div><label class="lbl" for="crop">Crop <span class="req">*</span></label><select id="crop" class="inp"></select><p class="err" id="e-crop" hidden>Choose a crop.</p></div>
+<div><label class="lbl" for="irr">Irrigation Condition</label><select id="irr" class="inp"></select></div>
+</div>
+</section>
+
+<section class="card" aria-labelledby="h-app">
+<h2 id="h-app">Applicability</h2>
+<div class="bd">
+<div class="box">
+<b>Varieties</b>
+<div class="radios" role="radiogroup" aria-label="Varieties"><label><input type="radio" name="vs" id="vs-all" value="all" checked> All varieties</label><label><input type="radio" name="vs" id="vs-spec" value="specific"> Specific</label></div>
+<div class="ticks" id="vars" hidden></div><p class="err" id="e-vars" hidden>Pick at least one variety.</p>
+</div>
+<div class="box">
+<b>Seasons</b>
+<div class="radios" role="radiogroup" aria-label="Seasons"><label><input type="radio" name="ss" id="ss-all" value="all" checked> All seasons</label><label><input type="radio" name="ss" id="ss-spec" value="specific"> Specific</label></div>
+<div class="ticks" id="seas" hidden></div><p class="err" id="e-seas" hidden>Pick at least one season.</p>
+</div>
+<div class="box">
+<b>Regions</b>
+<div class="radios" role="radiogroup" aria-label="Regions"><label><input type="radio" name="rs" id="rs-all" value="all" checked> All India</label><label><input type="radio" name="rs" id="rs-spec" value="specific"> Specific states</label></div>
+<div class="ticks" id="states" hidden></div><p class="err" id="e-states" hidden>Pick at least one state.</p>
+<p class="hint">All India removes the region restriction only; it does not prove the guidance fits everywhere.</p>
+</div>
+<div class="box"><label class="lbl" for="src">Knowledge Source <span style="font-weight:400;color:var(--mute)">(optional)</span></label><select id="src" class="inp"></select><p class="hint">The publication or guide these quantities come from.</p></div>
+</div>
+</section>
+
+<style>
+.nhd{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.nhd h2{margin:0;font-size:18px;font-weight:600}
+.nbd{padding:24px;display:flex;flex-direction:column;gap:20px}
+.chips{display:flex;flex-direction:column;gap:10px}
+.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.crow>span{width:120px;font-size:13px;font-weight:600;color:var(--soft)}
+.chip{border-radius:999px;font-size:13px;padding:6px 12px;min-height:34px;border:1px dashed #98A2B3;background:var(--card)}
+.chip.on{background:var(--brand);border:1px solid var(--brand);color:#fff}
+.ncard{border:1px solid var(--field);border-radius:14px;padding:20px;scroll-margin-top:24px}
+.ncard.bad{border-color:#FDA29B}
+.nt{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.nt>div{display:flex;gap:12px;align-items:center}
+.sym{width:38px;height:38px;border-radius:50%;border:2px solid #12B76A;color:var(--ok);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
+.nt p{margin:0}
+.nm{font-size:16px;font-weight:600}
+.qty{display:flex;align-items:center;border:1px solid var(--field);border-radius:8px;background:var(--card);height:44px;overflow:hidden}
+.qty:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px #D1E0FF66}
+.qty.bad{border-color:#F04438}
+.qty input{flex:1;border:0;height:100%;padding:0 12px;font-size:16px;background:transparent;outline:0}
+.qty span{padding:0 10px;font-size:13px;color:var(--soft);background:var(--sub);height:100%;display:flex;align-items:center;border-left:1px solid var(--line)}
+.gen{margin-top:16px;max-width:320px}
+.lv{margin-top:16px;background:var(--sub);border:1px solid var(--line);border-radius:12px;padding:16px}
+.lvh{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.lvh p{margin:0}
+.lvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:14px;margin-top:12px}
+.lvg label{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:500;margin-bottom:6px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.rng{font-weight:400;color:var(--mute)}
+.note{margin-top:16px;background:var(--infobg);border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center;color:var(--info);font-size:14px}
+.stale{margin-top:12px;background:var(--badbg);border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--bad);font-size:14px}
+.addrow{height:52px;border:1.5px dashed #98A2B3;background:var(--sub);border-radius:14px;font-weight:600;font-size:15px}
+.empty{padding:28px;text-align:center;color:var(--mute);border:1px dashed var(--field);border-radius:14px}
+</style>
+<section class="card" aria-labelledby="h-nut">
+<div class="nhd"><div><h2 id="h-nut">Nutrient Recommendations</h2><p class="hint" style="margin-top:4px">All quantities are kg per hectare. Leave a level empty to use the General quantity; 0 means not needed.</p></div><button type="button" class="btn out" id="add-top">+ Add Nutrient</button></div>
+<div class="nbd">
+<div class="chips" id="chips"></div>
+<p class="err" id="e-nut" hidden>Add at least one nutrient.</p>
+<div id="cards" style="display:flex;flex-direction:column;gap:20px"></div>
+<button type="button" class="addrow" id="add-bottom"></button>
+</div>
+</section>
+
+<section class="card" aria-labelledby="h-pub">
+<h2 id="h-pub">Publication</h2>
+<div class="bd">
+<label style="display:flex;gap:12px;align-items:flex-start;color:var(--mute)"><input type="checkbox" id="pub-v" disabled> <span><span style="display:block;font-weight:600;color:var(--soft)">Verified</span>Set from the list after saving.</span></label>
+<label style="display:flex;gap:12px;align-items:flex-start;color:var(--mute)"><input type="checkbox" id="pub-a" disabled> <span><span style="display:block;font-weight:600;color:var(--soft)">Active</span>Needs a verified recommendation.</span></label>
+</div>
+<p class="hint" id="pub-note" style="padding:0 24px 20px;margin:0">Changing crop, applicability or any quantity later resets Verified and Active.</p>
+</section>
+
+<div style="display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap">
+<button type="button" class="btn" id="cancel">Cancel</button>
+<button type="submit" class="btn pri" id="save">Save Recommendation</button>
+</div>
+</form>
+
+<style>
+.side dl{margin:0;padding:8px 24px;font-size:14px}
+.side dl div{padding:10px 0;border-bottom:1px solid var(--line)}
+.side dt{color:var(--mute)}.side dd{margin:2px 0 0;font-weight:600}
+.cov{padding:12px 24px 16px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.cov div{display:flex;justify-content:space-between;gap:8px}
+</style>
+<aside class="card side" aria-labelledby="h-sum">
+<h2 id="h-sum" class="hd">Summary</h2>
+<dl id="sum"></dl>
+<div class="cov"><b>Coverage <span style="font-weight:400;color:var(--mute)">(kg/ha)</span></b><div id="cov" style="display:flex;flex-direction:column;gap:8px"></div></div>
+<p style="margin:0 24px 24px;background:var(--brandbg);color:var(--brand);border-radius:10px;padding:12px;font-size:13px">Coverage shows what is filled in. It is not a scientific approval.</p>
+</aside>
+</div>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 32px);background:var(--card);color:var(--ink);box-shadow:0 12px 32px rgba(16,24,40,.25)}
+dialog::backdrop{background:rgba(16,24,40,.5)}
+.dh{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.dh h2{margin:0;font-size:18px}
+.db{padding:16px 20px;display:flex;flex-direction:column;gap:14px;overflow:auto;max-height:calc(100vh - 200px)}
+.db h3{margin:0 0 6px;font-size:13px;color:var(--soft)}
+.opt{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;min-height:44px}
+.opt:has(input:checked:not(:disabled)){border-color:var(--brand);background:var(--brandbg)}
+.opt.done{background:var(--sub);color:var(--mute)}
+.opt p{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+.rows{width:100%;border-collapse:collapse;font-size:14px}
+.rows th,.rows td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+</style>
+<dialog id="dlg" aria-labelledby="dlg-t">
+<div class="dh"><h2 id="dlg-t">Add nutrients</h2><button type="button" class="link" style="color:var(--mute);font-size:22px;width:44px;height:44px" id="dlg-x" aria-label="Close">×</button></div>
+<div class="db"><div><label class="lbl" for="q">Search</label><input id="q" class="inp" placeholder="Nutrient name or symbol" autocomplete="off"></div><div id="opts"></div></div>
+<div class="df"><span id="sel-n" style="font-size:14px;color:var(--soft)">0 selected</span><div style="display:flex;gap:10px"><button type="button" class="btn" id="dlg-c">Cancel</button><button type="button" class="btn pri" id="dlg-ok" disabled>Add nutrients</button></div></div>
+</dialog>
+
+<dialog id="out" aria-labelledby="out-t" style="width:min(720px,calc(100vw - 24px))">
+<div class="dh"><h2 id="out-t">Saved (prototype)</h2><button type="button" class="link" style="color:var(--mute);font-size:22px;width:44px;height:44px" id="out-x" aria-label="Close">×</button></div>
+<div class="db"><p style="margin:0" id="out-p"></p><div style="overflow-x:auto"><table class="rows"><thead><tr><th>nutrient_code</th><th>soil_status</th><th>recommended_quantity</th><th>unit</th></tr></thead><tbody id="out-rows"></tbody></table></div><p class="hint">Rows of fertilizer_recommendation_nutrients. The request shape follows the backend API.</p></div>
+</dialog>
+</div>
+
+<script>
+{
+const LIGHT={red:'#F04438',amber:'#F79009',green:'#12B76A'};
+const lv3=(a,b)=>[{code:'low',label:'Low',light:'red',range_label:'< '+a},{code:'medium',label:'Medium',light:'amber',range_label:a+'–'+b},{code:'high',label:'High',light:'green',range_label:'> '+b}];
+const NO_STD='No active soil test standard. Only the General quantity is used.';
+const NO_PARAM='No soil test parameter. Only the General quantity is used.';
+const N=[
+['N','Nitrogen (N)','primary','Primary',{line:'Nitrogen (N) · Alkaline KMnO₄ · kg/ha · All India',levels:lv3(280,560)}],
+['P2O5','Phosphate (P₂O₅)','primary','Primary',NO_STD],
+['K2O','Potash (K₂O)','primary','Primary',{line:'Potassium (K) · NH₄OAc · kg/ha · All India',levels:lv3(120,280)}],
+['S','Sulphur (S)','secondary','Secondary',NO_STD],
+['Ca','Calcium (Ca)','secondary','Secondary',NO_PARAM],
+['Mg','Magnesium (Mg)','secondary','Secondary',NO_PARAM],
+['Zn','Zinc (Zn)','micronutrient','Micronutrient',{line:'Zinc (Zn) · DTPA · mg/kg · All India',levels:[['acute_deficient','Acute def.','red','< 0.3'],['deficient','Deficient','red','0.3–0.6'],['latent_deficient','Latent def.','amber','0.6–0.9'],['marginal','Marginal','amber','0.9–1.2'],['adequate','Adequate','green','1.2–2.5'],['high','High','green','> 2.5']].map(([code,label,light,range_label])=>({code,label,light,range_label}))}],
+['Fe','Iron (Fe)','micronutrient','Micronutrient',NO_STD],
+['Mn','Manganese (Mn)','micronutrient','Micronutrient',NO_STD],
+['Cu','Copper (Cu)','micronutrient','Micronutrient',NO_STD],
+['B','Boron (B)','micronutrient','Micronutrient',NO_STD],
+['Mo','Molybdenum (Mo)','micronutrient','Micronutrient',NO_PARAM],
+['Cl','Chlorine (Cl)','micronutrient','Micronutrient',NO_PARAM],
+['Ni','Nickel (Ni)','micronutrient','Micronutrient',NO_PARAM]
+].map(([code,label,group,group_label,st])=>({code,label,group,group_label,soil_test:typeof st==='string'?{available:false,reason:st}:{available:true,...st}}));
+const BY=Object.fromEntries(N.map(n=>[n.code,n]));
+const GROUPS=[...new Map(N.map(n=>[n.group,n.group_label]))];
+const CROPS=['','Wheat','Rice','Mustard'],IRR=['Irrigated','Rainfed'],VARS=['HD 2967','PBW 343','DBW 187'],SEAS=['Rabi','Kharif','Zaid'],STATES=['Rajasthan','Punjab','Haryana','Uttar Pradesh','Madhya Pradesh'],SRC=['','ICAR fertilizer guide (sample)','State agriculture university package (sample)'];
+
+const blank=()=>({mode:'create',crop:'',irr:'Irrigated',vs:'all',vars:[],ss:'all',seas:[],rs:'all',states:[],src:'',items:[],tried:false,changed:false});
+const editEx=()=>({mode:'edit',crop:'Wheat',irr:'Irrigated',vs:'all',vars:[],ss:'specific',seas:['Rabi'],rs:'specific',states:['Rajasthan','Punjab'],src:SRC[1],tried:false,changed:false,items:[
+{code:'N',general:'120',levels:{low:'150',medium:'120',high:'90'},stale:[]},
+{code:'P2O5',general:'60',levels:{},stale:[]},
+{code:'K2O',general:'40',levels:{low:'60',medium:'40'},stale:[{code:'very_high',label:'Very high',qty:'20'}]}]});
+let S=window.claude?.hot?.data?.mode?window.claude.hot.data:blank();
+window.claude?.hot?.snapshot?.(()=>S);
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const has=c=>S.items.some(i=>i.code===c);
+const ordered=()=>N.filter(n=>has(n.code)).map(n=>S.items.find(i=>i.code===n.code));
+const blankQ=v=>v===''||v==null;
+const okQ=v=>!blankQ(v)&&/^\d+(\.\d{1,4})?$/.test(String(v).trim());
+
+function coverage(it){
+ const n=BY[it.code];
+ if(blankQ(it.general))return['Quantity missing','p-bad'];
+ if(!n.soil_test.available)return['General only','p-none'];
+ const t=n.soil_test.levels.length,f=n.soil_test.levels.filter(l=>!blankQ(it.levels[l.code])).length;
+ return['General + '+f+'/'+t,f===t?'p-ok':f?'p-warn':'p-none'];
+}
+
+function fillSelect(id,list,val,empty){ $(id).innerHTML=list.map(v=>'<option value="'+esc(v)+'"'+(v===val?' selected':'')+'>'+esc(v||empty)+'</option>').join(''); }
+function ticks(id,list,sel,name){ $(id).innerHTML=list.map(v=>'<label><input type="checkbox" data-t="'+name+'" value="'+esc(v)+'"'+(sel.includes(v)?' checked':'')+'> '+esc(v)+'</label>').join(''); }
+
+function renderStatic(){
+ fillSelect('crop',CROPS,S.crop,'Select a crop');fillSelect('irr',IRR,S.irr);fillSelect('src',SRC,S.src,'None');
+ ticks('vars',VARS,S.vars,'vars');ticks('seas',SEAS,S.seas,'seas');ticks('states',STATES,S.states,'states');
+ for(const [k,p] of [['vs','vs'],['ss','ss'],['rs','rs']]) $(p+'-'+(S[k]==='all'?'all':'spec')).checked=true;
+}
+
+function render(){
+ const e=S.mode==='edit';
+ $('title').textContent=e?'Edit Fertilizer Recommendation':'Create Fertilizer Recommendation';
+ $('crumb-last').textContent=e?'Edit':'Create';
+ $('vars').hidden=S.vs==='all';$('seas').hidden=S.ss==='all';$('states').hidden=S.rs==='all';
+ $('pub-v').checked=$('pub-a').checked=e&&!S.changed;
+ $('pub-note').textContent=e&&S.changed?'You changed this recommendation. Saving resets Verified and Active.':'Changing crop, applicability or any quantity later resets Verified and Active.';
+ $('pub-note').style.color=e&&S.changed?'var(--warn)':'';
+ $('chips').innerHTML=GROUPS.map(([g,gl])=>'<div class="crow"><span>'+esc(gl)+'</span>'+N.filter(n=>n.group===g).map(n=>has(n.code)?'<button type="button" class="chip on" data-go="'+n.code+'" aria-label="'+esc(n.label)+' added, go to card">✓ '+esc(sym(n))+'</button>':'<button type="button" class="chip" data-add="'+n.code+'" aria-label="Add '+esc(n.label)+'">+ '+esc(sym(n))+'</button>').join('')+'</div>').join('');
+ const items=ordered();
+ $('cards').innerHTML=items.length?items.map(card).join(''):'<p class="empty">No nutrients yet. Add the nutrients this crop needs.</p>';
+ const left=N.length-S.items.length;
+ $('add-top').hidden=$('add-bottom').hidden=!left;
+ $('add-bottom').innerHTML='+ Add Nutrient <span style="font-weight:400;color:var(--mute)">· '+left+' more available</span>';
+ $('e-nut').hidden=!(S.tried&&!items.length);
+ $('e-crop').hidden=!(S.tried&&!S.crop);
+ $('e-vars').hidden=!(S.tried&&S.vs!=='all'&&!S.vars.length);
+ $('e-seas').hidden=!(S.tried&&S.ss!=='all'&&!S.seas.length);
+ $('e-states').hidden=!(S.tried&&S.rs!=='all'&&!S.states.length);
+ summary();
+}
+const sym=n=>n.label.match(/\(([^)]+)\)$/)?.[1]||n.code;
+
+function card(it){
+ const n=BY[it.code],[c,cls]=coverage(it),bad=S.tried&&!okQ(it.general),st=n.soil_test;
+ let h='<article class="ncard'+(bad?' bad':'')+'" id="card-'+n.code+'"><div class="nt"><div><span class="sym" aria-hidden="true">'+esc(n.code.match(/^[A-Z][a-z]?/)[0])+'</span><div><p class="nm">'+esc(n.label)+'</p><p class="hint" style="margin:0">'+esc(n.group_label)+'</p></div></div><div><span class="pill '+cls+'">'+c+'</span><button type="button" class="link" data-rm="'+n.code+'">Remove</button></div></div>';
+ h+='<div class="gen"><label class="lbl" for="g-'+n.code+'">General quantity <span class="req">*</span></label><div class="qty'+(bad?' bad':'')+'"><input id="g-'+n.code+'" inputmode="decimal" data-g="'+n.code+'" value="'+esc(it.general)+'"'+(bad?' aria-invalid="true"':'')+'><span>kg/ha</span></div>'+(bad?'<p class="err">'+(blankQ(it.general)?'Enter the General quantity, or remove this nutrient.':'Use a number with up to 4 decimals.')+'</p>':'')+'</div>';
+ if(st.available){
+  h+='<div class="lv"><div class="lvh"><p style="font-size:14px;font-weight:600">Soil test levels</p><p class="hint" style="margin:0">'+esc(st.line)+' · <span style="color:var(--ok);font-weight:600">Verified</span></p></div><div class="lvg">'+st.levels.map(l=>{const v=it.levels[l.code]??'',b=S.tried&&!blankQ(v)&&!okQ(v);return'<div><label for="l-'+n.code+'-'+l.code+'"><span class="dot" style="background:'+LIGHT[l.light]+'"></span>'+esc(l.label)+' <span class="rng">'+esc(l.range_label)+'</span></label><div class="qty'+(b?' bad':'')+'"><input id="l-'+n.code+'-'+l.code+'" inputmode="decimal" data-l="'+n.code+'" data-lv="'+l.code+'" value="'+esc(v)+'" placeholder="'+(blankQ(it.general)?'Uses General':'Uses General ('+esc(it.general)+')')+'"><span>kg/ha</span></div></div>'}).join('')+'</div></div>';
+ }else{
+  h+='<div class="note"><span>'+esc(st.reason.replace('standard.','standard for '+sym(n)+'.'))+'</span>'+(st.reason===NO_STD?'<a href="#">Open Soil Test Standards</a>':'')+'</div>';
+ }
+ h+=it.stale.map(s=>'<div class="stale"><span>'+esc(s.label)+': '+esc(s.qty)+' kg/ha. This level is no longer in the standard.</span><button type="button" class="btn sm" data-stale="'+n.code+'|'+s.code+'" style="color:var(--bad);border-color:#FDA29B">Remove row</button></div>').join('');
+ return h+'</article>';
+}
+
+function summary(){
+ const scope=(m,l,all)=>m==='all'?all:(l.length?l.join(', '):'None picked');
+ $('sum').innerHTML=[['Crop',S.crop||'Not chosen'],['Varieties',scope(S.vs,S.vars,'All')],['Seasons',scope(S.ss,S.seas,'All')],['Regions',scope(S.rs,S.states,'All India')],['Irrigation',S.irr],['Knowledge source',S.src||'None']].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('');
+ const items=ordered();
+ $('cov').innerHTML=items.length?items.map(it=>{const[c,cls]=coverage(it);return'<div><span>'+esc(sym(BY[it.code]))+'</span><span class="pill '+cls+'">'+c+'</span></div>'}).join(''):'<span style="color:var(--mute)">No nutrients yet</span>';
+}
+
+function addCodes(codes){
+ if(!codes.length)return;
+ codes.forEach(c=>S.items.push({code:c,general:'',levels:{},stale:[]}));
+ S.changed=true;render();
+ const first=N.find(n=>codes.includes(n.code)).code;
+ const el=$('card-'+first);el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+ $('g-'+first).focus({preventScroll:true});
+}
+
+let picked=new Set(),opener=null;
+function openDlg(btn){opener=btn;picked=new Set();$('q').value='';opts();$('dlg').showModal();$('q').focus();}
+function opts(){
+ const q=$('q').value.trim().toLowerCase();
+ $('opts').innerHTML=GROUPS.map(([g,gl])=>{const list=N.filter(n=>n.group===g&&(!q||n.label.toLowerCase().includes(q)||n.code.toLowerCase().includes(q)));return list.length?'<h3>'+esc(gl)+'</h3>'+list.map(n=>{const d=has(n.code);return'<label class="opt'+(d?' done':'')+'"><input type="checkbox" data-pick="'+n.code+'"'+(d||picked.has(n.code)?' checked':'')+(d?' disabled':'')+'><div style="flex:1"><b style="font-weight:'+(d?400:600)+'">'+esc(n.label)+'</b>'+(d?'':'<p>'+(n.soil_test.available?n.soil_test.levels.length+' levels':esc(n.soil_test.reason))+'</p>')+'</div>'+(d?'<span style="font-size:12px;font-weight:600">Added</span>':'')+'</label>'}).join(''):''}).join('')||'<p class="hint">No nutrient matches.</p>';
+ $('sel-n').textContent=picked.size+' selected';
+ $('dlg-ok').disabled=!picked.size;
+ $('dlg-ok').textContent=picked.size?'Add '+picked.size+' nutrient'+(picked.size>1?'s':''):'Add nutrients';
+}
+const closeDlg=()=>{$('dlg').close();opener?.isConnected&&opener.focus();};
+
+$('add-top').onclick=e=>openDlg(e.currentTarget);
+$('add-bottom').onclick=e=>openDlg(e.currentTarget);
+$('q').oninput=opts;
+$('opts').onchange=e=>{const c=e.target.dataset.pick;if(c){e.target.checked?picked.add(c):picked.delete(c);opts();}};
+$('dlg-c').onclick=closeDlg;$('dlg-x').onclick=closeDlg;
+$('dlg-ok').onclick=()=>{const c=[...picked];$('dlg').close();addCodes(c);};
+$('out-x').onclick=()=>$('out').close();
+
+$('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.add)addCodes([b.dataset.add]);else{$('card-'+b.dataset.go).scrollIntoView({block:'start'});$('g-'+b.dataset.go).focus({preventScroll:true});}};
+$('cards').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.rm){S.items=S.items.filter(i=>i.code!==b.dataset.rm);S.changed=true;render();$('add-top').focus();}
+ if(b.dataset.stale){const[c,l]=b.dataset.stale.split('|');const it=S.items.find(i=>i.code===c);it.stale=it.stale.filter(s=>s.code!==l);render();}
+};
+$('cards').oninput=e=>{const t=e.target,d=t.dataset;
+ if(d.g){S.items.find(i=>i.code===d.g).general=t.value.trim();}
+ else if(d.l){const it=S.items.find(i=>i.code===d.l);it.levels[d.lv]=t.value.trim();}
+ else return;
+ S.changed=true;
+ const it=S.items.find(i=>i.code===(d.g||d.l)),card=t.closest('.ncard'),[c,cls]=coverage(it);
+ card.querySelector('.pill').className='pill '+cls;card.querySelector('.pill').textContent=c;
+ if(d.g)card.querySelectorAll('[data-l]').forEach(x=>x.placeholder=blankQ(it.general)?'Uses General':'Uses General ('+it.general+')');
+ summary();$('pub-v').checked=$('pub-a').checked=false;
+ if(S.mode==='edit'){$('pub-note').textContent='You changed this recommendation. Saving resets Verified and Active.';$('pub-note').style.color='var(--warn)';}
+};
+
+$('form').onchange=e=>{const t=e.target;
+ if(t.closest('#cards'))return;
+ if(t.id==='src'){S.src=t.value;summary();return;}
+ if(t.id==='crop'||t.id==='irr')S[t.id]=t.value;
+ else if(['vs','ss','rs'].includes(t.name))S[t.name]=t.value;
+ else if(t.dataset.t){const a=S[t.dataset.t];t.checked?a.push(t.value):a.splice(a.indexOf(t.value),1);}
+ else return;
+ S.changed=true;render();
+};
+
+$('form').onsubmit=e=>{e.preventDefault();S.tried=true;
+ const items=ordered(),bad=!S.crop||!items.length||(S.vs!=='all'&&!S.vars.length)||(S.ss!=='all'&&!S.seas.length)||(S.rs!=='all'&&!S.states.length)||items.some(it=>!okQ(it.general)||Object.values(it.levels).some(v=>!blankQ(v)&&!okQ(v)));
+ render();
+ if(bad){const first=document.querySelector('.err:not([hidden]),.ncard.bad');first?.scrollIntoView({block:'center'});return;}
+ const rows=items.flatMap(it=>[['general',it.general],...Object.entries(it.levels).filter(([,v])=>!blankQ(v))].map(([s,q])=>[it.code,s,Number(q).toFixed(4)]));
+ $('out-rows').innerHTML=rows.map(r=>'<tr><td>'+r.map(esc).join('</td><td>')+'</td><td>kg / hectare</td></tr>').join('');
+ $('out-p').textContent=(S.mode==='edit'&&S.changed?'Verified and Active are reset. ':'')+rows.length+' rows for '+S.crop+'. Empty levels send no row; 0 is saved as 0.';
+ $('out').showModal();
+};
+$('cancel').onclick=()=>{S=blank();renderStatic();render();scrollTo(0,0);};
+$('m-create').onclick=$('cancel').onclick;
+$('m-edit').onclick=()=>{S=editEx();renderStatic();render();scrollTo(0,0);};
+
+renderStatic();render();
+}
+</script>
+</body>
+</html>

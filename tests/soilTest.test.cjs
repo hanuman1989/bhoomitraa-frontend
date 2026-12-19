@@ -117,8 +117,9 @@ const cropUi = {
   cropControl: "control",
 };
 
-// What the API sends: the backend registry's 12 parameters (config/soil_test.php).
-const units = (...codes) => codes.map((code) => ({ code, label: code }));
+// What the options endpoint sends: the backend registry's 12 parameters (config/soil_test.php).
+const units = (...codes) =>
+  codes.map((code) => ({ code, label: code, has_standard: true }));
 function parameter(code, group, extra = {}) {
   return {
     code,
@@ -161,7 +162,11 @@ const parameters = [
     default_unit: "kg_ha",
     basis_options: units("available_n"),
     method_options: [
-      { code: "alkaline_permanganate", label: "Alkaline permanganate" },
+      {
+        code: "alkaline_permanganate",
+        label: "Alkaline permanganate",
+        has_standard: true,
+      },
     ],
   }),
   parameter("phosphorus", "primary", {
@@ -262,7 +267,6 @@ function payload(overrides = {}) {
       text: "A soil test report is saved for this crop.",
       other_text: "इस फसल की…",
     },
-    parameters,
     upload_limits: {
       mime_types: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
       extensions: ["jpg", "jpeg", "png", "webp", "pdf"],
@@ -454,6 +458,76 @@ test("Confirm & Save of a saved report sends the whole reviewed form with its de
       }),
     },
     { nitrogen: "Enter a number" },
+  );
+});
+
+test("options show in the received order; a new entry uses default_unit and a saved result keeps its own values", () => {
+  const { blankDrafts, draftsFromReport, newResults } = formModule();
+  const option = (code, has_standard) => ({ code, label: code, has_standard });
+  const phosphorus = parameter("phosphorus", "primary", {
+    // Neither alphabetical nor default-first, so any sorting would show.
+    units: [option("ppm", true), option("kg_ha", false), option("mg_kg", true)],
+    default_unit: "mg_kg",
+    basis_options: [option("p2o5", true), option("p", false)],
+    method_options: [option("olsen", true), option("bray", true)],
+  });
+  assert.deepEqual(clone(blankDrafts([phosphorus]).phosphorus), {
+    value: "",
+    unit: "mg_kg",
+    basis: "",
+    method: "",
+  });
+  // kg_ha has no standard; it is still shown and saved as reported.
+  const drafts = draftsFromReport(
+    [phosphorus],
+    detail({
+      results: [
+        {
+          ...result("phosphorus", "12", "kg_ha"),
+          reporting_basis: "p",
+          test_method: "bray",
+        },
+      ],
+    }),
+  );
+  assert.deepEqual(clone(newResults(drafts)), {
+    phosphorus: {
+      reported_value: "12",
+      unit_code: "kg_ha",
+      reporting_basis: "p",
+      test_method: "bray",
+    },
+  });
+  const Field = load(shared + "SoilTestParameterField.tsx", {
+    react: hooks().react,
+    "next-intl": intl,
+    "@/icons": icons,
+    "../../../crops/_components/CropUi": cropUi,
+    "./SoilTestParameterIcon": "SoilTestParameterIcon",
+  }).default;
+  const selects = find(
+    Field({
+      parameter: phosphorus,
+      draft: drafts.phosphorus,
+      error: undefined,
+      disabled: false,
+      onChange: () => {},
+    }),
+    "select",
+  );
+  assert.deepEqual(
+    selects.map((select) => select.props.value),
+    ["kg_ha", "p", "bray"],
+  );
+  assert.deepEqual(
+    selects.map((select) =>
+      find(select, "option").map((item) => item.props.value),
+    ),
+    [
+      ["ppm", "kg_ha", "mg_kg", ""],
+      ["", "p2o5", "p"],
+      ["", "olsen", "bray", "written_other"],
+    ],
   );
 });
 
@@ -801,13 +875,18 @@ test("the summary shows the API banner, the report card and saved primary result
     onAttach: () => calls.push("attach"),
     onAddResults: () => calls.push("add"),
   };
-  let tree = Summary({ data: payload(), ...handlers });
+  let tree = Summary({ data: payload(), parameters, ...handlers });
   assert.match(textOf(tree), /A soil test report is saved for this crop\./);
   assert.equal(find(tree, "SoilTestReportCard").length, 1);
   const tiles = nodes(tree).filter((node) => node.type?.name === "ResultTile");
   assert.deepEqual(
     tiles.map((tile) => tile.props.result.code),
     ["soil_ph", "nitrogen"],
+  );
+  // Each tile's badge comes from the loaded parameters.
+  assert.deepEqual(
+    tiles.map((tile) => tile.props.parameter),
+    [parameters[0], parameters[3]],
   );
   assert.doesNotMatch(JSON.stringify(payload()), /Low|Medium|High/);
 
@@ -816,6 +895,7 @@ test("the summary shows the API banner, the report card and saved primary result
     data: payload({
       displayed_report: summary({ results_count: 0, primary_results: [] }),
     }),
+    parameters,
     ...handlers,
   });
   assert.match(textOf(tree), /noResults/);
@@ -830,6 +910,7 @@ test("the summary shows the API banner, the report card and saved primary result
         read_only_reason: "Read only",
       },
     }),
+    parameters,
     ...handlers,
   });
   assert.equal(find(tree, "button").length, 0);
@@ -899,7 +980,7 @@ test("with no report the farmer sees the two options; a read-only crop sees the 
   assert.match(textOf(readOnly), /This crop is no longer active\./);
 });
 
-function soilTestHook(responses) {
+function soilTestHook(responses, stateId = 12) {
   const runtime = hooks();
   const calls = [];
   const saved = [];
@@ -917,7 +998,7 @@ function soilTestHook(responses) {
     "react-hot-toast": { success: (message) => toasts.push(message) },
     "@/actions/account/farm-crop-timeline": Object.fromEntries(
       [
-        "getSoilTestSmartAction",
+        "loadSoilTest",
         "getSoilTestReport",
         "getSoilTestHistory",
         "createSoilTestReport",
@@ -931,10 +1012,22 @@ function soilTestHook(responses) {
     saved,
     toasts,
     render: () =>
-      runtime.render(() => useSoilTest(8, (result) => saved.push(result)), {}),
+      runtime.render(
+        () => useSoilTest(8, stateId, (result) => saved.push(result)),
+        {},
+      ),
   };
   return view;
 }
+const loadedPayload = () => ({ success: true, data: payload() });
+const loadedOptions = (list = parameters) => ({
+  success: true,
+  data: { parameters: list },
+});
+const loadedBoth = () => ({
+  payload: loadedPayload(),
+  options: loadedOptions(),
+});
 const saveData = (reportId) => ({
   activity: { id: 8 },
   stats: {},
@@ -946,7 +1039,7 @@ const saveData = (reportId) => ({
 
 test("uploading saves every page into one report, one request each; a failed page is retried into the same report", async () => {
   const view = soilTestHook({
-    getSoilTestSmartAction: [{ success: true, data: payload() }],
+    loadSoilTest: [loadedBoth()],
     createSoilTestReport: [
       { success: true, data: saveData(40), message: "Saved" },
     ],
@@ -1007,7 +1100,10 @@ test("uploading saves every page into one report, one request each; a failed pag
     { ...options, reportId: outcome.reportId },
     setStatus,
   );
-  assert.deepEqual(clone(outcome), { saved: true, reportId: 40 });
+  // The saved report comes back too, so the dialog can tell whether it can be read.
+  const { report: savedReport, ...saved } = clone(outcome);
+  assert.deepEqual(saved, { saved: true, reportId: 40 });
+  assert.equal(savedReport.id, 40);
   const retry = view.calls.at(-1);
   assert.deepEqual(
     [retry[0], retry[2], retry[4], retry[5]],
@@ -1019,7 +1115,7 @@ test("uploading saves every page into one report, one request each; a failed pag
 
 test("results: a new manual report keeps its key, field errors stay on fields, and a 409 offers Reload", async () => {
   const view = soilTestHook({
-    getSoilTestSmartAction: [{ success: true, data: payload() }],
+    loadSoilTest: [loadedBoth()],
     createSoilTestReport: [
       {
         success: false,
@@ -1082,6 +1178,151 @@ test("results: a new manual report keeps its key, field errors stay on fields, a
   assert.equal(view.saved.length, 1);
 });
 
+/** The loads asked for so far: the activity, the state and which parts. */
+const loads = (view) =>
+  clone(
+    view.calls.filter(([name]) => name === "loadSoilTest").map(([, ...a]) => a),
+  );
+const both = { payload: true, options: true };
+
+test("opening loads the payload and the options together for the farm's state, or without one", async () => {
+  for (const stateId of [12, null]) {
+    const view = soilTestHook({ loadSoilTest: [loadedBoth()] }, stateId);
+    const opening = view.render();
+    assert.equal(opening.data, null);
+    assert.equal(opening.parameters, null);
+    assert.equal(opening.loadError, "");
+    await settle();
+    const hook = view.render();
+    await settle();
+    assert.deepEqual(loads(view), [[8, stateId, both]]);
+    assert.equal(hook.data.activity.id, 8);
+    assert.equal(hook.parameters, parameters);
+    assert.equal(hook.loadError, "");
+  }
+});
+
+test("a failed load shows its error, and Retry fetches only what failed", async () => {
+  const failed = { success: false, message: "Unable to load." };
+  for (const [first, missing] of [
+    [{ payload: loadedPayload(), options: failed }, { options: true }],
+    [{ payload: failed, options: loadedOptions() }, { payload: true }],
+    [{ payload: failed, options: failed }, both],
+  ]) {
+    const parts = { payload: false, options: false, ...missing };
+    const view = soilTestHook({
+      loadSoilTest: [
+        first,
+        {
+          payload: parts.payload ? loadedPayload() : null,
+          options: parts.options ? loadedOptions() : null,
+        },
+      ],
+    });
+    view.render();
+    await settle();
+    let hook = view.render();
+    assert.equal(hook.loadError, "Unable to load.");
+    hook.retry();
+    view.render();
+    await settle();
+    hook = view.render();
+    assert.deepEqual(loads(view), [
+      [8, 12, both],
+      [8, 12, parts],
+    ]);
+    assert.equal(hook.loadError, "");
+    assert.ok(hook.data);
+    assert.equal(hook.parameters, parameters);
+  }
+});
+
+test("Reload fetches only the payload, and the options stay for the dialog session", async () => {
+  const view = soilTestHook({
+    loadSoilTest: [loadedBoth(), { payload: loadedPayload(), options: null }],
+  });
+  view.render();
+  await settle();
+  view.render().reload();
+  let hook = view.render();
+  assert.equal(hook.data, null);
+  assert.equal(hook.parameters, parameters);
+  await settle();
+  hook = view.render();
+  assert.ok(hook.data);
+  assert.equal(hook.parameters, parameters);
+  assert.deepEqual(loads(view), [
+    [8, 12, both],
+    [8, 12, { payload: true, options: false }],
+  ]);
+});
+
+test("a save whose payload has no parameters keeps the loaded options", async () => {
+  const view = soilTestHook({
+    loadSoilTest: [loadedBoth()],
+    createSoilTestReport: [
+      { success: true, data: saveData(41), message: "Saved" },
+    ],
+  });
+  view.render();
+  await settle();
+  await view.render().saveNewResults({}, "key");
+  const hook = view.render();
+  assert.equal("parameters" in hook.data, false);
+  assert.equal(hook.report.id, 41);
+  assert.equal(hook.parameters, parameters);
+  assert.equal(loads(view).length, 1);
+});
+
+test("the load action asks both endpoints at once, with the farm's state or without it", async () => {
+  const requests = [];
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  const api = load("src/lib/apis/account/farm-crop-timeline.ts", {
+    "server-only": {},
+    "@/lib/api/request": {
+      apiRequest: async (path, options) => {
+        requests.push([path, clone(options)]);
+        await gate;
+        return { status: true, data: { path }, message: "Loaded" };
+      },
+    },
+  });
+  const { loadSoilTest } = load("src/actions/account/farm-crop-timeline.ts", {
+    "next-intl/server": { getTranslations: async () => (key) => key },
+    "@/lib/api/ApiError": { ApiError: Error },
+    "@/lib/soilAssessment": {},
+    "next/cache": {},
+    "@/lib/userAuth/dal": { requireUser: async () => {} },
+    "@/lib/api/handleActionError": {
+      handleActionError: async () => ({ success: false, message: "Failed" }),
+    },
+    "@/lib/apis/account/farm-crop-timeline": api,
+  });
+  const payloadPath = "/account/crop-activities/8/smart-actions/soil-test";
+  const optionsPath = "/account/soil-test/options";
+
+  const opening = loadSoilTest(8, 12, both);
+  await settle();
+  // Both are asked before either has answered.
+  assert.deepEqual(requests, [
+    [payloadPath, { audience: "web" }],
+    [optionsPath, { audience: "web", params: { state_id: 12 } }],
+  ]);
+  release();
+  const loaded = await opening;
+  assert.equal(loaded.payload.data.path, payloadPath);
+  assert.equal(loaded.options.data.path, optionsPath);
+
+  requests.length = 0;
+  const onlyOptions = await loadSoilTest(8, null, {
+    payload: false,
+    options: true,
+  });
+  assert.equal(onlyOptions.payload, null);
+  assert.deepEqual(requests, [[optionsPath, { audience: "web", params: {} }]]);
+});
+
 test("history loads only when asked, and Load more appends the next page", async () => {
   const pageOf = (ids, last = 2) => ({
     success: true,
@@ -1093,7 +1334,7 @@ test("history loads only when asked, and Load more appends the next page", async
     },
   });
   const view = soilTestHook({
-    getSoilTestSmartAction: [{ success: true, data: payload() }],
+    loadSoilTest: [loadedBoth()],
     getSoilTestHistory: [pageOf([1, 2]), pageOf([3])],
   });
   view.render();
@@ -1148,32 +1389,67 @@ test("the dialog chooses each screen's title and size, and reads files only thro
   );
 });
 
-test("after values are saved, the summary offers View updated report when the timeline can show the report", () => {
+test("the dialog sends the timeline's state, reads every parameter from the options, and one error with Retry covers both loads", () => {
   const dialog = fs.readFileSync(
     timeline + "SoilTestSmartActionDialog.tsx",
     "utf8",
   );
-  // Both saves of values mark them saved: the results form and a reading's review.
-  assert.equal(dialog.match(/setResultsSaved\(true\)/g).length, 2);
-  for (const name of ["confirmReview", "saveResults"]) {
+  assert.match(
+    dialog,
+    /useSoilTest\(\s*activity\.id,\s*timeline\.crop\.state_id,\s*onSaved,?\s*\)/,
+  );
+  // The form, the summary tiles, All Results and report details.
+  assert.equal(dialog.match(/parameters=\{parameters\}/g).length, 4);
+  assert.equal(dialog.match(/results\.start\(parameters, /g).length, 2);
+  assert.match(
+    dialog,
+    /if \(!data \|\| !parameters\)\s+return soil\.loadError \?/,
+  );
+  assert.match(dialog, /onClick=\{soil\.retry\}/);
+  for (const file of [
+    timeline + "SoilTestSmartActionDialog.tsx",
+    timeline + "useSoilTest.ts",
+    shared + "SoilTestReportSummary.tsx",
+  ])
+    assert.doesNotMatch(
+      fs.readFileSync(file, "utf8"),
+      /(?<!options\.)data\??\.parameters/,
+      file,
+    );
+});
+
+test("saving pages or values returns to the summary; only a readable report is read, and no soil report opens", () => {
+  const dialog = fs.readFileSync(
+    timeline + "SoilTestSmartActionDialog.tsx",
+    "utf8",
+  );
+  for (const name of ["saveUpload", "saveResults"]) {
     const start = dialog.indexOf(`async function ${name}(`);
     const rest = dialog.slice(start);
     const body = rest.slice(0, rest.search(/\r?\n {2}\}\r?\n/));
     assert.ok(start > 0 && body.length > 0, name);
-    assert.match(body, /setResultsSaved\(true\);\s*home\(\);/, name);
+    assert.match(body, /home\(\);/, name);
   }
-  // Pages alone change no value, so an upload offers nothing.
-  const upload = dialog.slice(
-    dialog.indexOf("async function saveUpload("),
-    dialog.indexOf("async function saveResults("),
-  );
-  assert.doesNotMatch(upload, /setResultsSaved/);
-  // Only with somewhere to open the report: the timeline's Soil Assessment, or the report below.
-  assert.match(dialog, /\{resultsSaved && onViewSoilReport && \(/);
+  // A saved report is read only when the API says it can be; otherwise the summary shows.
+  const saveUpload = dialog.slice(dialog.indexOf("async function saveUpload("));
   assert.match(
-    dialog,
-    /onClick=\{onViewSoilReport\}[\s\S]{0,200}\{t\("viewUpdatedReport"\)\}/,
+    saveUpload,
+    /if \(outcome\.report && extraction\?\.available\)\s+return readSavedReport\(outcome\.report\);\s+home\(\);/,
   );
+  // The old polling reading, its screens and the soil report link are gone.
+  assert.doesNotMatch(
+    dialog,
+    /useSoilTestExtraction|onViewSoilReport|viewUpdatedReport|resultsSaved|confirmReview/,
+  );
+  assert.equal(fs.existsSync(timeline + "useSoilTestExtraction.ts"), false);
+  for (const file of [
+    "SoilTestCandidateHint.tsx",
+    "SoilTestExtractionFailed.tsx",
+    "SoilTestExtractionProgress.tsx",
+    "SoilTestReviewIntro.tsx",
+    "SoilTestReviewDetails.tsx",
+  ])
+    assert.equal(fs.existsSync(shared + file), false, file);
 });
 
 test("English and Hindi Soil Test messages have the same keys and placeholders, and every key used exists", () => {

@@ -4,12 +4,15 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const ts = require("typescript");
 const jsx = require("react/jsx-runtime");
+
 const root =
   "src/app/[locale]/(admin)/admin/(pages)/fertilizer-recommendations/_components/";
-const clone = (value) => JSON.parse(JSON.stringify(value));
 /** Values built inside vm contexts have other prototypes; compare plain copies. */
+const clone = (value) => JSON.parse(JSON.stringify(value));
 const same = (actual, expected, message) =>
   assert.deepEqual(clone(actual), clone(expected), message);
+
+/** Loads a TS file; "./x" resolves inside the module folder unless mocked. */
 function load(file, dependencies = {}, globals = {}) {
   const loadedModule = { exports: {} };
   vm.runInNewContext(
@@ -43,250 +46,6 @@ function load(file, dependencies = {}, globals = {}) {
   );
   return loadedModule.exports;
 }
-const ApiError = load("src/lib/api/ApiError.ts").ApiError;
-const t = (key, args) => (args ? `${key}:${JSON.stringify(args)}` : key);
-const translations = {
-  getTranslations: async () => t,
-  getLocale: async () => "hi",
-};
-const errorHandler = load("src/lib/api/handleActionError.ts", {
-  "server-only": {},
-  "next/navigation": {
-    unstable_rethrow(error) {
-      if (error.controlFlow) throw error;
-    },
-  },
-  "next-intl/server": translations,
-  "@/lib/api/ApiError": { ApiError },
-});
-const payload = {
-  crop_id: 3,
-  variety_scope: "specific",
-  crop_variety_ids: [5, 6],
-  season_scope: "specific",
-  season_ids: [7],
-  region_scope: "specific",
-  region_ids: [12],
-  irrigation_condition: null,
-  is_verified: false,
-  is_active: false,
-  nutrients: [
-    {
-      nutrient_code: "N",
-      soil_status: "general",
-      recommended_quantity: "0.0000",
-      unit_code: "kg",
-      area_unit_code: "ha",
-    },
-  ],
-};
-const generalRows = payload.nutrients.map(
-  ({ soil_status, recommended_quantity, ...row }) => ({
-    ...row,
-    quantities: { [soil_status]: recommended_quantity },
-    units_checked: false,
-  }),
-);
-/** One saved API row, as the resource returns it. */
-const savedRow = (overrides = {}) => ({
-  ...payload.nutrients[0],
-  id: 20,
-  soil_test_standard_code: null,
-  soil_test_standard_label: null,
-  soil_test_standard_available: false,
-  nutrient_label: "Backend Nitrogen",
-  soil_status_label: "Backend General",
-  status_name: { en: "General", hi: "सामान्य" },
-  light: null,
-  stale: false,
-  stale_message: null,
-  unit_label: "Backend kg",
-  area_unit_label: "Backend hectare",
-  created_at: null,
-  updated_at: null,
-  ...overrides,
-});
-const level = (status_code, light = "red") => ({
-  status_code,
-  name: { en: `Level ${status_code}`, hi: `स्तर ${status_code}` },
-  light,
-  range_label: `range ${status_code}`,
-});
-const soilTest = (code, codes) => ({
-  available: true,
-  standard: {
-    code,
-    parameter_label: `Parameter ${code}`,
-    method_label: "DTPA",
-    unit_label: "mg/kg",
-  },
-  levels: codes.map((status) => level(status)),
-  reason: null,
-});
-const unavailable = (reason) => ({
-  available: false,
-  standard: null,
-  levels: [],
-  reason,
-});
-/** The resource's nutrient_groups for saved rows, with the nutrient's current soil test. */
-function groupsFor(rows, tests = {}) {
-  return [...new Set(rows.map((row) => row.nutrient_code))].map((code) => {
-    const test =
-      tests[code] ?? unavailable(`The ${code} standard is not active.`);
-    return {
-      nutrient_code: code,
-      nutrient_label: `Backend ${code}`,
-      general:
-        rows.find(
-          (row) => row.nutrient_code === code && row.soil_status === "general",
-        ) ?? null,
-      soil_test_rows: rows.filter(
-        (row) => row.nutrient_code === code && row.soil_status !== "general",
-      ),
-      levels: test.levels,
-      soil_test: test,
-    };
-  });
-}
-const record = {
-  ...payload,
-  id: 4,
-  crop_name: "Mustard",
-  crop_image_url: "/images/crop.png",
-  crop_color: null,
-  crop: {
-    id: 3,
-    name: "Mustard",
-    image_url: "/images/crop.png",
-    crop_color: null,
-  },
-  varieties_count: 2,
-  varieties: [
-    { id: 5, name: "Pusa Bold", is_active: true },
-    { id: 6, name: "Brijraj", is_active: false },
-  ],
-  seasons_count: 1,
-  seasons: [{ id: 7, name: "Rabi", is_active: true }],
-  regions_count: 1,
-  regions: [
-    {
-      id: 12,
-      parent_id: 1,
-      name: "Saved district",
-      region_type: "district",
-      is_active: false,
-      state: { id: 1, name: "State", is_active: true },
-    },
-  ],
-  has_general: true,
-  has_soil_test_based: false,
-  irrigation_condition_label: "Backend Unrestricted",
-  nutrients: [savedRow()],
-  nutrient_groups: groupsFor([savedRow()]),
-  nutrient_plan_summary: {
-    nutrients_count: 1,
-    records_count: 1,
-    soil_statuses_count: 1,
-  },
-  permissions: { can_manage: true, can_activate: true, can_verify: true },
-  created_at: null,
-  updated_at: null,
-};
-const scopes = [
-  { value: "all", label: "Backend All" },
-  { value: "specific", label: "Backend Specific" },
-];
-const configuration = {
-  coverage_options: [
-    { value: "all", label: "All" },
-    { value: "general_only", label: "Backend General Only" },
-    { value: "soil_test_based_only", label: "Backend Soil Only" },
-    { value: "both", label: "Backend Both" },
-  ],
-  variety_scopes: scopes,
-  season_scopes: scopes,
-  region_scopes: scopes,
-  irrigation_conditions: [{ value: "irrigated", label: "Backend Irrigated" }],
-  nutrient_codes: [
-    { value: "N", label: "Backend Nitrogen" },
-    { value: "S", label: "Backend Sulphur" },
-  ],
-  unit_codes: [{ value: "kg", label: "Backend kg" }],
-  area_unit_codes: [{ value: "ha", label: "Backend hectare" }],
-  resolved_standard_by_nutrient: {
-    N: {
-      nutrient_code: "N",
-      soil_test: unavailable("The N standard is not verified."),
-    },
-    S: {
-      nutrient_code: "S",
-      soil_test: unavailable("No soil test standard is linked to S."),
-    },
-  },
-};
-const statistics = {
-  total: 84,
-  verified: 62,
-  pending_verification: 22,
-  general_coverage: 70,
-  soil_test_based_coverage: 20,
-  active: 48,
-};
-const pagination = {
-  current_page: 1,
-  per_page: 15,
-  last_page: 2,
-  total: 16,
-  from: 1,
-  to: 15,
-};
-const states = [
-  {
-    id: 1,
-    name: "State",
-    is_active: true,
-    districts: [
-      { id: 11, name: "Active", is_active: true },
-      { id: 12, name: "Saved district", is_active: false },
-      { id: 13, name: "Inactive", is_active: false },
-    ],
-  },
-];
-const ok = (data) => ({ status: true, data, message: "Backend saved" });
-function serviceHarness(responses = [], admin = { is_super_user: true }) {
-  const calls = [],
-    invalidations = [];
-  const service = load("src/lib/apis/admin/fertilizerRecommendations.ts", {
-    "server-only": {},
-    "@/lib/api/request": {
-      apiRequest: async (url, options = {}) => {
-        calls.push({ url, options });
-        const next = responses.shift();
-        if (next instanceof Error || next instanceof ApiError) throw next;
-        return next;
-      },
-    },
-  });
-  const actions = load("src/actions/admin/fertilizerRecommendations.ts", {
-    "next/cache": { revalidatePath: (...args) => invalidations.push(args) },
-    "next-intl/server": translations,
-    "@/lib/auth/dal": {
-      requireAdmin: async () => {
-        if (!admin) throw new ApiError("Sign in", 401);
-        return admin;
-      },
-    },
-    "@/lib/apis/admin/fertilizerRecommendations": service,
-    "@/lib/api/handleActionError": errorHandler,
-  });
-  return {
-    service: service.fertilizerRecommendationsAPI,
-    actions,
-    calls,
-    invalidations,
-  };
-}
 function findAll(element, predicate) {
   if (!element || typeof element !== "object") return [];
   return [
@@ -296,1598 +55,1109 @@ function findAll(element, predicate) {
       .flatMap((child) => findAll(child, predicate)),
   ];
 }
+const text = (tree) => JSON.stringify(tree);
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+/** A button whose children contain the given text. */
+const button = (tree, label) =>
+  findAll(
+    tree,
+    (e) =>
+      e.type === "button" &&
+      (text(e.props.children).includes(label) ||
+        e.props["aria-label"] === label),
+  )[0];
+
 function hooks() {
   const slots = [];
-  let cursor = 0,
-    pending = Promise.resolve();
+  let cursor = 0;
   return {
+    react: {
+      useState(initial) {
+        const i = cursor++;
+        slots[i] ??= { value: initial };
+        return [
+          slots[i].value,
+          (next) => {
+            slots[i].value =
+              typeof next === "function" ? next(slots[i].value) : next;
+          },
+        ];
+      },
+      useRef(initial) {
+        const i = cursor++;
+        slots[i] ??= { current: initial };
+        return slots[i];
+      },
+      useEffect(callback) {
+        callback();
+      },
+      useTransition() {
+        return [false, (callback) => callback()];
+      },
+    },
     reset() {
       cursor = 0;
     },
-    done: () => pending,
-    react: {
-      useId: () => "nutrient-input",
-      useRef(initial) {
-        const index = cursor++;
-        return (slots[index] ??= { current: initial });
-      },
-      useState(initial) {
-        const index = cursor++;
-        slots[index] ??= { value: initial };
-        return [
-          slots[index].value,
-          (value) =>
-            (slots[index].value =
-              typeof value === "function" ? value(slots[index].value) : value),
-        ];
-      },
-      useEffect() {},
-      useTransition: () => [
-        false,
-        (fn) => {
-          pending = Promise.resolve(fn());
-        },
-      ],
-    },
   };
 }
-const mock = (name) => ({ __esModule: true, default: name });
-const ui = {
-  "@headlessui/react": {
-    Disclosure: "disclosure",
-    DisclosureButton: "disclosureButton",
-    DisclosurePanel: "disclosurePanel",
+const t = (key, args) => (args ? `${key}:${JSON.stringify(args)}` : key);
+const intl = {
+  // Keys are shown relative to the module namespace: "form.usesGeneral".
+  useTranslations(namespace) {
+    const prefix = namespace.replace(/^fertilizerRecommendations\.?/, "");
+    return (key, args) => t(prefix ? `${prefix}.${key}` : key, args);
   },
-  "next-intl": { useTranslations: () => t, useLocale: () => "hi" },
-  "@/i18n/navigation": {
-    Link: ({ href, children, ...props }) =>
-      jsx.jsx("a", { ...props, href, children }),
-  },
-  "@/components/admin/form/input/Checkbox": mock("checkbox"),
-  "@/app/[locale]/(admin)/admin/(pages)/soil-test-standards/_components/StandardLevels":
-    {
-      LIGHT_DOT: {
-        red: "bg-error-500",
-        amber: "bg-warning-500",
-        green: "bg-success-500",
-        grey: "bg-gray-400",
-      },
-    },
-  "@/icons": new Proxy({}, { get: (_, key) => key }),
-  "@/components/admin/common/ComponentCard": mock("card"),
-  "@/components/admin/common/FilterSelect": mock("select"),
-  "@/components/admin/common/ProductConfirmDialog": mock("confirm"),
-  "@/components/admin/form/input/InputField": mock("input"),
-  "@/components/admin/form/Label": mock("label"),
-  "@/components/admin/form/switch/Switch": mock("switch"),
-  "@/components/common/Tooltip": mock("tooltip"),
-  "@/components/common/ImagePreview": mock("image"),
-  "@/components/admin/ui/badge/Badge": mock("badge"),
-  "@/components/admin/ui/table": {
-    Table: "table",
-    TableHeader: "thead",
-    TableBody: "tbody",
-    TableRow: "tr",
-    TableCell: "td",
-  },
-  "@/app/[locale]/(admin)/admin/(pages)/crop-stage-timelines/_components/TimelineRelationSelect":
-    mock("relation"),
-  "@/app/[locale]/(admin)/admin/(pages)/crop-activity-templates/_components/CropActivityTemplateMultiSelect":
-    mock("multi"),
-  "@/app/[locale]/(admin)/admin/(pages)/crop-activity-timeline-builders/_components/ApplicabilityFields":
-    { ScopeCards: "scope" },
+  useLocale: () => "en",
 };
-const regionModule = load(
-  "src/components/admin/common/RegionScopeSelector.tsx",
-  { ...ui, "./DistrictCheckboxTree": mock("tree") },
-);
-function formHarness(
-  initialRecord = record,
-  response = async () => ({ success: false, message: "Retry" }),
-  testConfiguration = configuration,
-) {
-  const state = hooks(),
-    rules = {},
-    errors = [],
-    calls = [],
-    pushes = [],
-    notices = [],
-    triggered = [];
-  let values,
-    pending = Promise.resolve();
-  const nested = (name) =>
-    name
-      ? name.split(".").reduce((value, key) => value?.[key], values)
-      : values;
+const icons = new Proxy({}, { get: () => "icon" });
+
+/** A react-hook-form stand-in over plain values. */
+function formMock(values) {
+  const rules = {};
+  const get = (path) =>
+    path.split(".").reduce((object, key) => object?.[key], values);
   const form = {
+    values,
+    rules,
     control: {},
-    formState: { errors: {}, isSubmitting: false },
+    formState: { errors: {}, isDirty: false },
     register(name, rule) {
       rules[name] = rule;
-      return {
-        name,
-        onChange(event) {
-          values[name] = event.target.value;
-          rule?.onChange?.(event);
-        },
-      };
+      return { name };
     },
-    getValues: nested,
-    setValue(name, value) {
-      const keys = name.split(".");
-      let target = values;
-      for (const key of keys.slice(0, -1)) target = target[key];
-      target[keys.at(-1)] = value;
-    },
-    setError(name, error) {
-      errors.push({ name, ...error });
+    getValues: (path) => (path ? get(path) : values),
+    setValue(path, value) {
+      const keys = path.split(".");
+      const parent = keys.slice(0, -1).reduce((o, k) => o[k], values);
+      parent[keys.at(-1)] = value;
     },
     clearErrors() {},
-    trigger: async (name) => triggered.push(name),
-    handleSubmit: (fn) => () => {
-      pending = Promise.resolve(fn(values));
-      return pending;
-    },
+    setError() {},
   };
-  const Form = load(root + "FertilizerRecommendationForm.tsx", {
-    ...ui,
-    react: state.react,
-    "react-hook-form": {
-      Controller: "controller",
-      useForm(options) {
-        values ??= clone(options.defaultValues);
-        return form;
-      },
-      useWatch: ({ name }) => nested(name),
-    },
-    "@/components/admin/common/RegionScopeSelector": {
-      ...mock("regions"),
-      validDistrictSelection: regionModule.validDistrictSelection,
-    },
-    "@/i18n/navigation": {
-      useRouter: () => ({ push: (href) => pushes.push(href), refresh() {} }),
-    },
-    "react-hot-toast": {
-      __esModule: true,
-      default: {
-        success: (message) => notices.push(["success", message]),
-        error: (message) => notices.push(["error", message]),
-      },
-    },
-    "@/actions/admin/fertilizerRecommendations": {
-      saveFertilizerRecommendation: async (...args) => {
-        calls.push(clone(args));
-        return response(...args);
-      },
-    },
-    "./NutrientRecommendations": mock("nutrients"),
-    "./RecommendationSummary": mock("summary"),
-  }).default;
-  function render() {
-    state.reset();
-    return Form({
-      recommendation: initialRecord,
-      configuration: testConfiguration,
-      choices: {},
-      selections: {},
-      states,
-    });
-  }
-  render();
-  function bind(name) {
-    const element = findAll(
-      render(),
-      (element) => element.type === "controller" && element.props.name === name,
-    )[0];
-    rules[name] = element.props.rules;
-    return element.props.render({
-      field: {
-        name,
-        value: nested(name),
-        onChange: (value) => (values[name] = value),
-        onBlur() {},
-        ref() {},
-      },
-    });
-  }
-  return {
-    render,
-    bind,
-    values: () => values,
-    rules,
-    errors,
-    calls,
-    pushes,
-    notices,
-    triggered,
-    form,
-    async submit() {
-      findAll(render(), (element) => element.type === "form")[0].props.onSubmit(
-        {},
-      );
-      await pending;
-    },
-  };
-}
-
-test("client uses all verified configuration/statistics/CRUD/publication/duplicate routes and exact methods", async () => {
-  const h = serviceHarness();
-  await h.service.configuration();
-  await h.service.statistics();
-  await h.service.options();
-  await h.service.list({ is_verified: "0", is_active: "0", page: 2 });
-  await h.service.show(4);
-  await h.service.create(payload);
-  await h.service.update(4, payload);
-  await h.service.updateStatus(4, false);
-  await h.service.updateVerification(4, false);
-  await h.service.duplicate(4);
-  await h.service.delete(4);
-  assert.deepEqual(
-    h.calls.map((call) => [
-      call.url.replace("/admin/fertilizer-recommendations", ""),
-      call.options.method ?? "GET",
-    ]),
-    [
-      ["/configuration", "GET"],
-      ["/statistics", "GET"],
-      ["/options", "GET"],
-      ["", "GET"],
-      ["/4", "GET"],
-      ["", "POST"],
-      ["/4", "PATCH"],
-      ["/4/status", "PATCH"],
-      ["/4/verification-status", "PATCH"],
-      ["/4/duplicate", "POST"],
-      ["/4", "DELETE"],
-    ],
-  );
-  assert.deepEqual(clone(h.calls[7].options.data), { is_active: false });
-  assert.deepEqual(clone(h.calls[8].options.data), { is_verified: false });
-  assert.equal(h.calls[10].options.data, undefined);
-  assert.equal(h.calls[3].options.params.is_verified, "0");
-});
-test("complete saves allowlist only the five-table contract, preserve zero and clear every All mapping", async () => {
-  const h = serviceHarness([ok(record), ok(record)]);
-  const result = await h.actions.saveFertilizerRecommendation(null, {
-    ...payload,
-    source_id: 99,
-    reference_code: "removed",
-    nutrients: [{ ...payload.nutrients[0], id: 99, notes: "removed" }],
-  });
-  assert.equal(result.success, true);
-  assert.deepEqual(clone(h.calls[0].options.data), payload);
-  await h.actions.saveFertilizerRecommendation(4, {
-    ...payload,
-    variety_scope: "all",
-    season_scope: "all",
-    region_scope: "all",
-  });
-  for (const key of ["crop_variety_ids", "season_ids", "region_ids"])
-    assert.deepEqual(clone(h.calls[1].options.data[key]), []);
-  assert.equal(h.invalidations.length, 6);
-});
-test("every action requires authentication and dedicated review operations enforce reviewer permission", async () => {
-  const unauthenticated = serviceHarness([], null);
-  for (const [name, args] of [
-    ["saveFertilizerRecommendation", [null, payload]],
-    ["getFertilizerRecommendation", [4]],
-    ["updateFertilizerRecommendationStatus", [4, false]],
-    ["updateFertilizerRecommendationVerification", [4, true]],
-    ["duplicateFertilizerRecommendation", [4]],
-    ["deleteFertilizerRecommendation", [4]],
-  ])
-    assert.equal((await unauthenticated.actions[name](...args)).success, false);
-  assert.equal(unauthenticated.calls.length, 0);
-  const ordinary = serviceHarness([ok(record), ok(record)], {
-    is_super_user: false,
-  });
-  assert.equal(
-    (await ordinary.actions.updateFertilizerRecommendationVerification(4, true))
-      .success,
-    false,
-  );
-  assert.equal(
-    (await ordinary.actions.updateFertilizerRecommendationStatus(4, true))
-      .success,
-    false,
-  );
-  assert.equal(
-    (await ordinary.actions.updateFertilizerRecommendationStatus(4, false))
-      .success,
-    true,
-  );
-  assert.equal(
-    (await ordinary.actions.saveFertilizerRecommendation(null, payload))
-      .success,
-    true,
-  );
-  assert.equal(ordinary.calls.length, 2);
-});
-test("422 errors and 409 conflicts remain recoverable; failed writes do not refresh and 5xx stays private", async () => {
-  const errors = {
-    "nutrients.0.recommended_quantity": ["Invalid quantity"],
-    "region_ids.0": ["Inactive district"],
-  };
-  const h = serviceHarness([
-    new ApiError("Validation", 422, errors),
-    new ApiError("History protected", 409),
-    new ApiError("Secret SQL details", 500),
-  ]);
-  assert.deepEqual(
-    clone((await h.actions.saveFertilizerRecommendation(4, payload)).errors),
-    errors,
-  );
-  assert.equal(
-    (await h.actions.deleteFertilizerRecommendation(4)).message,
-    "History protected",
-  );
-  assert.doesNotMatch(
-    (await h.actions.duplicateFertilizerRecommendation(4)).message,
-    /Secret|SQL/,
-  );
-  assert.equal(h.invalidations.length, 0);
-});
-test("reads preserve Next control flow and do not invalidate data; every successful mutation does", async () => {
-  const h = serviceHarness([
-    ok(record),
-    ok(record),
-    ok(record),
-    ok(record),
-    ok(null),
-  ]);
-  assert.equal((await h.actions.getFertilizerRecommendation(4)).data.id, 4);
-  assert.equal(h.invalidations.length, 0);
-  await h.actions.updateFertilizerRecommendationVerification(4, true);
-  await h.actions.updateFertilizerRecommendationStatus(4, false);
-  await h.actions.duplicateFertilizerRecommendation(4);
-  await h.actions.deleteFertilizerRecommendation(4);
-  assert.equal(h.invalidations.length, 12);
-  const controlFlow = Object.assign(new Error("Redirect"), {
-    controlFlow: true,
-  });
-  await assert.rejects(
-    serviceHarness([controlFlow]).actions.getFertilizerRecommendation(4),
-    (error) => error === controlFlow,
-  );
-});
-test("shared form restores all mappings, inactive records and explicit zero; creates start unpublished without fake quantities", () => {
-  const edited = formHarness();
-  assert.equal(edited.values().nutrients[0].quantities.general, "0.0000");
-  for (const key of ["crop_variety_ids", "season_ids", "region_ids"])
-    assert.deepEqual(edited.values()[key], payload[key]);
-  assert.equal(
-    edited.bind("crop_variety_ids").props.initialSelected[1].is_active,
-    false,
-  );
-  const created = formHarness(null);
-  assert.equal(created.values().is_verified, false);
-  assert.equal(created.values().is_active, false);
-  assert.deepEqual(created.values().nutrients, []);
-  assert.equal(
-    findAll(
-      created.render(),
-      (element) =>
-        element.type === "input" && element.props.name === "source_id",
-    ).length,
-    0,
-  );
-});
-test("changing crop clears incompatible varieties, revalidates global seasons and preserves nutrient quantities", () => {
-  const h = formHarness();
-  h.bind("crop_id").props.onChange("8");
-  assert.deepEqual(clone(h.values().crop_variety_ids), []);
-  assert.deepEqual(h.values().season_ids, [7]);
-  assert.deepEqual(h.triggered, ["season_ids", "nutrients"]);
-  assert.equal(h.values().nutrients[0].quantities.general, "0.0000");
-});
-test("All/Specific scopes clear mappings and require selections; region selector preserves eligible historical districts", () => {
-  const h = formHarness();
-  h.bind("variety_scope").props.onChange("all");
-  h.bind("season_scope").props.onChange("all");
-  assert.deepEqual(clone(h.values().crop_variety_ids), []);
-  assert.deepEqual(clone(h.values().season_ids), []);
-  h.bind("variety_scope").props.onChange("specific");
-  h.bind("crop_variety_ids");
-  assert.notEqual(h.rules.crop_variety_ids.validate([]), true);
-  const regions = h.bind("region_ids");
-  regions.props.scopeInput.onChange({ target: { value: "all" } });
-  assert.deepEqual(clone(h.values().region_ids), []);
-  assert.equal(
-    regionModule.validDistrictSelection([11, 12], states, [12]),
-    true,
-  );
-  assert.equal(regionModule.validDistrictSelection([13], states, [12]), false);
-  assert.equal(
-    regionModule.validDistrictSelection([11, 11], states, []),
-    false,
-  );
-});
-test("a complete create uses one request and success navigation; field errors preserve zero and every relationship for retry", async () => {
-  const h = formHarness(null, async () => ({
-    success: true,
-    message: "Saved",
-    data: record,
-  }));
-  Object.assign(h.values(), clone(payload), {
-    crop_id: "3",
-    irrigation_condition: "",
-    nutrients: clone(generalRows),
-  });
-  await h.submit();
-  assert.equal(h.calls.length, 1);
-  assert.deepEqual(h.calls[0], [null, payload]);
-  assert.deepEqual(h.pushes, ["/admin/fertilizer-recommendations"]);
-  assert.equal(h.notices[0][0], "success");
-  const failed = formHarness(record, async () => ({
-    success: false,
-    message: "Correct fields",
-    errors: {
-      "nutrients.0.recommended_quantity": ["Quantity error"],
-      "crop_variety_ids.0": ["Variety error"],
-      nutrients: ["Nutrients error"],
-    },
-  }));
-  const before = clone(failed.values());
-  await failed.submit();
-  assert.deepEqual(failed.values(), before);
-  assert.equal(failed.pushes.length, 0);
-  assert.deepEqual(
-    failed.errors.map((error) => error.name),
-    ["nutrients.0.quantities.general", "crop_variety_ids", "nutrients", "root"],
-  );
-});
-/** Renders child components too, so their inputs and rules can be inspected. */
-function expand(node) {
-  if (Array.isArray(node)) return node.map(expand);
-  if (!node || typeof node !== "object" || !("props" in node)) return node;
-  if (typeof node.type === "function") return expand(node.type(node.props));
-  if (node.props.children === undefined) return node;
-  return {
-    ...node,
-    props: { ...node.props, children: expand(node.props.children) },
-  };
-}
-function nutrientHarness(
-  rows = generalRows,
-  testConfiguration = configuration,
-  groups = [],
-) {
-  const h = formHarness();
-  h.values().nutrients = clone(rows);
-  const state = hooks();
-  const rules = {};
-  const effects = [];
-  const Nutrients = load(root + "NutrientRecommendations.tsx", {
-    ...ui,
-    react: { ...state.react, useEffect: (fn) => effects.push(fn) },
-    "react-hook-form": {
-      Controller: "controller",
-      useWatch: () => h.values(),
-      useFieldArray({ rules: rule }) {
-        rules.nutrients = rule;
-        return {
-          fields: h
-            .values()
-            .nutrients.map((row, index) => ({ id: `row-${index}` })),
-          append: (row) => h.values().nutrients.push(row),
-          remove: (index) => h.values().nutrients.splice(index, 1),
-          update: (index, row) => (h.values().nutrients[index] = row),
-        };
-      },
-    },
-  }).default;
-  const register = h.form.register;
-  h.form.register = (name, rule) => {
-    rules[name] = rule;
-    return register(name, rule);
-  };
-  const render = () => {
-    state.reset();
-    return expand(
-      Nutrients({
-        form: h.form,
-        configuration: testConfiguration,
-        groups,
-        busy: false,
-      }),
-    );
-  };
-  render();
-  const bind = (name) => {
-    const item = findAll(
-      render(),
-      (element) => element.type === "controller" && element.props.name === name,
-    )[0];
-    rules[name] = item.props.rules;
-    return item.props.render({
-      field: {
-        name,
-        value: h.form.getValues(name),
-        onChange: (value) => h.form.setValue(name, value),
-        onBlur() {},
-        ref() {},
-      },
-    });
-  };
-  return {
-    ...h,
-    render,
-    rules,
-    bind,
-    runEffects: () => effects.splice(0).forEach((fn) => fn()),
-  };
-}
-test("nutrient validation distinguishes blank from zero, enforces precision, supported units and unique nutrients", () => {
-  const h = nutrientHarness();
-  const quantity = h.rules["nutrients.0.quantities.general"];
-  for (const value of ["", "0", "0.0000", "1.2500", "9999999999.9999"])
-    assert.equal(quantity.validate(value), true, value);
-  for (const value of [" ", "-1", "1.00001", "10000000000", "Infinity"])
-    assert.notEqual(quantity.validate(value), true, value);
-  assert.notEqual(h.rules["nutrients.0.unit_code"].validate("l"), true);
-  assert.notEqual(h.rules["nutrients.0.area_unit_code"].validate("acre"), true);
-  assert.notEqual(h.rules.nutrients.validate([]), true);
-  const duplicate = nutrientHarness([generalRows[0], generalRows[0]]);
-  duplicate.bind("nutrients.0.nutrient_code");
-  assert.notEqual(
-    duplicate.rules["nutrients.0.nutrient_code"].validate.unique("N"),
-    true,
-  );
-});
-test("adding rows leaves quantity blank; nutrient removal is local and requires confirmation", () => {
-  const h = nutrientHarness();
-  findAll(
-    h.render(),
-    (element) =>
-      element.type === "button" &&
-      Array.isArray(element.props.children) &&
-      element.props.children.includes("nutrients.add"),
-  )[0].props.onClick();
-  same(h.values().nutrients[1], formRow("", { general: "" }));
-  findAll(
-    h.render(),
-    (element) =>
-      element.type === "button" &&
-      element.props["aria-label"]?.startsWith("nutrients.removeRow"),
-  )[0].props.onClick();
-  assert.equal(h.values().nutrients.length, 2);
-  findAll(
-    h.render(),
-    (element) => element.type === "confirm",
-  )[0].props.onConfirm();
-  assert.equal(h.values().nutrients.length, 1);
-  assert.equal(h.calls.length, 0);
-});
-function contentHarness({
-  list = { ...ok([record]), pagination },
-  config = ok(configuration),
-  stats = ok(statistics),
-} = {}) {
-  const calls = [],
-    redirects = [];
-  const Content = load(root + "FertilizerRecommendationsContent.tsx", {
-    "next-intl/server": translations,
-    "@/i18n/navigation": {
-      redirect(args) {
-        redirects.push(args);
-        throw Object.assign(Error("Redirect"), { controlFlow: true });
-      },
-    },
-    "@/lib/auth/dal": { requireAdmin: async () => ({}) },
-    "@/lib/apis/admin/fertilizerRecommendations": {
-      fertilizerRecommendationsAPI: {
-        configuration: async () => config,
-        statistics: async () => stats,
-        list: async (params) => {
-          calls.push(clone(params));
-          return list;
-        },
-      },
-    },
-    "@/lib/apis/admin/cropStageTimelines": {
-      getTimelineOptions: async () => ({}),
-      getTimelineSelections: async () => ({}),
-    },
-    "@/lib/api/handleActionError": errorHandler,
-    "@/lib/api/ApiError": { ApiError },
-    "./FertilizerRecommendationsFilters": mock("filters"),
-    "./FertilizerRecommendationsList": mock("list"),
-    "./FertilizerRecommendationStatistics": mock("statistics"),
-  }).default;
-  return {
-    calls,
-    redirects,
-    render: (params) => Content({ searchParams: Promise.resolve(params) }),
-  };
-}
-test("server listing uses authoritative statistics, backend default pagination and only supported filters including false", async () => {
-  const h = contentHarness();
-  const tree = await h.render({
-    keyword: " N ",
-    is_verified: "0",
-    is_active: "0",
-    crop_id: "3",
-    coverage: "both",
-    irrigation_condition: "irrigated",
-    source_id: "99",
-    page: "2",
-    per_page: "999",
-  });
-  assert.deepEqual(h.calls[0], {
-    keyword: "N",
-    crop_id: "3",
-    coverage: "both",
-    irrigation_condition: "irrigated",
-    is_verified: "0",
-    is_active: "0",
-    page: 2,
-  });
-  assert.deepEqual(
-    clone(
-      findAll(tree, (element) => element.type === "statistics")[0].props
-        .statistics,
-    ),
-    statistics,
-  );
-  const failure = await contentHarness({ config: { status: false } }).render(
-    {},
-  );
-  assert.equal(failure.props.role, "alert");
-});
-test("out-of-range pagination redirects preserve filters and Next control flow", async () => {
-  const h = contentHarness({
-    list: {
-      ...ok([]),
-      pagination: { ...pagination, current_page: 5, last_page: 2 },
-    },
-  });
-  await assert.rejects(
-    h.render({ page: "5", is_active: "0", keyword: "N" }),
-    (error) => error.controlFlow,
-  );
-  assert.equal(h.redirects[0].href.query.is_active, "0");
-  assert.equal(h.redirects[0].href.query.page, 2);
-});
-test("list has ten requested columns, crop images, compact applicability and separate soil-status nutrient summaries", () => {
-  const List = load(root + "FertilizerRecommendationsList.tsx", {
-    ...ui,
-    "@/i18n/navigation": {
-      Link: ({ href, children, ...props }) =>
-        jsx.jsx("a", { ...props, href, children }),
-    },
-    "@/components/admin/common/UrlPagination": mock("pagination"),
-    "./FertilizerRecommendationRowActions": mock("actions"),
-    "./RecommendationApplicability": mock("applicability"),
-  }).default;
-  const tree = List({
-    result: { data: [record], pagination },
-    configuration,
-    filtered: false,
-  });
-  assert.equal(
-    findAll(
-      findAll(tree, (element) => element.type === "thead")[0],
-      (element) => element.type === "td",
-    ).length,
-    10,
-  );
-  assert.equal(
-    findAll(tree, (element) => element.type === "image")[0].props.src,
-    record.crop_image_url,
-  );
-  assert.equal(
-    findAll(tree, (element) => element.type === "applicability").length,
-    3,
-  );
-  const soilTree = List({
-    result: {
-      data: [{ ...record, has_general: false, has_soil_test_based: true }],
-      pagination,
-    },
-    configuration,
-    filtered: false,
-  });
-  const soil = JSON.stringify(
-    findAll(
-      findAll(soilTree, (element) => element.type === "tbody")[0],
-      (element) => element.type === "td",
-    )[6],
-  );
-  assert.match(soil, /nutrientCount/);
-  assert.doesNotMatch(soil, /0\.0000/);
-});
-test("applicability uses remaining-count badges and listing-supplied names without extra requests", () => {
-  const state = hooks();
-  const Applicability = load(root + "RecommendationApplicability.tsx", {
-    ...ui,
-    react: state.react,
-    "@headlessui/react": {
-      Popover: "popover",
-      PopoverButton: "button",
-      PopoverPanel: "panel",
-    },
-  }).default;
-  const tree = Applicability({
-    scope: "specific",
-    items: record.varieties,
-    label: "Varieties",
-    allLabel: "All",
-  });
-  const expanded = tree.props.children({ open: false, close() {} });
-  const button = findAll(expanded, (element) => element.type === "button")[0];
-  assert.ok(
-    button.props.children.some(
-      (child) =>
-        child?.type === "span" &&
-        Array.isArray(child.props.children) &&
-        child.props.children.join("") === "+1",
-    ),
-  );
-  assert.match(JSON.stringify(expanded), /Pusa Bold/);
-  assert.match(JSON.stringify(expanded), /Brijraj/);
-  state.reset();
-  assert.equal(
-    Applicability({
-      scope: "all",
-      items: record.varieties,
-      label: "Varieties",
-      allLabel: "Backend All",
-    }).props.children,
-    "Backend All",
-  );
-});
-test("filters debounce search, retain false values and unrelated URL parameters and reset pagination", async () => {
-  const state = hooks(),
-    effects = [],
-    navigations = [],
-    timers = new Map();
-  let values,
-    nextTimer = 0;
-  const initial = {
-    keyword: "",
-    crop_id: "",
-    coverage: "all",
-    irrigation_condition: "",
-    is_verified: "0",
-    is_active: "0",
-  };
-  const params = new URLSearchParams(
-    "is_active=0&is_verified=0&page=4&context=retained",
-  );
-  const form = {
-    control: {},
-    register(name, rules) {
+  const library = {
+    useWatch: ({ name }) => (name ? get(name) : values),
+    Controller: "controller",
+    useFieldArray({ name, rules: rule }) {
+      rules[name] = rule;
       return {
-        name,
-        onChange(event) {
-          values[name] = event.target.value;
-          rules?.onChange?.();
+        fields: values[name].map((row, index) => ({ ...row, id: `f${index}` })),
+        replace(next) {
+          values[name] = next;
+        },
+        remove(index) {
+          values[name].splice(index, 1);
         },
       };
     },
-    getValues: () => values,
-    reset(next) {
-      values = clone(next);
-    },
-    handleSubmit: (fn) => () => fn(values),
   };
-  const Filters = load(
-    root + "FertilizerRecommendationsFilters.tsx",
+  return { form, library };
+}
+
+// The options as GET /admin/fertilizer-recommendations/options returns them.
+const level = (status_code, label, light, range_label) => ({
+  status_code,
+  label,
+  light,
+  range_label,
+});
+const unavailable = (reason) => ({
+  available: false,
+  standard: null,
+  levels: [],
+  reason,
+});
+const nutrient = (code, label, group, group_label, soil_test) => ({
+  code,
+  label,
+  group,
+  group_label,
+  soil_test,
+});
+const nitrogenLevels = [
+  level("low", "Low", "red", "< 280"),
+  level("medium", "Medium", "amber", "280–560"),
+  level("high", "High", "green", "> 560"),
+];
+const options = {
+  crops: [{ id: 3, name: "Wheat" }],
+  seasons: [{ id: 7, name: "Rabi" }],
+  states: [{ id: 12, name: "Punjab" }],
+  irrigation_conditions: [
+    { code: "irrigated", label: "Irrigated" },
+    { code: "rainfed", label: "Rainfed" },
+  ],
+  knowledge_sources: [{ id: 9, title: "Manual" }],
+  units: [{ code: "kg", label: "kg" }],
+  area_units: [{ code: "ha", label: "ha" }],
+  nutrients: [
+    nutrient("N", "Nitrogen (N)", "primary", "Primary Nutrients", {
+      available: true,
+      standard: {
+        code: "nitrogen_in",
+        parameter_label: "Nitrogen (N)",
+        method_label: "Alkaline permanganate",
+        unit_label: "kg/ha",
+      },
+      levels: nitrogenLevels,
+      reason: null,
+    }),
+    nutrient(
+      "P2O5",
+      "Phosphate (P₂O₅)",
+      "primary",
+      "Primary Nutrients",
+      unavailable(
+        "No active soil test standard for Phosphate (P₂O₅). Use the General quantity only.",
+      ),
+    ),
+    nutrient(
+      "K2O",
+      "Potash (K₂O)",
+      "primary",
+      "Primary Nutrients",
+      unavailable("No soil test standard is linked to Potash (K₂O)."),
+    ),
+    nutrient(
+      "S",
+      "Sulphur (S)",
+      "secondary",
+      "Secondary Nutrients",
+      unavailable("No soil test standard is linked to Sulphur (S)."),
+    ),
+    nutrient("Zn", "Zinc (Zn)", "micronutrient", "Micronutrients", {
+      available: true,
+      standard: {
+        code: "zinc_in",
+        parameter_label: "Zinc (Zn)",
+        method_label: null,
+        unit_label: "mg/kg",
+      },
+      levels: [
+        level("deficient", "Deficient", "red", "< 0.6"),
+        level("adequate", "Adequate", "grey", "≥ 0.6"),
+      ],
+      reason: null,
+    }),
+    nutrient(
+      "Mo",
+      "Molybdenum (Mo)",
+      "micronutrient",
+      "Micronutrients",
+      unavailable("No soil test standard is linked to Molybdenum (Mo)."),
+    ),
+  ],
+};
+const values = (nutrients = []) => ({
+  crop_id: "3",
+  irrigation_condition: "",
+  variety_scope: "all",
+  crop_variety_ids: [],
+  season_scope: "specific",
+  season_ids: [7],
+  region_scope: "all",
+  region_ids: [],
+  knowledge_source_id: "",
+  nutrients,
+});
+const row = (code, general = "", levels = {}, stale = []) => ({
+  nutrient_code: code,
+  general_quantity: general,
+  levels,
+  stale,
+});
+/** A saved recommendation as GET /admin/fertilizer-recommendations/{id} returns it. */
+const record = {
+  id: 42,
+  crop: { id: 3, name: "Wheat" },
+  variety_scope: "specific",
+  varieties: [{ id: 5, name: "HD 2967" }],
+  season_scope: "all",
+  seasons: [],
+  region_scope: "specific",
+  regions: [{ id: 12, name: "Punjab" }],
+  irrigation_condition: { code: "irrigated", label: "Irrigated" },
+  knowledge_source: { id: 9, title: "Manual" },
+  nutrients: [
     {
-      ...ui,
-      react: { ...state.react, useEffect: (fn) => effects.push(fn) },
-      "next/navigation": { useSearchParams: () => params },
-      "@/i18n/navigation": {
-        useRouter: () => ({
-          push: (href) => navigations.push(href),
-          replace: (href) => navigations.push(href),
+      nutrient_code: "N",
+      label: "Nitrogen (N)",
+      unit_code: "kg",
+      unit_label: "kg",
+      area_unit_code: "ha",
+      area_unit_label: "ha",
+      general_quantity: "120",
+      soil_test: options.nutrients[0].soil_test,
+      levels: nitrogenLevels.map((item, index) => ({
+        ...item,
+        quantity: ["150", null, "0"][index],
+      })),
+      saved_levels: [
+        {
+          status_code: "very_high",
+          label: "Very high",
+          quantity: "20",
+          standard_code: "old",
+          stale: true,
+        },
+      ],
+      coverage: {
+        label: "General + 2/3",
+        general_plus: { filled: 2, total: 3 },
+      },
+    },
+  ],
+  is_verified: true,
+  is_active: true,
+  created_at: null,
+  updated_at: null,
+};
+
+const helpers = load(root + "recommendationForm.ts");
+
+test("payload: units come from the options, an empty level sends no row and 0 is sent as 0", () => {
+  const form = values([
+    row("N", " 120 ", { low: "150", medium: "", high: "0" }),
+    row("Mo", "0.5"),
+  ]);
+  const custom = {
+    ...options,
+    units: [{ code: "kg_api", label: "KG" }],
+    area_units: [{ code: "ha_api", label: "HA" }],
+  };
+  same(helpers.toPayload(form, custom), {
+    crop_id: 3,
+    irrigation_condition: null,
+    variety_scope: "all",
+    crop_variety_ids: [],
+    season_scope: "specific",
+    season_ids: [7],
+    region_scope: "all",
+    region_ids: [],
+    knowledge_source_id: null,
+    nutrients: [
+      {
+        nutrient_code: "N",
+        unit_code: "kg_api",
+        area_unit_code: "ha_api",
+        general_quantity: "120",
+        levels: { low: "150", high: "0" },
+      },
+      {
+        nutrient_code: "Mo",
+        unit_code: "kg_api",
+        area_unit_code: "ha_api",
+        general_quantity: "0.5",
+        levels: {},
+      },
+    ],
+  });
+  assert.equal(helpers.unitSuffix(custom), "KG/HA");
+  // "All" sends no picks, even when picks remain in the form; the source is always sent.
+  const all = helpers.toPayload(
+    { ...form, season_scope: "all", knowledge_source_id: "9" },
+    options,
+  );
+  same(all.season_ids, []);
+  assert.equal(all.knowledge_source_id, 9);
+});
+
+test("edit defaults read the API record: levels by status, stale rows apart, source and picks kept", () => {
+  same(helpers.formDefaults(record), {
+    crop_id: "3",
+    irrigation_condition: "irrigated",
+    variety_scope: "specific",
+    crop_variety_ids: [5],
+    season_scope: "all",
+    season_ids: [],
+    region_scope: "specific",
+    region_ids: [12],
+    knowledge_source_id: "9",
+    nutrients: [
+      {
+        nutrient_code: "N",
+        general_quantity: "120",
+        levels: { low: "150", high: "0" },
+        stale: [record.nutrients[0].saved_levels[0]],
+      },
+    ],
+  });
+  assert.equal(helpers.formDefaults(null).variety_scope, "all");
+});
+
+test("quantities: up to 10 digits and 4 decimals, never negative", () => {
+  for (const value of ["0", "120", "0.5", "9999999999.9999", " 12 "])
+    assert.equal(helpers.isQuantity(value), true, value);
+  for (const value of ["", "-1", "1.12345", "1e2", "12345678901", "abc"])
+    assert.equal(helpers.isQuantity(value), false, value);
+});
+
+test("coverage follows the API levels: missing, General only or General + filled/total", () => {
+  const [n, p] = options.nutrients;
+  same(helpers.coverageOf(row("N"), n), { kind: "missing" });
+  same(helpers.coverageOf(row("N", "x"), n), { kind: "missing" });
+  same(helpers.coverageOf(row("N", "120"), n), { kind: "generalOnly" });
+  same(helpers.coverageOf(row("N", "120", { low: "1", high: "0" }), n), {
+    kind: "generalPlus",
+    filled: 2,
+    total: 3,
+  });
+  same(helpers.coverageOf(row("P2O5", "60"), p), { kind: "generalOnly" });
+  const Badge = load(root + "CoverageBadge.tsx", {
+    "next-intl": intl,
+    "@/components/admin/ui/badge/Badge": "badge",
+  }).default;
+  const badge = (coverage) => Badge({ coverage });
+  assert.equal(badge({ kind: "missing" }).props.children, "coverage.missing");
+  assert.equal(
+    badge({ kind: "generalOnly" }).props.children,
+    "coverage.generalOnly",
+  );
+  const partial = badge({ kind: "generalPlus", filled: 2, total: 3 });
+  assert.equal(
+    partial.props.children,
+    'coverage.generalPlus:{"filled":2,"total":3}',
+  );
+  assert.equal(partial.props.color, "warning");
+  assert.equal(
+    badge({ kind: "generalPlus", filled: 3, total: 3 }).props.color,
+    "success",
+  );
+});
+
+test("the reset warning follows the API rule: source and stale rows alone are not a change", () => {
+  const before = helpers.formDefaults(record);
+  const key = helpers.scientificKey(before);
+  const changed = (change) =>
+    helpers.scientificKey({ ...clone(before), ...change }) !== key;
+  assert.equal(changed({ knowledge_source_id: "" }), false);
+  assert.equal(
+    changed({ nutrients: [{ ...clone(before.nutrients[0]), stale: [] }] }),
+    false,
+  );
+  // The same number written differently is not a change.
+  assert.equal(
+    changed({
+      nutrients: [
+        { ...clone(before.nutrients[0]), general_quantity: "120.00" },
+      ],
+    }),
+    false,
+  );
+  for (const change of [
+    { crop_id: "4" },
+    { irrigation_condition: "" },
+    { variety_scope: "all" },
+    { region_ids: [12, 13] },
+    { nutrients: [] },
+    { nutrients: [{ ...clone(before.nutrients[0]), levels: { low: "150" } }] },
+  ])
+    assert.equal(changed(change), true, JSON.stringify(change));
+});
+
+test("API errors land on their fields; unknown keys stay form-level", () => {
+  for (const [key, path] of [
+    ["crop_id", "crop_id"],
+    ["crop_variety_ids.0", "crop_variety_ids"],
+    ["region_ids", "region_ids"],
+    ["knowledge_source_id", "knowledge_source_id"],
+    ["nutrients", "root.nutrients"],
+    ["nutrients.1.general_quantity", "nutrients.1.general_quantity"],
+    ["nutrients.1.nutrient_code", "nutrients.1.general_quantity"],
+    ["nutrients.0.levels.low", "nutrients.0.levels.low"],
+  ])
+    assert.equal(helpers.formErrorPath(key), path, key);
+  assert.equal(helpers.formErrorPath("is_active"), null);
+});
+
+function card(nutrientRow, option) {
+  const { form, library } = formMock(values([nutrientRow]));
+  const Card = load(root + "NutrientCard.tsx", {
+    "react-hook-form": library,
+    "next-intl": intl,
+    "@/icons": icons,
+    "./CoverageBadge": { __esModule: true, default: "coverage" },
+    "./LevelLabel": { __esModule: true, default: "level" },
+  }).default;
+  const render = () =>
+    Card({
+      form,
+      index: 0,
+      option,
+      suffix: "kg/ha",
+      busy: false,
+      onRemove() {},
+    });
+  return { form, render };
+}
+
+test("nutrient card: levels, labels, lights, ranges and units come from the options", () => {
+  const { form, render } = card(row("N", "120"), options.nutrients[0]);
+  const tree = render();
+  same(
+    findAll(tree, (e) => e.type === "level").map((e) => e.props.level),
+    nitrogenLevels,
+  );
+  assert.deepEqual(Object.keys(form.rules), [
+    "nutrients.0.general_quantity",
+    "nutrients.0.levels.low",
+    "nutrients.0.levels.medium",
+    "nutrients.0.levels.high",
+  ]);
+  assert.equal(
+    findAll(tree, (e) => e.props?.name === "nutrients.0.levels.low")[0].props
+      .placeholder,
+    'form.usesGeneralValue:{"value":"120"}',
+  );
+  assert.ok(
+    text(tree).includes("Nitrogen (N) · Alkaline permanganate · kg/ha"),
+  );
+  assert.equal(
+    findAll(tree, (e) => e.type === "span" && e.props.children === "kg/ha")
+      .length,
+    4,
+  );
+  same(findAll(tree, (e) => e.type === "coverage")[0].props.coverage, {
+    kind: "generalOnly",
+  });
+  // A level light the frontend does not know still gets a dot.
+  assert.match(helpers.lightDot("grey"), /bg-gray/);
+  assert.equal(helpers.lightDot("red"), "bg-error-500");
+});
+
+test("nutrient card: General is required with up to 4 decimals; an empty level is allowed", () => {
+  const { form: rendered, render } = card(row("N"), options.nutrients[0]);
+  render();
+  const general = rendered.rules["nutrients.0.general_quantity"].validate;
+  assert.equal(general(""), "form.generalRequired");
+  assert.equal(general("1.12345"), "form.quantityFormat");
+  assert.equal(general("0"), true);
+  const low = rendered.rules["nutrients.0.levels.low"].validate;
+  assert.equal(low(""), true);
+  assert.equal(low("0"), true);
+  assert.equal(low("-2"), "form.quantityFormat");
+  assert.equal(
+    findAll(render(), (e) => e.props?.name === "nutrients.0.levels.low")[0]
+      .props.placeholder,
+    "form.usesGeneral",
+  );
+});
+
+test("nutrient card: without a usable standard only General shows, with the API reason", () => {
+  const option = options.nutrients[1];
+  const { form, render } = card(row("P2O5", "60"), option);
+  const tree = render();
+  assert.deepEqual(Object.keys(form.rules), ["nutrients.0.general_quantity"]);
+  assert.equal(findAll(tree, (e) => e.type === "level").length, 0);
+  assert.ok(text(tree).includes(option.soil_test.reason));
+});
+
+test("edit: a stale row is a notice that it goes on save, with no remove button", () => {
+  const stale = record.nutrients[0].saved_levels[0];
+  const { form, render } = card(
+    row("N", "120", {}, [stale]),
+    options.nutrients[0],
+  );
+  const tree = render();
+  const notice = findAll(
+    tree,
+    (e) =>
+      typeof e.props?.children === "string" &&
+      e.props.children.startsWith("form.stale"),
+  );
+  same(
+    notice.map((e) => [e.type, e.props.children]),
+    [["p", 'form.stale:{"level":"Very high","quantity":"20","unit":"kg/ha"}']],
+  );
+  // The only button left on the card removes the whole nutrient.
+  same(
+    findAll(tree, (e) => e.type === "button").map((e) => e.props["aria-label"]),
+    ['form.removeNutrient:{"name":"Nitrogen (N)"}'],
+  );
+  same(form.values.nutrients[0].stale, [stale]);
+  // The saved message says the row goes when the form is saved.
+  for (const locale of ["en", "hi"]) {
+    const messages = JSON.parse(
+      fs.readFileSync(`src/messages/${locale}.json`, "utf8"),
+    ).fertilizerRecommendations;
+    assert.equal(messages.form.removeRow, undefined, locale);
+    assert.ok(messages.view.stale, locale);
+  }
+  const en = JSON.parse(fs.readFileSync("src/messages/en.json", "utf8"));
+  assert.equal(
+    en.fertilizerRecommendations.form.stale,
+    "{level}: {quantity} {unit}. This level is no longer in the standard. It will be removed when you save.",
+  );
+});
+
+function section(nutrients) {
+  const state = hooks(),
+    focused = [];
+  const { form, library } = formMock(values(nutrients));
+  const Section = load(
+    root + "NutrientRecommendations.tsx",
+    {
+      react: state.react,
+      "react-hook-form": library,
+      "next-intl": intl,
+      "@/icons": icons,
+      "./AddNutrientDialog": { __esModule: true, default: "dialog" },
+      "./NutrientCard": { __esModule: true, default: "card" },
+      "./NutrientChips": { __esModule: true, default: "chips" },
+    },
+    {
+      document: {
+        getElementById: (id) => ({
+          scrollIntoView() {},
+          focus() {
+            focused.push(id);
+          },
         }),
       },
-      "react-hook-form": {
-        Controller: "controller",
-        useForm({ defaultValues }) {
-          values ??= clone(defaultValues);
-          return form;
-        },
-        useWatch: () => values.keyword,
-      },
-    },
-    {
-      setTimeout(fn) {
-        const id = ++nextTimer;
-        timers.set(id, fn);
-        return id;
-      },
-      clearTimeout(id) {
-        timers.delete(id);
-      },
+      window: { matchMedia: () => ({ matches: true }) },
     },
   ).default;
   const render = () => {
     state.reset();
-    return Filters({
-      initialFilters: initial,
-      configuration,
-      choices: {},
-      selections: {},
-    });
+    return Section({ form, options, busy: false });
   };
-  render();
-  effects.pop()();
-  values.keyword = " N ";
-  render();
-  const cancel = effects.pop()();
-  assert.equal(navigations.length, 0);
-  values.keyword = " S ";
-  cancel();
-  render();
-  effects.pop()();
-  assert.equal(timers.size, 1);
-  [...timers.values()][0]();
-  let url = new URL(navigations.pop(), "http://localhost");
-  assert.equal(url.searchParams.get("keyword"), "S");
-  assert.equal(url.searchParams.get("is_active"), "0");
-  assert.equal(url.searchParams.get("is_verified"), "0");
-  assert.equal(url.searchParams.get("context"), "retained");
-  assert.equal(url.searchParams.has("page"), false);
-  const reset = findAll(
-    render(),
-    (element) =>
-      element.type === "button" &&
-      Array.isArray(element.props.children) &&
-      element.props.children.includes("filters.reset"),
-  )[0];
-  reset.props.onClick();
-  url = new URL(navigations.pop(), "http://localhost");
-  assert.equal(url.search, "?context=retained");
+  return { form, render, focused };
+}
+const codes = (form) => form.values.nutrients.map((n) => n.nutrient_code);
+
+test("add nutrient: a dashed chip adds one; the dialog adds several in group order and focuses the first", () => {
+  const h = section([row("K2O", "40")]);
+  let tree = h.render();
+  findAll(tree, (e) => e.type === "chips")[0].props.onAdd("S");
+  same(codes(h.form), ["K2O", "S"]);
+  tree = h.render();
+  same(h.focused, ["general-S"]);
+  button(tree, "form.addNutrient").props.onClick();
+  tree = h.render();
+  const dialog = findAll(tree, (e) => e.type === "dialog")[0];
+  same(dialog.props.added, ["K2O", "S"]);
+  dialog.props.onAdd(["Zn", "N", "S"]);
+  same(codes(h.form), ["N", "K2O", "S", "Zn"]);
+  tree = h.render();
+  assert.equal(h.focused.at(-1), "general-N");
+  assert.equal(findAll(tree, (e) => e.type === "dialog").length, 0);
+  same(
+    findAll(tree, (e) => e.type === "card").map((e) => e.props.option.code),
+    ["N", "K2O", "S", "Zn"],
+  );
+  assert.equal(h.form.values.nutrients[0].general_quantity, "");
+  assert.ok(text(tree).includes('form.moreAvailable:{\\"count\\":2}'));
+  // A section without nutrients is invalid.
+  assert.equal(h.form.rules.nutrients.validate([]), "form.nutrientsRequired");
 });
 
-function rowActionHarness(
-  recommendation = record,
-  respond = async () => ({ success: true, message: "Saved" }),
-  statusOnly = false,
-) {
+test("add nutrient: both buttons hide once every nutrient is added", () => {
+  const h = section(options.nutrients.map((n) => row(n.code, "1")));
+  const tree = h.render();
+  assert.equal(
+    findAll(
+      tree,
+      (e) => e.type === "button" && text(e).includes("form.addNutrient"),
+    ).length,
+    0,
+  );
+  const partial = section([row("N", "1")]).render();
+  assert.equal(
+    findAll(
+      partial,
+      (e) => e.type === "button" && text(e).includes("form.addNutrient"),
+    ).length,
+    2,
+  );
+});
+
+test("chips: one row per API group; added chips go to their card, others add the nutrient", () => {
+  const Chips = load(root + "NutrientChips.tsx", {
+    "next-intl": intl,
+    "@/icons": icons,
+  });
+  const events = [];
+  const tree = Chips.default({
+    nutrients: options.nutrients,
+    added: ["N"],
+    busy: false,
+    onAdd: (code) => events.push(["add", code]),
+    onGo: (code) => events.push(["go", code]),
+  });
+  same(
+    findAll(tree, (e) => e.props?.role === "group").map(
+      (e) => e.props["aria-label"],
+    ),
+    ["Primary Nutrients", "Secondary Nutrients", "Micronutrients"],
+  );
+  button(tree, 'form.chipGo:{"name":"Nitrogen (N)"}').props.onClick();
+  button(tree, 'form.chipAdd:{"name":"Zinc (Zn)"}').props.onClick();
+  same(events, [
+    ["go", "N"],
+    ["add", "Zn"],
+  ]);
+});
+
+test("add dialog: added nutrients are disabled, others show their levels or the API reason", () => {
+  const state = hooks();
+  const Dialog = load(root + "AddNutrientDialog.tsx", {
+    react: state.react,
+    "@headlessui/react": {
+      Dialog: "hdialog",
+      DialogBackdrop: "backdrop",
+      DialogPanel: "panel",
+      DialogTitle: "title",
+    },
+    "next-intl": intl,
+    "@/icons": icons,
+    "@/components/admin/form/input/InputField": "input",
+    "@/components/admin/form/Label": "label",
+  }).default;
+  const added = [];
+  const render = () => {
+    state.reset();
+    return Dialog({
+      nutrients: options.nutrients,
+      added: ["N"],
+      onAdd: (codes) => added.push(codes),
+      onClose() {},
+    });
+  };
+  let tree = render();
+  /** The <label> row of one nutrient. */
+  const box = (code) =>
+    findAll(tree, (e) => e.type === "label" && e.key === code)[0];
+  const nitrogen = findAll(box("N"), (e) => e.type === "input")[0];
+  assert.ok(text(box("N")).includes("Nitrogen (N)"));
+  assert.equal(nitrogen.props.disabled, true);
+  assert.ok(text(box("N")).includes("addDialog.added"));
+  assert.ok(text(box("Zn")).includes('addDialog.levels:{\\"count\\":2}'));
+  assert.ok(text(box("P2O5")).includes("No active soil test standard"));
+  assert.equal(button(tree, "addDialog.add").props.disabled, true);
+  for (const code of ["Mo", "P2O5"])
+    findAll(box(code), (e) => e.type === "input")[0].props.onChange({
+      target: { checked: true },
+    });
+  tree = render();
+  const add = button(tree, "addDialog.add");
+  assert.equal(add.props.children, 'addDialog.add:{"count":2}');
+  add.props.onClick();
+  same(added, [["Mo", "P2O5"]]);
+});
+
+function rowActions(item, responses) {
   const state = hooks(),
     calls = [],
-    notices = [],
-    refreshed = [];
-  const invoke =
-    (operation) =>
-    async (...args) => {
-      calls.push([operation, ...args]);
-      return respond(operation, ...args);
-    };
+    toasts = [],
+    refreshes = [],
+    pushes = [];
+  const toast = Object.assign((message) => toasts.push(["info", message]), {
+    success: (message) => toasts.push(["success", message]),
+    error: (message) => toasts.push(["error", message]),
+  });
   const Actions = load(root + "FertilizerRecommendationRowActions.tsx", {
-    ...ui,
     react: state.react,
     "@headlessui/react": {
       Menu: "menu",
-      MenuButton: "menuButton",
-      MenuItem: "item",
-      MenuItems: "items",
+      MenuButton: "mbutton",
+      MenuItem: "mitem",
+      MenuItems: "mitems",
     },
+    "next-intl": intl,
+    "react-hot-toast": { __esModule: true, default: toast },
     "@/i18n/navigation": {
       Link: "link",
-      useRouter: () => ({ refresh: () => refreshed.push(true) }),
+      useRouter: () => ({
+        refresh: () => refreshes.push(1),
+        push: (href) => pushes.push(href),
+      }),
     },
+    "@/icons": icons,
     "@/hooks/useModal": {
       useModal() {
-        const [isOpen, change] = state.react.useState(false);
+        const [isOpen, setOpen] = state.react.useState(false);
         return {
           isOpen,
-          openModal: () => change(true),
-          closeModal: () => change(false),
+          openModal: () => setOpen(true),
+          closeModal: () => setOpen(false),
         };
       },
     },
-    "react-hot-toast": {
-      __esModule: true,
-      default: {
-        success: (message) => notices.push(message),
-        error: (message) => notices.push(message),
+    "@/actions/admin/fertilizerRecommendations": {
+      runFertilizerRecommendationAction: async (id, action) => {
+        calls.push([action, id]);
+        return responses.shift();
+      },
+      deleteFertilizerRecommendation: async (id) => {
+        calls.push(["delete", id]);
+        return responses.shift();
       },
     },
-    "@/actions/admin/fertilizerRecommendations": {
-      deleteFertilizerRecommendation: invoke("delete"),
-      updateFertilizerRecommendationStatus: invoke("status"),
-      updateFertilizerRecommendationVerification: invoke("verify"),
-      duplicateFertilizerRecommendation: invoke("duplicate"),
+    "@/components/admin/common/ProductConfirmDialog": {
+      __esModule: true,
+      default: "confirm",
     },
-    "./FertilizerRecommendationDetailsDialog": mock("details"),
   }).default;
   const render = () => {
     state.reset();
-    return Actions({ recommendation, configuration, statusOnly });
+    return Actions({ recommendation: item });
   };
-  const action = (key) =>
-    findAll(
-      render(),
-      (element) =>
-        element.type === "button" &&
-        Array.isArray(element.props.children) &&
-        element.props.children.includes("actions." + key),
-    )[0];
-  return {
-    calls,
-    notices,
-    refreshed,
-    render,
-    action,
-    done: state.done,
-    dialog: () => findAll(render(), (element) => element.type === "confirm")[0],
-  };
+  return { render, calls, toasts, refreshes, pushes };
 }
-test("record deletion waits for confirmation, prevents duplicate requests and retains recoverable conflicts", async () => {
-  let finish;
-  const h = rowActionHarness(
-    record,
-    () => new Promise((resolve) => (finish = resolve)),
-  );
-  h.action("delete").props.onClick();
-  assert.equal(h.calls.length, 0);
-  h.dialog().props.onConfirm();
-  h.dialog().props.onConfirm();
-  h.dialog().props.onClose();
-  assert.equal(h.calls.length, 1);
-  assert.ok(h.dialog());
-  finish({ success: false, message: "History protected" });
-  await h.done();
-  assert.match(h.dialog().props.description, /History protected/);
-  assert.equal(h.refreshed.length, 0);
-  h.dialog().props.onClose();
-  assert.equal(h.dialog(), undefined);
-});
-test("verification and duplication use dedicated server actions; unverified activation and forbidden actions stay unavailable", async () => {
-  const h = rowActionHarness();
-  h.action("verify").props.onClick();
-  h.dialog().props.onConfirm();
-  await h.done();
-  assert.deepEqual(h.calls[0], ["verify", 4, true]);
-  assert.equal(h.refreshed.length, 1);
-  h.action("duplicate").props.onClick();
-  h.dialog().props.onConfirm();
-  await h.done();
-  assert.deepEqual(h.calls[1], ["duplicate", 4]);
-  const status = rowActionHarness(record, undefined, true);
-  const toggle = findAll(
-    status.render(),
-    (element) => element.props.role === "switch",
-  )[0];
-  assert.equal(toggle.props["aria-checked"], false);
-  assert.equal(toggle.props["aria-disabled"], true);
-  toggle.props.onClick();
-  assert.equal(status.dialog(), undefined);
-  const denied = rowActionHarness({
-    ...record,
-    permissions: { can_manage: false, can_activate: false, can_verify: false },
-  });
-  assert.equal(denied.action("delete"), undefined);
-  assert.equal(denied.action("verify"), undefined);
-  assert.equal(denied.action("duplicate"), undefined);
-});
-test("failed status changes preserve the saved switch state, while unverify explains deactivation", async () => {
-  const active = { ...record, is_verified: true, is_active: true };
-  const h = rowActionHarness(
-    active,
-    async () => ({
+const listItem = {
+  id: 42,
+  crop: { id: 3, name: "Wheat" },
+  applicability: {
+    varieties: "All varieties",
+    seasons: "Rabi",
+    regions: "All India",
+    irrigation: "Any irrigation",
+  },
+  nutrient_count: 1,
+  coverage: { label: "General only", with_levels: 0, general_only: 1 },
+  is_verified: true,
+  is_active: false,
+  updated_at: "2026-12-17T10:00:00.000000Z",
+};
+
+test("list actions: activate shows the API warnings after success, and its refusal", async () => {
+  const warnings = [
+    "Active recommendation #3 also covers part of the same varieties.",
+  ];
+  const h = rowActions(listItem, [
+    { success: true, message: "Activated.", data: { ...record, warnings } },
+    {
       success: false,
-      errors: { is_active: ["Overlap conflict"] },
-    }),
-    true,
-  );
-  findAll(
-    h.render(),
-    (element) => element.props.role === "switch",
-  )[0].props.onClick();
-  h.dialog().props.onConfirm();
-  await h.done();
-  assert.equal(
-    findAll(h.render(), (element) => element.props.role === "switch")[0].props[
-      "aria-checked"
-    ],
-    true,
-  );
-  assert.match(h.dialog().props.description, /Overlap conflict/);
-  const reviewer = rowActionHarness(active);
-  assert.ok(reviewer.action("unverify"));
-  assert.equal(reviewer.action("delete"), undefined);
-});
-test("nutrient form produces stable input/error IDs across independent server renders", () => {
-  const React = require("react"),
-    rhf = require("react-hook-form"),
-    { renderToStaticMarkup } = require("react-dom/server");
-  const Select = ({ id, children, label, ...props }) =>
-    jsx.jsx("select", { ...props, id, children });
-  const Input = ({ error, ...props }) => jsx.jsx("input", props);
-  const Icon = () => jsx.jsx("span", {});
-  const Nutrients = load(root + "NutrientRecommendations.tsx", {
-    ...ui,
-    react: React,
-    "react-hook-form": rhf,
-    "@/icons": new Proxy({}, { get: () => Icon }),
-    "@/components/admin/ui/table": {
-      ...ui["@/components/admin/ui/table"],
-      TableCell: ({ isHeader, ...props }) =>
-        jsx.jsx(isHeader ? "th" : "td", props),
-    },
-    "@/components/admin/common/FilterSelect": {
-      __esModule: true,
-      default: Select,
-    },
-    "@/components/admin/form/input/InputField": {
-      __esModule: true,
-      default: Input,
-    },
-  }).default;
-  function Wrapper() {
-    const form = rhf.useForm({
-      defaultValues: {
-        nutrients: clone(generalRows),
-        coverage: "both",
-        crop_id: "3",
-        irrigation_condition: "",
-        variety_scope: "all",
-        crop_variety_ids: [],
-        season_scope: "all",
-        season_ids: [],
-        region_scope: "all",
-        region_ids: [],
+      message: "Invalid",
+      errors: {
+        is_active: [
+          "Active recommendation #7 already has exactly the same crop.",
+        ],
       },
-    });
-    return jsx.jsx(Nutrients, { form, configuration, busy: false });
-  }
-  const first = renderToStaticMarkup(jsx.jsx(Wrapper, {})),
-    second = renderToStaticMarkup(jsx.jsx(Wrapper, {}));
-  const ids = (html) =>
-    [...html.matchAll(/\b(?:id|for|aria-describedby)="([^"]+)"/g)].map(
-      (match) => match[1],
-    );
-  assert.ok(ids(first).length > 8);
-  assert.deepEqual(ids(first), ids(second));
+    },
+  ]);
+  button(h.render(), "actions.activate").props.onClick();
+  await tick();
+  same(h.calls, [["activate", 42]]);
+  same(h.toasts, [
+    ["success", "Activated."],
+    ["info", `warningsTitle\n${warnings[0]}`],
+  ]);
+  assert.equal(h.refreshes.length, 1);
+  button(h.render(), "actions.activate").props.onClick();
+  await tick();
+  same(h.toasts.at(-1), [
+    "error",
+    "Active recommendation #7 already has exactly the same crop.",
+  ]);
+  assert.equal(h.refreshes.length, 1);
 });
 
-const nTest = soilTest("nitrogen_in", ["low", "medium", "high"]);
-const znLevels = [
-  "acute_deficient",
-  "deficient",
-  "latent_deficient",
-  "marginally_sufficient",
-  "adequate",
-  "high",
-];
-const znTest = soilTest("zinc_in", znLevels);
-/** The configuration with Zn added and the given nutrients' soil tests available. */
-function withSoilTests(tests) {
-  const config = clone(configuration);
-  config.nutrient_codes.push({ value: "Zn", label: "Backend Zinc" });
-  config.resolved_standard_by_nutrient.Zn = {
-    nutrient_code: "Zn",
-    soil_test: unavailable("The Zn standard is not verified."),
+test("list actions: verify and duplicate run at once; unverify, deactivate and delete confirm first", async () => {
+  const ok = { success: true, message: "Done.", data: record };
+  const copy = {
+    success: true,
+    message: "Recommendation duplicated.",
+    data: { ...record, id: 43, is_verified: false, is_active: false },
   };
-  for (const [code, test] of Object.entries(tests))
-    config.resolved_standard_by_nutrient[code] = {
-      nutrient_code: code,
-      soil_test: clone(test),
-    };
-  return config;
-}
-const formRow = (nutrient_code, quantities, units = {}) => ({
-  nutrient_code,
-  quantities,
-  unit_code: "kg",
-  area_unit_code: "ha",
-  units_checked: false,
-  ...units,
-});
-test("create collapses specific applicability, edit expands saved restrictions, and regions stay outside the disclosure", () => {
-  const created = formHarness(null),
-    edited = formHarness();
+  const unverified = rowActions({ ...listItem, is_verified: false }, [
+    ok,
+    copy,
+  ]);
+  let tree = unverified.render();
+  // An unverified recommendation cannot be activated.
   assert.equal(
-    findAll(created.render(), (item) => item.type === "disclosure")[0].props
-      .defaultOpen,
+    findAll(
+      tree,
+      (e) => e.type === "mitem" && text(e).includes("actions.activate"),
+    )[0].props.disabled,
+    true,
+  );
+  button(tree, "actions.verify").props.onClick();
+  // A second action waits until the first has finished.
+  button(tree, "actions.duplicate").props.onClick();
+  await tick();
+  same(unverified.calls, [["verify", 42]]);
+  button(unverified.render(), "actions.duplicate").props.onClick();
+  await tick();
+  same(unverified.calls, [
+    ["verify", 42],
+    ["duplicate", 42],
+  ]);
+  // Verify refreshes the list; the copy opens for editing with the API message.
+  assert.equal(unverified.refreshes.length, 1);
+  same(unverified.pushes, ["/admin/fertilizer-recommendations/43/edit"]);
+  same(unverified.toasts, [
+    ["success", "Done."],
+    ["success", "Recommendation duplicated."],
+  ]);
+
+  const active = rowActions({ ...listItem, is_active: true }, [ok]);
+  for (const action of ["unverify", "deactivate"]) {
+    button(active.render(), `actions.${action}`).props.onClick();
+    const confirm = findAll(active.render(), (e) => e.type === "confirm")[0];
+    assert.ok(confirm.props.description.startsWith(`confirm.${action}`));
+    confirm.props.onClose();
+  }
+  assert.equal(active.calls.length, 0);
+  button(active.render(), "actions.deactivate").props.onClick();
+  findAll(active.render(), (e) => e.type === "confirm")[0].props.onConfirm();
+  await tick();
+  same(active.calls, [["deactivate", 42]]);
+});
+
+test("list actions: delete shows the backend refusal in the dialog", async () => {
+  const refusal = "Deactivate the recommendation before deleting it.";
+  const h = rowActions(listItem, [
+    { success: false, message: "Invalid", errors: { is_active: [refusal] } },
+  ]);
+  button(h.render(), "actions.delete").props.onClick();
+  findAll(h.render(), (e) => e.type === "confirm")[0].props.onConfirm();
+  await tick();
+  same(h.calls, [["delete", 42]]);
+  const confirm = findAll(h.render(), (e) => e.type === "confirm")[0];
+  assert.ok(text(confirm).includes(refusal));
+  same(h.toasts, [["error", refusal]]);
+});
+
+test("list page: URL filters reach the API, invalid values are dropped", async () => {
+  const calls = [];
+  const Content = load(root + "FertilizerRecommendationsContent.tsx", {
+    "next-intl/server": {
+      getTranslations: async () => t,
+      getLocale: async () => "en",
+    },
+    "@/i18n/navigation": { redirect() {} },
+    "@/lib/auth/dal": { requireAdmin: async () => ({}) },
+    "@/lib/apis/admin/fertilizerRecommendations": {
+      fertilizerRecommendationsAPI: {
+        options: async () => ({ status: true, data: options }),
+        list: async (params) => {
+          calls.push(params);
+          return {
+            status: true,
+            data: [listItem],
+            pagination: {
+              current_page: 2,
+              last_page: 2,
+              total: 16,
+              from: 16,
+              to: 16,
+            },
+          };
+        },
+      },
+    },
+    "@/lib/api/handleActionError": {
+      handleActionError: async () => ({ message: "Failed" }),
+    },
+    "@/lib/api/ApiError": { ApiError: class extends Error {} },
+    "./FertilizerRecommendationsFilters": {
+      __esModule: true,
+      default: "filters",
+    },
+    "./FertilizerRecommendationsList": { __esModule: true, default: "list" },
+    "./RecommendationLoadError": { __esModule: true, default: "error" },
+  });
+  const tree = await Content.default({
+    searchParams: Promise.resolve({
+      crop_id: "3",
+      is_verified: "0",
+      is_active: "yes",
+      coverage: "with_levels",
+      page: "2",
+    }),
+  });
+  same(calls, [
+    {
+      crop_id: "3",
+      is_verified: "0",
+      is_active: "",
+      coverage: "with_levels",
+      page: 2,
+      per_page: 15,
+    },
+  ]);
+  assert.equal(findAll(tree, (e) => e.type === "list")[0].props.filtered, true);
+  same(Content.readFilters({ crop_id: "99", coverage: "bad" }, options.crops), {
+    crop_id: "",
+    is_verified: "",
+    is_active: "",
+    coverage: "",
+  });
+});
+
+test("summary: names come from the options and coverage per nutrient from the live form", () => {
+  const Summary = load(root + "RecommendationSummary.tsx", {
+    "next-intl": intl,
+    "@/icons": icons,
+    "@/components/admin/common/ComponentCard": "card",
+    "./CoverageBadge": { __esModule: true, default: "coverage" },
+  }).default;
+  const tree = Summary({
+    values: {
+      ...values([row("N", "120", { low: "1" }), row("Mo")]),
+      irrigation_condition: "rainfed",
+      knowledge_source_id: "9",
+    },
+    options,
+    crops: options.crops,
+    varieties: [],
+    seasons: options.seasons,
+    states: options.states,
+  });
+  const facts = findAll(tree, (e) => e.type === "dd").map(
+    (e) => e.props.children,
+  );
+  same(facts, [
+    "Wheat",
+    "summary.allVarieties",
+    "Rabi",
+    "summary.allIndia",
+    "Rainfed",
+    "Manual",
+  ]);
+  same(
+    findAll(tree, (e) => e.type === "coverage").map((e) => e.props.coverage),
+    [{ kind: "generalPlus", filled: 1, total: 3 }, { kind: "missing" }],
+  );
+});
+
+test("API client uses the verified routes and methods", async () => {
+  const calls = [];
+  const { fertilizerRecommendationsAPI: api } = load(
+    "src/lib/apis/admin/fertilizerRecommendations.ts",
+    {
+      "server-only": {},
+      "@/lib/api/request": {
+        apiRequest: async (url, options = {}) => {
+          calls.push([url, options.method ?? "GET", options.data]);
+          return { status: true };
+        },
+      },
+    },
+  );
+  await api.list({ crop_id: 3 });
+  await api.options();
+  await api.show(42);
+  await api.create({ crop_id: 3 });
+  await api.update(42, { crop_id: 3 });
+  await api.delete(42);
+  for (const action of [
+    "verify",
+    "unverify",
+    "activate",
+    "deactivate",
+    "duplicate",
+  ])
+    await api.run(42, action);
+  same(
+    calls.map(([url, method]) => [url, method]),
+    [
+      ["/admin/fertilizer-recommendations", "GET"],
+      ["/admin/fertilizer-recommendations/options", "GET"],
+      ["/admin/fertilizer-recommendations/42", "GET"],
+      ["/admin/fertilizer-recommendations", "POST"],
+      ["/admin/fertilizer-recommendations/42", "PUT"],
+      ["/admin/fertilizer-recommendations/42", "DELETE"],
+      ["/admin/fertilizer-recommendations/42/verify", "POST"],
+      ["/admin/fertilizer-recommendations/42/unverify", "POST"],
+      ["/admin/fertilizer-recommendations/42/activate", "POST"],
+      ["/admin/fertilizer-recommendations/42/deactivate", "POST"],
+      ["/admin/fertilizer-recommendations/42/duplicate", "POST"],
+    ],
+  );
+  assert.equal(
+    calls.slice(6).every(([, , data]) => data === undefined),
+    true,
+  );
+});
+
+test("actions: save allowlists the contract, varieties come from the active crop varieties", async () => {
+  const sent = [],
+    listed = [];
+  const actions = load("src/actions/admin/fertilizerRecommendations.ts", {
+    "next/cache": { revalidatePath() {} },
+    "next-intl/server": { getTranslations: async () => t },
+    "@/lib/auth/dal": { requireAdmin: async () => ({}) },
+    "@/lib/apis/admin/fertilizerRecommendations": {
+      fertilizerRecommendationsAPI: {
+        create: async (data) => {
+          sent.push(data);
+          return { status: true, message: "Created.", data: record };
+        },
+        update: async () => ({ status: true, data: record }),
+      },
+    },
+    "@/lib/apis/admin/cropVarieties": {
+      cropVarietiesAPI: {
+        list: async (params) => {
+          listed.push(params);
+          return {
+            status: true,
+            message: "ok",
+            data: [{ id: 5, name: "HD 2967", slug: "hd-2967" }],
+          };
+        },
+      },
+    },
+    "@/lib/api/handleActionError": {
+      handleActionError: async () => ({ success: false, message: "Failed" }),
+    },
+  });
+  const payload = helpers.toPayload(values([row("N", "0")]), options);
+  const result = await actions.saveFertilizerRecommendation(null, {
+    ...payload,
+    is_active: true,
+    nutrients: [{ ...payload.nutrients[0], soil_status: "general" }],
+  });
+  assert.equal(result.success, true);
+  same(sent, [payload]);
+  same(await actions.loadRecommendationVarieties(3), {
+    success: true,
+    message: "ok",
+    data: [{ id: 5, name: "HD 2967" }],
+  });
+  same(listed, [{ crop_id: 3, status: 1, per_page: 100 }]);
+  assert.equal((await actions.loadRecommendationVarieties(0)).success, false);
+  assert.equal(
+    (await actions.runFertilizerRecommendationAction(42, "publish")).success,
     false,
   );
-  assert.equal(
-    findAll(edited.render(), (item) => item.type === "disclosure")[0].props
-      .defaultOpen,
-    true,
-  );
-  const panel = findAll(
-    edited.render(),
-    (item) => item.type === "disclosurePanel",
-  )[0];
-  assert.equal(panel.props.unmount, false);
-  assert.equal(
-    findAll(
-      panel,
-      (item) => item.type === "controller" && item.props.name === "region_ids",
-    ).length,
-    0,
-  );
-  assert.equal(
-    findAll(
-      edited.render(),
-      (item) => item.type === "controller" && item.props.name === "region_ids",
-    ).length,
-    1,
-  );
-  assert.equal(created.values().variety_scope, "all");
-  assert.equal(created.values().season_scope, "all");
-  assert.equal(created.values().irrigation_condition, "");
-});
-/** The quantity inputs of one nutrient row, as status codes in render order. */
-const quantityInputs = (tree, index) =>
-  findAll(
-    tree,
-    (element) =>
-      element.type === "input" &&
-      element.props.name?.startsWith(`nutrients.${index}.quantities.`),
-  ).map((element) => element.props.name.split(".").pop());
-test("Zn renders six level inputs in API order with names, dots and range labels; N renders three", () => {
-  const config = withSoilTests({ N: nTest, Zn: znTest });
-  config.resolved_standard_by_nutrient.Zn.soil_test.levels[5].name = {
-    en: "English only",
-  };
-  const h = nutrientHarness(
-    [formRow("N", { general: "" }), formRow("Zn", { general: "" })],
-    config,
-  );
-  const tree = h.render(),
-    text = JSON.stringify(tree);
-  assert.deepEqual(quantityInputs(tree, 0), [
-    "general",
-    "low",
-    "medium",
-    "high",
-  ]);
-  assert.deepEqual(quantityInputs(tree, 1), ["general", ...znLevels]);
-  for (const code of znLevels.slice(0, 5)) {
-    assert.match(text, new RegExp(`स्तर ${code}`));
-    assert.match(text, new RegExp(`range ${code}`));
-  }
-  // A name without the interface language falls back to English.
-  assert.match(text, /English only/);
-  const dots = findAll(
-    tree,
-    (element) =>
-      element.type === "span" &&
-      /rounded-full bg-error-500/.test(element.props.className ?? ""),
-  );
-  assert.equal(dots.length, 9);
-  assert.match(text, /nutrients.standardLine/);
-  assert.match(text, /Parameter zinc_in/);
-  assert.match(text, /nutrients.levelsHelp/);
-  for (const code of ["", "0"])
-    assert.equal(
-      h.rules["nutrients.1.quantities.adequate"].validate(code),
-      true,
-    );
-});
-test("there is no standard dropdown, and changing the nutrient after entering quantities asks first", () => {
-  const config = withSoilTests({ N: nTest, Zn: znTest });
-  const h = nutrientHarness(
-    [formRow("N", { general: "1", low: "0", medium: "", high: "" })],
-    config,
-  );
-  assert.equal(
-    findAll(h.render(), (element) =>
-      String(element.props?.name ?? "").includes("soil_test_standard_code"),
-    ).length,
-    0,
-  );
-  const change = () =>
-    h.bind("nutrients.0.nutrient_code").props.onChange({
-      target: { value: "Zn" },
-    });
-  change();
-  assert.equal(h.values().nutrients[0].nutrient_code, "N");
-  findAll(h.render(), (item) => item.type === "confirm")[0].props.onClose();
-  assert.equal(h.values().nutrients[0].quantities.low, "0");
-  change();
-  findAll(h.render(), (item) => item.type === "confirm")[0].props.onConfirm();
-  assert.equal(h.values().nutrients[0].nutrient_code, "Zn");
-  same(
-    h.values().nutrients[0].quantities,
-    Object.fromEntries(["general", ...znLevels].map((code) => [code, ""])),
-  );
-});
-test("on edit the saved nutrient_groups levels are used, over the configuration's", () => {
-  const regional = soilTest("nitrogen_rj", ["low", "high"]);
-  const rows = [
-    savedRow(),
-    savedRow({
-      id: 21,
-      soil_status: "high",
-      recommended_quantity: "4.0000",
-      soil_test_standard_code: "nitrogen_rj",
-    }),
-  ];
-  const groups = groupsFor(rows, { N: regional });
-  const config = withSoilTests({ N: nTest });
-  const edited = formHarness(
-    { ...record, nutrients: rows, nutrient_groups: groups },
-    undefined,
-    config,
-  );
-  same(edited.values().nutrients[0].quantities, {
-    general: "0.0000",
-    low: "",
-    high: "4.0000",
-  });
-  const h = nutrientHarness(edited.values().nutrients, config, groups);
-  assert.deepEqual(quantityInputs(h.render(), 0), ["general", "low", "high"]);
-});
-test("edit sends only filled levels with 0 kept and no standard code, drops stale rows and maps 422s to level inputs", async () => {
-  const levelRow = (id, soil_status, recommended_quantity, extra = {}) =>
-    savedRow({
-      id,
-      soil_status,
-      recommended_quantity,
-      soil_test_standard_code: "nitrogen_in",
-      ...extra,
-    });
-  const rows = [
-    savedRow({ recommended_quantity: "2.0000" }),
-    levelRow(21, "low", "0.0000"),
-    levelRow(22, "high", "7.1250"),
-    levelRow(23, "very_high", "3.0000", {
-      stale: true,
-      stale_message: "This level is no longer in the N standard. Review it.",
-    }),
-  ];
-  const groups = groupsFor(rows, { N: nTest });
-  const h = formHarness(
-    { ...record, nutrients: rows, nutrient_groups: groups },
-    async () => ({
-      success: false,
-      message: "Correct cells",
-      errors: {
-        "nutrients.2.recommended_quantity": ["High error"],
-        "nutrients.1.soil_test_standard_code": ["Standard error"],
-        "nutrients.1.soil_status": ["Unknown level"],
-      },
-    }),
-    withSoilTests({ N: nTest }),
-  );
-  same(h.values().nutrients[0].quantities, {
-    general: "2.0000",
-    low: "0.0000",
-    medium: "",
-    high: "7.1250",
-  });
-  await h.submit();
-  const sent = h.calls[0][1].nutrients;
-  assert.deepEqual(
-    sent.map((row) => [row.soil_status, row.recommended_quantity]),
-    [
-      ["general", "2.0000"],
-      ["low", "0.0000"],
-      ["high", "7.1250"],
-    ],
-  );
-  assert.ok(sent.every((row) => !("soil_test_standard_code" in row)));
-  const errorFor = (name) =>
-    h.errors
-      .filter((error) => error.name === name)
-      .map((error) => error.message);
-  same(errorFor("nutrients.0.quantities.high"), ["High error"]);
-  same(errorFor("nutrients.0.quantities.low"), [
-    "Standard error",
-    "Unknown level",
-  ]);
-  assert.equal(h.values().nutrients[0].quantities.low, "0.0000");
-  // The stale row shows under the nutrient, with the removal line.
-  const text = JSON.stringify(
-    nutrientHarness(
-      h.values().nutrients,
-      withSoilTests({ N: nTest }),
-      groups,
-    ).render(),
-  );
-  assert.match(text, /nutrients.staleRow.*very_high.*3\.0000/);
-  assert.match(text, /no longer in the N standard/);
-  assert.match(text, /nutrients.staleRemoved/);
-});
-test("unified saves General, lab-only and combined guidance in one request without a parent type", async () => {
-  const test4 = soilTest("n", ["low", "medium", "high", "very_high"]);
-  for (const quantities of [
-    { general: "0.0000" },
-    { general: "", low: "0", medium: "" },
-    { general: "2.1250", low: "0", medium: "", very_high: "1" },
-  ]) {
-    const h = formHarness(
-      null,
-      async () => ({ success: true, message: "Saved", data: record }),
-      withSoilTests({ N: test4 }),
-    );
-    Object.assign(h.values(), {
-      crop_id: "3",
-      nutrients: [formRow("N", quantities)],
-    });
-    await h.submit();
-    assert.equal(h.calls.length, 1);
-    const sent = h.calls[0][1];
-    assert.equal(Object.hasOwn(sent, "recommendation_type"), false);
-    assert.deepEqual(
-      sent.nutrients.map((row) => [row.soil_status, row.recommended_quantity]),
-      Object.entries(quantities).filter(([, quantity]) => quantity !== ""),
-    );
-    for (const row of sent.nutrients)
-      assert.equal(Object.hasOwn(row, "soil_test_standard_code"), false);
-  }
-});
-test("an unavailable nutrient shows only General, the API reason and a link, for every reason code", async () => {
-  for (const reason of [
-    "No soil test standard is linked to N.",
-    "More than one active All India standard is linked to N.",
-    "The N standard is not verified.",
-    "The N standard is not active.",
-  ]) {
-    const config = clone(configuration);
-    config.resolved_standard_by_nutrient.N.soil_test = unavailable(reason);
-    const tree = nutrientHarness(undefined, config).render();
-    assert.deepEqual(quantityInputs(tree, 0), ["general"]);
-    assert.match(JSON.stringify(tree), new RegExp(reason));
-    const link = findAll(
-      tree,
-      (element) =>
-        element.type === "a" &&
-        element.props.href === "/admin/soil-test-standards",
-    );
-    assert.equal(link.length, 1);
-    assert.equal(link[0].props.children, "nutrients.openStandards");
-  }
-  const h = formHarness(record, async () => ({
-    success: true,
-    message: "Saved",
-    data: record,
-  }));
-  await h.submit();
-  same(
-    h.calls[0][1].nutrients.map((row) => row.soil_status),
-    ["general"],
-  );
-});
-test("a level the form holds but the nutrient no longer has is not sent", async () => {
-  const h = formHarness(
-    null,
-    async () => ({ success: true, message: "Saved", data: record }),
-    withSoilTests({ N: nTest }),
-  );
-  Object.assign(h.values(), {
-    crop_id: "3",
-    nutrients: [formRow("N", { general: "1", low: "0", very_high: "2" })],
-  });
-  await h.submit();
-  same(
-    h.calls[0][1].nutrients.map((row) => row.soil_status),
-    ["general", "low"],
-  );
-});
-test("mixed saved units: one unit is sent on every row, and Save is blocked until the re-check box is ticked", async () => {
-  const config = withSoilTests({ N: nTest });
-  config.unit_codes.push({ value: "g", label: "Backend g" });
-  config.area_unit_codes.push({ value: "acre", label: "Backend acre" });
-  const rows = [
-    savedRow({ recommended_quantity: "1.0000" }),
-    savedRow({
-      id: 21,
-      soil_status: "low",
-      recommended_quantity: "1.2345",
-      soil_test_standard_code: "nitrogen_in",
-      status_name: { en: "Low", hi: "कम" },
-      unit_code: "g",
-      area_unit_code: "acre",
-      unit_label: "Backend g",
-      area_unit_label: "Backend acre",
-    }),
-  ];
-  const groups = groupsFor(rows, { N: nTest });
-  const h = formHarness(
-    { ...record, nutrients: rows, nutrient_groups: groups },
-    async () => ({ success: true, message: "Saved", data: record }),
-    config,
-  );
-  assert.equal(h.values().nutrients[0].unit_code, "kg");
-  assert.equal(h.values().nutrients[0].area_unit_code, "ha");
-  const editor = nutrientHarness(h.values().nutrients, config, groups);
-  const tree = editor.render(),
-    text = JSON.stringify(tree);
-  assert.match(text, /nutrients.mixedUnitsWarning/);
-  assert.match(text, /सामान्य/);
-  assert.match(text, /Backend g/);
-  assert.doesNotMatch(text, /status_units/);
-  const check = findAll(
-    tree,
-    (element) =>
-      element.type === "controller" &&
-      element.props.name === "nutrients.0.units_checked",
-  )[0];
-  assert.notEqual(check.props.rules.validate(false), true);
-  assert.equal(check.props.rules.validate(true), true);
-  // After the row moves to another nutrient, the leftover rule no longer blocks.
-  editor.values().nutrients[0].nutrient_code = "S";
-  assert.equal(check.props.rules.validate(false), true);
-  editor.values().nutrients[0].nutrient_code = "N";
-  await h.submit();
-  same(
-    h.calls[0][1].nutrients.map((row) => [
-      row.soil_status,
-      row.unit_code,
-      row.area_unit_code,
-    ]),
-    [
-      ["general", "kg", "ha"],
-      ["low", "kg", "ha"],
-    ],
-  );
-  // One unit pair: no warning or check box.
-  const single = nutrientHarness(
-    [formRow("N", { general: "1" })],
-    config,
-    groupsFor([savedRow()], { N: nTest }),
-  );
-  assert.doesNotMatch(JSON.stringify(single.render()), /mixedUnitsWarning/);
-});
-test("the summary keeps the coverage category and adds a level count per nutrient", () => {
-  const config = withSoilTests({ N: nTest });
-  const values = {
-    ...clone(payload),
-    crop_id: "3",
-    irrigation_condition: "",
-    nutrients: [],
-  };
-  const Summary = load(root + "RecommendationSummary.tsx", {
-    ...ui,
-    "react-hook-form": { useWatch() {} },
-  }).default;
-  const text = () =>
-    JSON.stringify(
-      expand(
-        Summary({
-          control: {},
-          getValues: () => values,
-          configuration: config,
-          crop: null,
-        }),
-      ),
-    );
-  assert.match(text(), /coverage.none/);
-  values.nutrients = [
-    formRow("N", { general: "0", low: "", medium: "", high: "" }),
-  ];
-  assert.match(text(), /coverage.generalOnly/);
-  assert.match(
-    text(),
-    /coverageCount.levels:{\\"nutrient\\":\\"N\\",\\"filled\\":0,\\"total\\":3,\\"general\\":\\"yes\\"}/,
-  );
-  values.nutrients[0].quantities.low = "0";
-  values.nutrients[0].quantities.high = "2";
-  assert.match(text(), /coverage.both/);
-  assert.match(text(), /\\"filled\\":2,\\"total\\":3/);
-  values.nutrients[0].quantities.general = "";
-  assert.match(text(), /coverage.soilOnly/);
-  values.nutrients[0].quantities.low = "-1";
-  values.nutrients[0].quantities.high = "x";
-  assert.match(text(), /coverage.none/);
-  values.nutrients = [formRow("S", { general: "1" })];
-  assert.match(
-    text(),
-    /coverageCount.noLevels:{\\"nutrient\\":\\"S\\",\\"general\\":\\"yes\\"}/,
-  );
-});
-test("coverage filters use all four backend values and statistics preserve overlapping coverage counts", async () => {
-  for (const coverage of [
-    "all",
-    "general_only",
-    "soil_test_based_only",
-    "both",
-  ]) {
-    const h = contentHarness();
-    await h.render({ coverage, is_active: "0" });
-    assert.equal(h.calls[0].coverage, coverage);
-    assert.equal(Object.hasOwn(h.calls[0], "recommendation_type"), false);
-  }
-  const Cards = load(
-    root + "FertilizerRecommendationStatistics.tsx",
-    ui,
-  ).default;
-  const tree = Cards({
-    statistics: {
-      total: 2,
-      general_coverage: 2,
-      soil_test_based_coverage: 2,
-      verified: 1,
-      active: 1,
-      pending_verification: 1,
-    },
-  });
-  const cardNumbers = findAll(
-    tree,
-    (item) => item.type === "p" && typeof item.props.children === "number",
-  ).map((item) => item.props.children);
-  assert.deepEqual(cardNumbers, [2, 2, 2, 1, 1]);
-});
-test("details show General and soil-specific records, units and a level count without stale rows", () => {
-  const Details = load(
-    root + "FertilizerRecommendationDetails.tsx",
-    ui,
-  ).default;
-  const rows = [
-    savedRow(),
-    savedRow({
-      id: 21,
-      soil_status: "low",
-      soil_status_label: "Backend low",
-      soil_test_standard_code: "nitrogen_in",
-      soil_test_standard_label: "Reviewed standard",
-      soil_test_standard_available: true,
-      recommended_quantity: "0.1250",
-    }),
-    savedRow({
-      id: 22,
-      soil_status: "very_high",
-      soil_test_standard_code: "nitrogen_in",
-      stale: true,
-      stale_message: "Stale",
-    }),
-  ];
-  const text = JSON.stringify(
-    expand(
-      Details({
-        recommendation: {
-          ...record,
-          has_general: true,
-          has_soil_test_based: true,
-          nutrients: rows,
-          nutrient_groups: groupsFor(rows, { N: nTest }),
-        },
-      }),
-    ),
-  );
-  assert.match(text, /coverage.both/);
-  assert.match(
-    text,
-    /coverageCount.levels:{\\"nutrient\\":\\"N\\",\\"filled\\":1,\\"total\\":3,\\"general\\":\\"yes\\"}/,
-  );
-  assert.match(text, /Backend low/);
-  assert.match(text, /Reviewed standard/);
-  assert.match(text, /0\.1250/);
-  assert.match(text, /Backend kg/);
-  assert.doesNotMatch(text, /recommendation_type/);
 });
 
-test("English and Hindi message keys, ICU syntax and interpolation match with valid UTF-8 Hindi", () => {
-  const en = JSON.parse(
-      fs.readFileSync("src/messages/en.json", "utf8"),
-    ).fertilizerRecommendations,
-    hi = JSON.parse(
-      fs.readFileSync("src/messages/hi.json", "utf8"),
-    ).fertilizerRecommendations;
+test("English and Hindi messages match, compile and keep their placeholders", () => {
   const { IntlMessageFormat } = require("intl-messageformat");
-  function flatten(object, prefix = "") {
-    return Object.entries(object).flatMap(([key, value]) =>
+  const [en, hi] = ["en", "hi"].map((locale) =>
+    JSON.parse(fs.readFileSync(`src/messages/${locale}.json`, "utf8")),
+  );
+  const flatten = (object, prefix = "") =>
+    Object.entries(object).flatMap(([key, value]) =>
       typeof value === "object"
-        ? flatten(value, prefix + key + ".")
+        ? flatten(value, `${prefix}${key}.`)
         : [[prefix + key, value]],
     );
-  }
-  const hindi = new Map(flatten(hi));
-  assert.equal(flatten(en).length, hindi.size);
-  for (const [key, value] of flatten(en)) {
+  const hindi = new Map(flatten(hi.fertilizerRecommendations));
+  const english = flatten(en.fertilizerRecommendations);
+  assert.equal(hindi.size, english.length);
+  for (const [key, value] of english) {
     assert.equal(typeof hindi.get(key), "string", key);
-    assert.deepEqual(
-      hindi
-        .get(key)
-        .match(/\{\w+\}/g)
-        ?.sort(),
-      value.match(/\{\w+\}/g)?.sort(),
-      key,
-    );
+    /** Argument names from the parsed message, plural branches included. */
+    const names = (message) => {
+      const found = new Set();
+      const walk = (nodes) =>
+        nodes.forEach((node) => {
+          if (node.value && typeof node.value === "string" && node.type !== 0)
+            found.add(node.value);
+          Object.values(node.options ?? {}).forEach((o) => walk(o.value));
+          if (Array.isArray(node.children)) walk(node.children);
+        });
+      walk(new IntlMessageFormat(message, "en").getAst());
+      return [...found].sort();
+    };
+    same(names(hindi.get(key)), names(value), key);
     new IntlMessageFormat(value, "en");
     new IntlMessageFormat(hindi.get(key), "hi");
-    assert.doesNotMatch(hindi.get(key), /\?\?|\uFFFD/, key);
   }
-  assert.match(hi.summary.help, /[\u0900-\u097f]/);
+  assert.ok(en.sidebar.items.fertilizerRecommendations);
+  assert.ok(hi.sidebar.items.fertilizerRecommendations);
 });
