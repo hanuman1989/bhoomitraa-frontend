@@ -1,0 +1,231 @@
+{
+    "status": true,
+    "data": {
+        "context": {
+            "crop_cycle_id": 1,
+            "crop": "Wheat",
+            "variety": "HD 2967",
+            "season": "Rabi",
+            "farm": "omnis molestiae",
+            "place": "Test village, Jaipur, Rajasthan",
+            "area": "1",
+            "area_unit": "hectare",
+            "area_unit_label": "Hectare",
+            "area_hectares": "1",
+            "area_reason": null
+        },
+        "basis": {
+            "code": "none",
+            "label": "No soil data yet",
+            "sentence": "No soil test and no field assessment yet. The fertilizer amounts below are general. Fill in both to get a report for your field."
+        },
+        "evidence": {
+            "assessment": {
+                "done": false,
+                "id": null,
+                "date": null,
+                "label": null,
+                "date_source": null
+            },
+            "soil_test": {
+                "done": false,
+                "id": null,
+                "date": null,
+                "label": null,
+                "date_source": null
+            }
+        },
+        "todo": [
+            {
+                "code": "assessment",
+                "title": "Tell us about the field",
+                "subtitle": "Then we can find soil problems"
+            },
+            {
+                "code": "soil_test",
+                "title": "Get a soil test",
+                "subtitle": "Then you get the right amount"
+            },
+            {
+                "code": "apply",
+                "title": "Apply Nitrogen, Phosphate fertilizer",
+                "subtitle": "Amounts for each are below"
+            },
+            {
+                "code": "no_product",
+                "title": "No product listed for Potash",
+                "subtitle": "The amount is below; ask an expert which product"
+            }
+        ],
+        "assessment": null,
+        "soil_test": null,
+        "problems": [],
+        "fertilizer": {
+            "status": "ok",
+            "message": null,
+            "recommendation_id": 1,
+            "area_reason": null,
+            "area_reason_label": null,
+            "nutrients": [
+                {
+                    "code": "N",
+                    "label": "Nitrogen (N)",
+                    "short_label": "Nitrogen",
+                    "state": "ok",
+                    "message": null,
+                    "per_ha": "120.0",
+                    "for_field": "120.0",
+                    "unit": "kg",
+                    "unit_label": "kg",
+                    "area_unit": "ha",
+                    "area_unit_label": "ha",
+                    "basis": {
+                        "code": "general",
+                        "reason": "no_soil_test",
+                        "reason_label": "There is no soil test, so the general amount is shown.",
+                        "parameter_code": null,
+                        "standard_code": null,
+                        "level": null,
+                        "same_standard_as_soil_test": null,
+                        "label": "General amount"
+                    },
+                    "products": [
+                        {
+                            "id": 2,
+                            "name": "Urea",
+                            "content": "46",
+                            "content_unit": "percent_ww",
+                            "content_unit_label": "% w/w",
+                            "state": "ok",
+                            "note": null,
+                            "per_ha": "261",
+                            "for_field": "261",
+                            "unit": "kg",
+                            "unit_label": "kg",
+                            "area_unit": "ha",
+                            "area_unit_label": "ha",
+                            "also": []
+                        },
+                        {
+                            "id": 1,
+                            "name": "DAP",
+                            "content": "18",
+                            "content_unit": "percent_ww",
+                            "content_unit_label": "% w/w",
+                            "state": "ok",
+                            "note": null,
+                            "per_ha": "667",
+                            "for_field": "667",
+                            "unit": "kg",
+                            "unit_label": "kg",
+                            "area_unit": "ha",
+                            "area_unit_label": "ha",
+                            "also": [
+                                {
+                                    "code": "P2O5",
+                                    "short_label": "Phosphate",
+                                    "content": "46",
+                                    "content_unit": "percent_ww",
+                                    "content_unit_label": "% w/w"
+                                }
+                            ]
+                        },
+                        {
+                            "id": 3,
+                            "name": "Nano urea",
+                            "content": "4",
+                            "content_unit": "percent_wv",
+                            "content_unit_label": "% w/v",
+                            "state": "ask_expert",
+                            "note": "Ask an agriculture expert for the amount",
+                            "per_ha": null,
+                            "for_field": null,
+                            "unit": "kg",
+                            "unit_label": "kg",
+                            "area_unit": "ha",
+                            "area_unit_label": "ha",
+                            "also": []
+                        }
+                    ]
+                },
+                {
+                    "code": "P2O5",
+                    "label": "Phosphate (P₂O₅)",
+                    "short_label": "Phosphate",
+                    "state": "ok",
+                    "message": null,
+                    "per_ha": "60.0",
+                    "for_field": "60.0",
+                    "unit": "kg",
+                    "unit_label": "kg",
+                    "area_unit": "ha",
+                    "area_unit_label": "ha",
+                    "basis": {
+                        "code": "general",
+                        "reason": "no_soil_test",
+                        "reason_label": "There is no soil test, so the general amount is shown.",
+                        "parameter_code": "phosphorus",
+                        "standard_code": "phosphorus_in",
+                        "level": null,
+                        "same_standard_as_soil_test": null,
+                        "label": "General amount"
+                    },
+                    "products": [
+                        {
+                            "id": 1,
+                            "name": "DAP",
+                            "content": "46",
+                            "content_unit": "percent_ww",
+                            "content_unit_label": "% w/w",
+                            "state": "ok",
+                            "note": null,
+                            "per_ha": "130",
+                            "for_field": "130",
+                            "unit": "kg",
+                            "unit_label": "kg",
+                            "area_unit": "ha",
+                            "area_unit_label": "ha",
+                            "also": [
+                                {
+                                    "code": "N",
+                                    "short_label": "Nitrogen",
+                                    "content": "18",
+                                    "content_unit": "percent_ww",
+                                    "content_unit_label": "% w/w"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "code": "K2O",
+                    "label": "Potash (K₂O)",
+                    "short_label": "Potash",
+                    "state": "no_product",
+                    "message": "No fertilizer with this nutrient is listed with us yet. Ask your dealer or an agriculture expert.",
+                    "per_ha": "40.0",
+                    "for_field": "40.0",
+                    "unit": "kg",
+                    "unit_label": "kg",
+                    "area_unit": "ha",
+                    "area_unit_label": "ha",
+                    "basis": {
+                        "code": "general",
+                        "reason": "no_soil_test",
+                        "reason_label": "There is no soil test, so the general amount is shown.",
+                        "parameter_code": null,
+                        "standard_code": null,
+                        "level": null,
+                        "same_standard_as_soil_test": null,
+                        "label": "General amount"
+                    },
+                    "products": []
+                }
+            ]
+        },
+        "technical": [],
+        "updated_at": null
+    },
+    "pagination": null,
+    "message": "Soil report retrieved successfully."
+}

@@ -6,6 +6,7 @@ import type {
 import type { FarmCropExpense } from "@/types/account/farmCropExpense";
 import type { FarmCropLabour } from "@/types/account/farmCropLabour";
 import type { FarmCropPhoto } from "@/types/account/farmCropPhoto";
+import type { SoilReportSummary } from "@/types/account/soilReport";
 /**
  * Farmer Crop Timeline contracts. Laravel returns every label display-ready in
  * the request locale; the frontend renders them without reformatting.
@@ -104,11 +105,6 @@ export interface TimelineSmartAction {
   tone: TimelineTone;
   required: boolean;
   used_at_label: string | null;
-  /**
-   * Soil Assessment and Soil Test: the crop's soil report at a glance. Both
-   * carry the same summary; it is shown once per activity.
-   */
-  soil_report_summary?: SoilReportSummary | null;
 }
 
 export interface TimelineNote {
@@ -172,6 +168,11 @@ export interface TimelineActivity {
   photos: FarmCropPhoto[];
   smart_actions: TimelineSmartAction[];
   tools_remaining: number;
+  /**
+   * Only on an activity with Soil Assessment or Soil Test: the crop's soil
+   * report at a glance, shown below its Smart Actions.
+   */
+  soil_report_summary?: SoilReportSummary;
 }
 
 export interface TimelineStage {
@@ -492,62 +493,6 @@ export interface SoilAssessmentSaved {
 
 /** Where the Soil Assessment dialog opens instead of its usual screen: every assessment. */
 export type SoilAssessmentStartView = { screen: "history" };
-
-/** Farmer-visible Soil Report text, always in both languages. */
-export interface SoilReportText {
-  en: string;
-  hi: string;
-}
-
-/** How a problem was found. */
-export type SoilReportEvidence = "reported" | "suspected" | "lab_supported";
-
-/** `red` for a high or critical problem, else `amber`. */
-export type SoilReportColour = "red" | "amber";
-
-/** Evidence mode: what the report is made from. */
-export type SoilReportBasis = "assessment" | "soil_test" | "combined" | "none";
-
-/** The three numbers shown everywhere a report appears. */
-export interface SoilReportCounts {
-  problems: number;
-  treatments: number;
-  fertilizers: number;
-}
-
-export type SoilReportCountLabels = Record<
-  keyof SoilReportCounts,
-  SoilReportText
->;
-
-/** One of the first three problems on a summary card. */
-export interface SoilReportTopProblem {
-  soil_problem_id: number;
-  name: SoilReportText;
-  colour: SoilReportColour;
-  evidence: SoilReportEvidence;
-}
-
-/**
- * One report at a glance, as the timeline's summary card shows it. `missing`: a saved
- * assessment without a report yet (basis, counts and version are null, and
- * `can_create` is true). `none`: a report with no evidence.
- */
-export interface SoilReportSummary {
-  status: "ready" | "none" | "missing";
-  basis: SoilReportBasis | null;
-  basis_line: SoilReportText | null;
-  counts: SoilReportCounts | null;
-  counts_labels: SoilReportCountLabels;
-  top_problems: SoilReportTopProblem[];
-  version_label: "saved" | "live" | null;
-  /** Timeline only; null elsewhere. */
-  newer_evidence_available: boolean | null;
-  report_route: { crop_cycle_id: number | null; farm_id: number };
-  can_create: boolean;
-  assessment_id: number | null;
-  report_id: number | null;
-}
 
 /** Finalize from the Crop Timeline: also the timeline's activity change. */
 export interface SoilAssessmentFinalizeData

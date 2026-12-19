@@ -1,89 +1,72 @@
 "use client";
 import { useId } from "react";
 import { useTranslations } from "next-intl";
-import type { SoilReportSummary } from "@/types/account/cropTimeline";
+import { ArrowRightIcon, ClipboardCheckIcon } from "@/icons";
+import type { SoilReportSummary } from "@/types/account/soilReport";
 import SoilReportCounts from "./SoilReportCounts";
-import { useReportText } from "./soilReportText";
-
-const dots = {
-  red: "bg-error-500",
-  amber: "bg-warning-400",
-} as const;
+import SoilReportEvidenceChips from "./SoilReportEvidenceChips";
 
 /**
- * A soil report at a glance, the same everywhere the summary appears. `full`
- * (the timeline): title, what it is made from, the three counts, up to three
- * problems and the new-information line. `compact`: the same without the
- * problems. A report not created yet (`missing`) says so.
+ * The crop's soil report at a glance, below an activity's Smart Actions:
+ * title and update date, the two evidence chips, the API's sentence, the four
+ * counts, the first thing to do, and the button that opens the full report.
  */
 export default function SoilReportSummaryCard({
   summary,
-  variant,
+  onOpen,
 }: {
   summary: SoilReportSummary;
-  variant: "full" | "compact";
+  onOpen: () => void;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilReport");
-  const text = useReportText();
   const headingId = useId();
-  const full = variant === "full";
-  const missing = summary.status === "missing" || !summary.counts;
-
   return (
     <section
       aria-labelledby={headingId}
-      className={`space-y-3 rounded-2xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900 ${full ? "p-3 sm:p-4" : "p-3"}`}
+      className="space-y-3 rounded-2xl border border-gray-200 bg-white p-3 sm:p-4 dark:border-gray-700 dark:bg-gray-900"
     >
-      <div>
-        <h4
-          id={headingId}
-          className={`font-bold text-gray-950 dark:text-white ${full ? "text-lg" : "text-base"}`}
-        >
-          {t("summaryTitle")}
-        </h4>
-        {missing ? (
-          <p className="text-sm text-gray-600 dark:text-gray-300">
-            {t("noReportYet")}
-          </p>
-        ) : (
-          summary.basis_line && (
-            <p className="text-sm text-gray-600 dark:text-gray-300">
-              {text.main(summary.basis_line)}
+      <div className="flex flex-wrap items-start gap-3">
+        <span className="bg-success-50 text-success-700 dark:bg-success-950 dark:text-success-300 flex size-10 shrink-0 items-center justify-center rounded-xl">
+          <ClipboardCheckIcon aria-hidden="true" className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h4
+            id={headingId}
+            className="text-base font-bold text-gray-950 dark:text-white"
+          >
+            {t("title")}
+          </h4>
+          {summary.updated_at && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              {t("updated", { date: summary.updated_at.label })}
             </p>
-          )
-        )}
+          )}
+        </div>
+        <SoilReportEvidenceChips evidence={summary.evidence} />
       </div>
-      {!missing && summary.counts && (
-        <SoilReportCounts
-          counts={summary.counts}
-          labels={summary.counts_labels}
-        />
-      )}
-      {full && !missing && summary.top_problems.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
-          {summary.top_problems.map((problem) => (
-            <li
-              key={problem.soil_problem_id}
-              className="flex items-center gap-2 rounded-full border border-gray-200 px-3 py-1 text-sm font-semibold text-gray-900 dark:border-gray-700 dark:text-white"
-            >
-              <span
-                aria-hidden="true"
-                className={`size-2.5 shrink-0 rounded-full ${dots[problem.colour] ?? dots.amber}`}
-              />
-              {text.main(problem.name)}
-            </li>
-          ))}
-        </ul>
-      )}
-      {full && summary.newer_evidence_available && (
-        <p className="text-blue-light-700 dark:text-blue-light-300 flex items-center gap-2 text-sm font-semibold">
-          <span
-            aria-hidden="true"
-            className="bg-blue-light-500 size-2.5 shrink-0 rounded-full"
-          />
-          {t("newerEvidence")}
+      <p className="text-sm text-gray-700 dark:text-gray-300">
+        {summary.sentence}
+      </p>
+      <SoilReportCounts counts={summary.counts} />
+      {summary.first_action && (
+        <p className="border-warning-200 bg-warning-50 text-warning-800 dark:border-warning-800 dark:bg-warning-950 dark:text-warning-200 rounded-xl border px-3 py-2 text-sm">
+          <span className="font-bold">{t("first")}</span>{" "}
+          {summary.first_action.title}
         </p>
       )}
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="bg-success-700 hover:bg-success-800 focus-visible:outline-success-600 inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          {t("viewFull")}
+          <ArrowRightIcon
+            aria-hidden="true"
+            className="size-4 rtl:rotate-180"
+          />
+        </button>
+      </div>
     </section>
   );
 }

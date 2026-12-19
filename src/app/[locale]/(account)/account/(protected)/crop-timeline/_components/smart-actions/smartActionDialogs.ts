@@ -37,13 +37,36 @@ export interface SmartActionDialogProps {
 }
 
 /**
+ * The crop's Soil Report opens like a smart action, from the soil report card
+ * under an activity's Smart Actions. The API does not list it; the timeline
+ * builds its action with `soilReportAction`.
+ */
+export const SOIL_REPORT_KEY = "soil_report";
+
+/** A smart action key, or the Soil Report. */
+export type SmartActionDialogKey = SmartActionKey | typeof SOIL_REPORT_KEY;
+
+/** The Soil Report's action: its title (a local text) and the report icon. */
+export function soilReportAction(label: string): TimelineSmartAction {
+  return {
+    key: SOIL_REPORT_KEY,
+    label,
+    description: "",
+    icon: "ClipboardCheckIcon",
+    tone: "green",
+    required: false,
+    used_at_label: null,
+  };
+}
+
+/**
  * The smart actions built so far, each downloaded only when a farmer opens it.
  * Any other key opens the heading-only placeholder. To add one, create its
  * folder beside crop-details/ and list it here.
  */
 export const smartActionDialogs: Partial<
   Record<
-    SmartActionKey,
+    SmartActionDialogKey,
     LazyExoticComponent<ComponentType<SmartActionDialogProps>>
   >
 > = {
@@ -60,9 +83,12 @@ export const smartActionDialogs: Partial<
     () => import("./soil-assessment/SoilAssessmentSmartActionDialog"),
   ),
   soil_test: lazy(() => import("./soil-test/SoilTestSmartActionDialog")),
+  [SOIL_REPORT_KEY]: lazy(
+    () => import("./soil-report/SoilReportSmartActionDialog"),
+  ),
 };
 
 /** The API sends keys as strings; only listed keys have a dialog. */
-export function hasSmartActionDialog(key: string): key is SmartActionKey {
+export function hasSmartActionDialog(key: string): key is SmartActionDialogKey {
   return Object.hasOwn(smartActionDialogs, key);
 }

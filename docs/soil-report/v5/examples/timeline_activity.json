@@ -1,0 +1,62 @@
+{
+    "id": 1,
+    "title": "Arrange soil testing",
+    "smart_actions": [
+        {
+            "key": "soil_assessment",
+            "label": "Soil Assessment",
+            "description": "Soil type and drainage",
+            "icon": "ShovelIcon",
+            "tone": "amber",
+            "required": true,
+            "used_at_label": null
+        },
+        {
+            "key": "soil_test",
+            "label": "Soil Test",
+            "description": "Add a lab report",
+            "icon": "FlaskConicalIcon",
+            "tone": "amber",
+            "required": true,
+            "used_at_label": "19 Dec"
+        }
+    ],
+    "tools_remaining": 1,
+    "soil_report_summary": {
+        "basis": "both",
+        "basis_label": "Soil test and field assessment",
+        "sentence": "Built from your soil test and field assessment.",
+        "evidence": {
+            "assessment": {
+                "done": true,
+                "id": 1,
+                "date": "2026-12-02",
+                "label": "2 Dec 2026",
+                "date_source": "assessed"
+            },
+            "soil_test": {
+                "done": true,
+                "id": 1,
+                "date": "2026-12-10",
+                "label": "10 Dec 2026",
+                "date_source": "test_date"
+            }
+        },
+        "counts": {
+            "problems": 3,
+            "treatments": 3,
+            "nutrients": 3,
+            "test_values": 3
+        },
+        "first_action": {
+            "code": "treatment",
+            "title": "Make drainage channels",
+            "subtitle": "Waterlogging"
+        },
+        "updated_at": {
+            "date": "2026-12-19",
+            "label": "19 Dec 2026"
+        },
+        "report_route": "account.crop-activities.soil-report"
+    }
+}

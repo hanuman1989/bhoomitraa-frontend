@@ -1,29 +1,27 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { BoltIcon, ChevronDownIcon } from "@/icons";
-import type {
-  SoilReportSummary,
-  TimelineActivity,
-} from "@/types/account/cropTimeline";
+import type { TimelineActivity } from "@/types/account/cropTimeline";
+import type { SoilReportSummary } from "@/types/account/soilReport";
 import SoilReportSummaryCard from "../../_components/smart-actions/soil-report/SoilReportSummaryCard";
+import { soilReportAction } from "./smart-actions/smartActionDialogs";
 import { useTimelineActions } from "./TimelineActions";
 import { AccordionChip } from "./ActivityAccordion";
 import SmartActionCard from "./SmartActionCard";
 
 /**
- * The timeline shows the soil report card only when there is soil evidence:
- * a report ("ready") or a saved assessment without one yet ("missing").
+ * The soil report card shows whenever the activity carries a summary (only
+ * activities with Soil Assessment or Soil Test do), whatever its basis.
  */
 export function shouldShowSoilReportSummary(
-  summary: SoilReportSummary | null,
+  summary: SoilReportSummary | null | undefined,
 ): summary is SoilReportSummary {
-  return summary !== null && summary.status !== "none";
+  return summary != null;
 }
 
 /**
  * One card per smart action configured on the activity template, then the
- * crop's soil report summary, once, when Soil Assessment or Soil Test carries
- * it (both carry the same one) and there is soil evidence.
+ * crop's soil report card, whose button opens the full report.
  */
 export default function ActivitySmartActions({
   activity,
@@ -36,9 +34,7 @@ export default function ActivitySmartActions({
     (action) => action.required,
   );
   if (!requiredActions.length) return null;
-  const report =
-    requiredActions.find((action) => action.soil_report_summary)
-      ?.soil_report_summary ?? null;
+  const report = activity.soil_report_summary;
   const open = actions.isPanelOpen(activity.id, "actions");
   const panelId = `activity-${activity.id}-smart-actions`;
   return (
@@ -85,7 +81,15 @@ export default function ActivitySmartActions({
           })}
           {shouldShowSoilReportSummary(report) && (
             <div className="sm:col-span-2 xl:col-span-3">
-              <SoilReportSummaryCard variant="full" summary={report} />
+              <SoilReportSummaryCard
+                summary={report}
+                onOpen={() =>
+                  actions.smartAction(
+                    activity,
+                    soilReportAction(t("soilReport.title")),
+                  )
+                }
+              />
             </div>
           )}
         </div>

@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/userAuth/dal";
 import { handleActionError } from "@/lib/api/handleActionError";
 import { accountCropTimelineAPI } from "@/lib/apis/account/farm-crop-timeline";
 import type { FarmCropPhoto } from "@/types/account/farmCropPhoto";
+import type { SoilReport } from "@/types/account/soilReport";
 import type { ActionResult, ApiResponse, PaginatedResponse } from "@/types/api";
 import type {
   FarmCropLabour,
@@ -66,6 +67,7 @@ type FallbackKey =
   | "smartActions.fieldLayout.saveFailed"
   | "smartActions.soilTest.loadFailed"
   | "smartActions.soilTest.saveFailed"
+  | "smartActions.soilReport.loadFailed"
   | "expenseDialog.categoriesLoadFailed"
   | "expenseDialog.saveFailed"
   | "expenseDialog.deleteFailed"
@@ -382,6 +384,32 @@ export async function getCropDetailsSmartAction(
     activityId,
     () => accountCropTimelineAPI.cropDetails(activityId),
     "smartActions.cropDetails.loadFailed",
+  );
+}
+
+/**
+ * The crop's Soil Report for a timeline activity. A 404 (the activity has no
+ * soil smart action, or is not the farmer's) comes back with
+ * `errors.report: ["not_found"]`, so the dialog closes instead of retrying.
+ */
+export async function getSoilReport(
+  activityId: number,
+): Promise<ActionResult<SoilReport>> {
+  return run(
+    activityId,
+    async () => {
+      try {
+        return await accountCropTimelineAPI.soilReport(activityId);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404)
+          throw new ApiError(error.message, 404, {
+            ...error.errors,
+            report: ["not_found"],
+          });
+        throw error;
+      }
+    },
+    "smartActions.soilReport.loadFailed",
   );
 }
 

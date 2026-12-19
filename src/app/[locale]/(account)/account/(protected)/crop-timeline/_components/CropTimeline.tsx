@@ -58,6 +58,7 @@ import AddLabourDialog from "./activity-configuration/AddLabourDialog";
 import RescheduleDialog from "./RescheduleDialog";
 import AddPhotoDialog from "./activity-configuration/AddPhotoDialog";
 import SmartActionDialog from "./smart-actions/SmartActionDialog";
+import { SOIL_REPORT_KEY } from "./smart-actions/smartActionDialogs";
 import TimelineScrollButtons from "./TimelineScrollButtons";
 import useScrollbarCursor from "./useScrollbarCursor";
 import { scrollBehavior, scrollParent } from "./timelineScroll";
@@ -92,6 +93,8 @@ type DialogState =
       view?: SoilAssessmentStartView;
       /** The action that opened this one; it opens again after this one saves. */
       returnTo?: { activity: TimelineActivity; action: TimelineSmartAction };
+      /** Opened from the Soil Report: closing goes back to it (and reloads it). */
+      back?: { activity: TimelineActivity; action: TimelineSmartAction };
     };
 
 const noFilters: TimelineFilters = {
@@ -875,7 +878,9 @@ export default function CropTimeline({
           activity={dialog.activity}
           timeline={data}
           initialView={dialog.view}
-          onClose={() => setDialog(null)}
+          onClose={() =>
+            setDialog(dialog.back ? { kind: "smart", ...dialog.back } : null)
+          }
           onRefresh={() => void reloadTimeline()}
           onEditCrop={() => {
             setDialog(null);
@@ -894,13 +899,14 @@ export default function CropTimeline({
             const action = target?.smart_actions.find(
               (item) => item.key === key,
             );
-            if (target && action)
-              setDialog({
-                kind: "smart",
-                activity: target,
-                action,
-                returnTo: { activity: dialog.activity, action: dialog.action },
-              });
+            if (!target || !action) return;
+            const opener = { activity: dialog.activity, action: dialog.action };
+            // From the Soil Report, its own after-save steps stay; only closing returns.
+            setDialog(
+              dialog.action.key === SOIL_REPORT_KEY
+                ? { kind: "smart", activity: target, action, back: opener }
+                : { kind: "smart", activity: target, action, returnTo: opener },
+            );
           }}
         />
       )}

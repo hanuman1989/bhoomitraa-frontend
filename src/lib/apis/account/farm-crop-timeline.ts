@@ -6,6 +6,7 @@ import "server-only";
 import { apiRequest } from "@/lib/api/request";
 import type { ApiResponse, PaginatedResponse } from "@/types/api";
 import type { FarmCropPhoto } from "@/types/account/farmCropPhoto";
+import type { SoilReport } from "@/types/account/soilReport";
 import type {
   FarmCropLabour,
   FarmCropLabourInput,
@@ -159,6 +160,12 @@ export const accountCropTimelineAPI = {
   cropDetails: (activityId: number) =>
     apiRequest<ApiResponse<CropDetailsSmartAction>>(
       `/account/crop-activities/${activityId}/smart-actions/crop-details`,
+      { audience: "web" },
+    ),
+  /** The crop's Soil Report, built live; 404 when the activity has no soil smart action. */
+  soilReport: (activityId: number) =>
+    apiRequest<ApiResponse<SoilReport>>(
+      `/account/crop-activities/${activityId}/soil-report`,
       { audience: "web" },
     ),
   sowingMethod: (activityId: number) =>

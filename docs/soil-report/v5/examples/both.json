@@ -1,0 +1,646 @@
+{
+    "status": true,
+    "data": {
+        "context": {
+            "crop_cycle_id": 1,
+            "crop": "Wheat",
+            "variety": "HD 2967",
+            "season": "Rabi",
+            "farm": "omnis molestiae",
+            "place": "Test village, Jaipur, Rajasthan",
+            "area": "1",
+            "area_unit": "hectare",
+            "area_unit_label": "Hectare",
+            "area_hectares": "1",
+            "area_reason": null
+        },
+        "basis": {
+            "code": "both",
+            "label": "Soil test and field assessment",
+            "sentence": "This report is based on your soil lab test and what you told us about the field."
+        },
+        "evidence": {
+            "assessment": {
+                "done": true,
+                "id": 1,
+                "date": "2026-12-02",
+                "label": "2 Dec 2026",
+                "date_source": "assessed"
+            },
+            "soil_test": {
+                "done": true,
+                "id": 1,
+                "date": "2026-12-10",
+                "label": "10 Dec 2026",
+                "date_source": "test_date"
+            }
+        },
+        "todo": [
+            {
+                "code": "treatment",
+                "title": "Make drainage channels",
+                "subtitle": "Waterlogging"
+            },
+            {
+                "code": "apply",
+                "title": "Apply Nitrogen, Phosphate fertilizer",
+                "subtitle": "Amounts for each are below"
+            },
+            {
+                "code": "no_product",
+                "title": "No product listed for Potash",
+                "subtitle": "The amount is below; ask an expert which product"
+            }
+        ],
+        "assessment": {
+            "id": 1,
+            "date": "2026-12-02",
+            "date_label": "2 Dec 2026",
+            "origin": "current_crop",
+            "answers": [
+                {
+                    "field": "soil_texture",
+                    "question": "Soil Type",
+                    "answer": "Not answered"
+                },
+                {
+                    "field": "soil_color",
+                    "question": "Soil Colour",
+                    "answer": "Not answered"
+                },
+                {
+                    "field": "water_behavior",
+                    "question": "Water Behaviour",
+                    "answer": "Water Accumulates"
+                },
+                {
+                    "field": "crop_performance",
+                    "question": "Crop Performance",
+                    "answer": "Not answered"
+                },
+                {
+                    "field": "soil_moisture",
+                    "question": "Soil Moisture",
+                    "answer": "Not answered"
+                },
+                {
+                    "field": "soil_problems",
+                    "question": "Soil Problems",
+                    "answer": "Hard Soil, White Surface Deposits"
+                }
+            ]
+        },
+        "soil_test": {
+            "id": 1,
+            "test_date": "2026-12-10",
+            "date_label": "10 Dec 2026",
+            "laboratory_name": null,
+            "origin": "current_crop",
+            "parameters": [
+                {
+                    "code": "soil_ph",
+                    "label": "Soil pH",
+                    "short_label": "pH",
+                    "value": "7.5",
+                    "unit_code": "unitless",
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "rated",
+                    "state_label": "Rated",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": {
+                        "code": "neutral",
+                        "label": "Neutral",
+                        "light": "green",
+                        "range_label": "≤ 8.5"
+                    },
+                    "standard_code": "soil_ph_in"
+                },
+                {
+                    "code": "electrical_conductivity",
+                    "label": "Electrical Conductivity (EC)",
+                    "short_label": "EC",
+                    "value": "0.6",
+                    "unit_code": "ds_m",
+                    "unit_label": "dS/m",
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "rated",
+                    "state_label": "Rated",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": {
+                        "code": "non_saline",
+                        "label": "Non-saline",
+                        "light": "green",
+                        "range_label": "< 2"
+                    },
+                    "standard_code": "electrical_conductivity_in"
+                },
+                {
+                    "code": "organic_carbon",
+                    "label": "Organic Carbon (OC)",
+                    "short_label": "Organic Carbon",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "nitrogen",
+                    "label": "Nitrogen (N)",
+                    "short_label": "Nitrogen (N)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "phosphorus",
+                    "label": "Phosphorus (P)",
+                    "short_label": "Phosphorus (P)",
+                    "value": "8",
+                    "unit_code": "kg_ha",
+                    "unit_label": "kg/ha",
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "rated",
+                    "state_label": "Rated",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": {
+                        "code": "low",
+                        "label": "Low",
+                        "light": "red",
+                        "range_label": "< 10"
+                    },
+                    "standard_code": "phosphorus_in"
+                },
+                {
+                    "code": "potassium",
+                    "label": "Potassium (K)",
+                    "short_label": "Potassium (K)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "sulphur",
+                    "label": "Sulphur (S)",
+                    "short_label": "Sulphur (S)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "zinc",
+                    "label": "Zinc (Zn)",
+                    "short_label": "Zinc (Zn)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "iron",
+                    "label": "Iron (Fe)",
+                    "short_label": "Iron (Fe)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "copper",
+                    "label": "Copper (Cu)",
+                    "short_label": "Copper (Cu)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "manganese",
+                    "label": "Manganese (Mn)",
+                    "short_label": "Manganese (Mn)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "boron",
+                    "label": "Boron (B)",
+                    "short_label": "Boron (B)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                }
+            ]
+        },
+        "problems": [
+            {
+                "id": 1,
+                "name": "Waterlogging",
+                "priority": "medium",
+                "sort_order": 0,
+                "from": "You said: Water Accumulates",
+                "evidence": [
+                    "from_assessment"
+                ],
+                "evidence_labels": [
+                    "From what you told"
+                ],
+                "ruled_out": false,
+                "reason": null,
+                "treatments": [
+                    {
+                        "id": 1,
+                        "name": "Make drainage channels",
+                        "short_description": null,
+                        "type": "physical",
+                        "role": "primary",
+                        "role_label": "Main step",
+                        "timing": "before_sowing",
+                        "timing_label": "Before Sowing",
+                        "timing_days": null,
+                        "requires_soil_test": false,
+                        "requires_expert_review": false,
+                        "amount_note": null,
+                        "amount_note_label": null
+                    },
+                    {
+                        "id": 2,
+                        "name": "Add compost",
+                        "short_description": null,
+                        "type": "organic",
+                        "role": "primary",
+                        "role_label": "Main step",
+                        "timing": "before_sowing",
+                        "timing_label": "Before Sowing",
+                        "timing_days": null,
+                        "requires_soil_test": false,
+                        "requires_expert_review": false,
+                        "amount_note": "ask_expert",
+                        "amount_note_label": "Ask an agriculture expert for the amount"
+                    }
+                ]
+            },
+            {
+                "id": 2,
+                "name": "Hard soil",
+                "priority": "medium",
+                "sort_order": 0,
+                "from": "You said: Hard Soil",
+                "evidence": [
+                    "from_assessment",
+                    "needs_check"
+                ],
+                "evidence_labels": [
+                    "From what you told",
+                    "Needs checking"
+                ],
+                "ruled_out": false,
+                "reason": "This is not certain from your answers. A soil test or an expert can confirm it.",
+                "treatments": [
+                    {
+                        "id": 3,
+                        "name": "Deep ploughing",
+                        "short_description": null,
+                        "type": "physical",
+                        "role": "primary",
+                        "role_label": "Main step",
+                        "timing": "before_sowing",
+                        "timing_label": "Before Sowing",
+                        "timing_days": null,
+                        "requires_soil_test": false,
+                        "requires_expert_review": false,
+                        "amount_note": null,
+                        "amount_note_label": null
+                    }
+                ]
+            },
+            {
+                "id": 4,
+                "name": "Low phosphorus",
+                "priority": "medium",
+                "sort_order": 0,
+                "from": null,
+                "evidence": [
+                    "confirmed_by_test"
+                ],
+                "evidence_labels": [
+                    "Confirmed by test"
+                ],
+                "ruled_out": false,
+                "reason": "Your soil test shows Phosphorus (P): Low.",
+                "treatments": []
+            },
+            {
+                "id": 3,
+                "name": "Possible salt build-up",
+                "priority": "medium",
+                "sort_order": 0,
+                "from": "You said: White Surface Deposits",
+                "evidence": [
+                    "from_assessment",
+                    "ruled_out_by_test"
+                ],
+                "evidence_labels": [
+                    "From what you told",
+                    "Not found in test"
+                ],
+                "ruled_out": true,
+                "reason": "Your soil test shows EC: Non-saline, so this problem was not found.",
+                "treatments": []
+            }
+        ],
+        "fertilizer": {
+            "status": "ok",
+            "message": null,
+            "recommendation_id": 1,
+            "area_reason": null,
+            "area_reason_label": null,
+            "nutrients": [
+                {
+                    "code": "N",
+                    "label": "Nitrogen (N)",
+                    "short_label": "Nitrogen",
+                    "state": "ok",
+                    "message": null,
+                    "per_ha": "120.0",
+                    "for_field": "120.0",
+                    "unit": "kg",
+                    "unit_label": "kg",
+                    "area_unit": "ha",
+                    "area_unit_label": "ha",
+                    "basis": {
+                        "code": "general",
+                        "reason": "no_standard",
+                        "reason_label": "No approved soil test standard is linked to this nutrient, so the general amount is shown.",
+                        "parameter_code": null,
+                        "standard_code": null,
+                        "level": null,
+                        "same_standard_as_soil_test": null,
+                        "label": "General amount"
+                    },
+                    "products": [
+                        {
+                            "id": 2,
+                            "name": "Urea",
+                            "content": "46",
+                            "content_unit": "percent_ww",
+                            "content_unit_label": "% w/w",
+                            "state": "ok",
+                            "note": null,
+                            "per_ha": "261",
+                            "for_field": "261",
+                            "unit": "kg",
+                            "unit_label": "kg",
+                            "area_unit": "ha",
+                            "area_unit_label": "ha",
+                            "also": []
+                        },
+                        {
+                            "id": 1,
+                            "name": "DAP",
+                            "content": "18",
+                            "content_unit": "percent_ww",
+                            "content_unit_label": "% w/w",
+                            "state": "ok",
+                            "note": null,
+                            "per_ha": "667",
+                            "for_field": "667",
+                            "unit": "kg",
+                            "unit_label": "kg",
+                            "area_unit": "ha",
+                            "area_unit_label": "ha",
+                            "also": [
+                                {
+                                    "code": "P2O5",
+                                    "short_label": "Phosphate",
+                                    "content": "46",
+                                    "content_unit": "percent_ww",
+                                    "content_unit_label": "% w/w"
+                                }
+                            ]
+                        },
+                        {
+                            "id": 3,
+                            "name": "Nano urea",
+                            "content": "4",
+                            "content_unit": "percent_wv",
+                            "content_unit_label": "% w/v",
+                            "state": "ask_expert",
+                            "note": "Ask an agriculture expert for the amount",
+                            "per_ha": null,
+                            "for_field": null,
+                            "unit": "kg",
+                            "unit_label": "kg",
+                            "area_unit": "ha",
+                            "area_unit_label": "ha",
+                            "also": []
+                        }
+                    ]
+                },
+                {
+                    "code": "P2O5",
+                    "label": "Phosphate (P₂O₅)",
+                    "short_label": "Phosphate",
+                    "state": "ok",
+                    "message": null,
+                    "per_ha": "80.0",
+                    "for_field": "80.0",
+                    "unit": "kg",
+                    "unit_label": "kg",
+                    "area_unit": "ha",
+                    "area_unit_label": "ha",
+                    "basis": {
+                        "code": "soil_test",
+                        "reason": null,
+                        "reason_label": null,
+                        "parameter_code": "phosphorus",
+                        "standard_code": "phosphorus_in",
+                        "level": {
+                            "code": "low",
+                            "label": "Low",
+                            "light": "red",
+                            "range_label": "< 10"
+                        },
+                        "same_standard_as_soil_test": true,
+                        "label": "Your soil Phosphate is Low"
+                    },
+                    "products": [
+                        {
+                            "id": 1,
+                            "name": "DAP",
+                            "content": "46",
+                            "content_unit": "percent_ww",
+                            "content_unit_label": "% w/w",
+                            "state": "ok",
+                            "note": null,
+                            "per_ha": "174",
+                            "for_field": "174",
+                            "unit": "kg",
+                            "unit_label": "kg",
+                            "area_unit": "ha",
+                            "area_unit_label": "ha",
+                            "also": [
+                                {
+                                    "code": "N",
+                                    "short_label": "Nitrogen",
+                                    "content": "18",
+                                    "content_unit": "percent_ww",
+                                    "content_unit_label": "% w/w"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "code": "K2O",
+                    "label": "Potash (K₂O)",
+                    "short_label": "Potash",
+                    "state": "no_product",
+                    "message": "No fertilizer with this nutrient is listed with us yet. Ask your dealer or an agriculture expert.",
+                    "per_ha": "40.0",
+                    "for_field": "40.0",
+                    "unit": "kg",
+                    "unit_label": "kg",
+                    "area_unit": "ha",
+                    "area_unit_label": "ha",
+                    "basis": {
+                        "code": "general",
+                        "reason": "no_standard",
+                        "reason_label": "No approved soil test standard is linked to this nutrient, so the general amount is shown.",
+                        "parameter_code": null,
+                        "standard_code": null,
+                        "level": null,
+                        "same_standard_as_soil_test": null,
+                        "label": "General amount"
+                    },
+                    "products": []
+                }
+            ]
+        },
+        "technical": [
+            {
+                "code": "soil_ph",
+                "label": "Soil pH",
+                "value": "7.5",
+                "unit_label": null,
+                "method": null,
+                "standard_code": "soil_ph_in",
+                "level": "neutral",
+                "quantity_basis": []
+            },
+            {
+                "code": "electrical_conductivity",
+                "label": "Electrical Conductivity (EC)",
+                "value": "0.6",
+                "unit_label": "dS/m",
+                "method": null,
+                "standard_code": "electrical_conductivity_in",
+                "level": "non_saline",
+                "quantity_basis": []
+            },
+            {
+                "code": "phosphorus",
+                "label": "Phosphorus (P)",
+                "value": "8",
+                "unit_label": "kg/ha",
+                "method": null,
+                "standard_code": "phosphorus_in",
+                "level": "low",
+                "quantity_basis": [
+                    {
+                        "nutrient_code": "P2O5",
+                        "basis": "soil_test",
+                        "standard_code": "phosphorus_in",
+                        "level": "low",
+                        "same_standard_as_soil_test": true,
+                        "per_ha": "80.0",
+                        "unit": "kg",
+                        "unit_label": "kg",
+                        "area_unit": "ha",
+                        "area_unit_label": "ha"
+                    }
+                ]
+            }
+        ],
+        "updated_at": {
+            "date": "2026-12-19",
+            "label": "19 Dec 2026"
+        }
+    },
+    "pagination": null,
+    "message": "Soil report retrieved successfully."
+}
