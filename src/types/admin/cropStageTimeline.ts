@@ -125,3 +125,26 @@ export interface TimelineState extends TimelineDistrict {
   districts: TimelineDistrict[];
 }
 export type StageTimelinesResponse = PaginatedResponse<StageTimelineListItem>;
+
+export type StageTimelineConfiguration = Omit<
+  StageTimelinePayload,
+  "crop_stage_id" | "days_after_sowing_min" | "days_after_sowing_max"
+>;
+
+export type BuilderStageTimeline = Omit<
+  StageTimeline,
+  "crop_id" | "crop_name" | "crop_color" | "crop_stage_name" | "regions"
+> & {
+  regions: (StageTimeline["regions"][number] & {
+    is_active: boolean;
+    state: Pick<Region, "id" | "name"> | null;
+  })[];
+};
+
+export interface StageTimelineBuilderData {
+  crop: { id: number; name: string | null; is_active: boolean };
+  growth_stages: (Pick<
+    import("@/types/admin/cropStage").CropStage,
+    "id" | "crop_id" | "code" | "name" | "sequence" | "is_active"
+  > & { timelines: BuilderStageTimeline[] })[];
+}

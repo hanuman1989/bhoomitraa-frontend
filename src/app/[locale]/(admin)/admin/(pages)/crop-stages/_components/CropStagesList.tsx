@@ -17,12 +17,15 @@ export default function CropStagesList({
   result,
   filtered,
   returnQuery = "",
+  cropId = "",
 }: {
   result: CropStagesListResponse;
   filtered: boolean;
   returnQuery?: string;
+  cropId?: string;
 }) {
   const t = useTranslations("cropStages");
+  const builder = useTranslations("stageTimelineBuilder");
   const query = returnQuery ? `?${returnQuery}` : "";
   const cell = "px-5 py-4 text-start text-sm text-gray-700 dark:text-gray-300";
   return (
@@ -42,13 +45,25 @@ export default function CropStagesList({
             {t("count", { count: result.pagination.total })}
           </Badge>
         </div>
-        <Link
-          href={`/admin/crop-stages/create${query}`}
-          className="bg-brand-600 hover:bg-brand-700 focus-visible:outline-brand-500 inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-white focus-visible:outline-2"
-        >
-          <PlusIcon aria-hidden="true" className="size-5" />
-          {t("add")}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={{
+              pathname: "/admin/crop-stage-timeline-builders",
+              query: cropId ? { crop_id: cropId } : {},
+            }}
+            className="focus-visible:outline-brand-500 inline-flex h-9 items-center gap-2 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+          >
+            <LeafIcon aria-hidden="true" className="size-5" />
+            {builder("open")}
+          </Link>
+          <Link
+            href={`/admin/crop-stages/create${query}`}
+            className="bg-brand-600 hover:bg-brand-700 focus-visible:outline-brand-500 inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-white focus-visible:outline-2"
+          >
+            <PlusIcon aria-hidden="true" className="size-5" />
+            {t("add")}
+          </Link>
+        </div>
       </div>
       <div className="overflow-x-auto">
         <Table>

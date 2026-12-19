@@ -36,6 +36,8 @@ export default function CropActivityTemplateMultiSelect({
   placeholder,
   inputRef,
   onBlur,
+  eligible = kind !== "source",
+  onSelectionChange,
 }: {
   kind: RelationKind;
   id: string;
@@ -51,9 +53,10 @@ export default function CropActivityTemplateMultiSelect({
   placeholder: string;
   inputRef?: Ref<HTMLInputElement>;
   onBlur?: () => void;
+  eligible?: boolean;
+  onSelectionChange?: (options: TemplateSelectionOption[]) => void;
 }) {
   const t = useTranslations("cropActivityTemplates");
-  const eligible = kind !== "source";
   const [search, setSearch] = useState({ keyword: "", page: 1, attempt: 0 });
   const key = JSON.stringify([kind, cropId, eligible, search]);
   const [result, setResult] = useState<{
@@ -124,6 +127,7 @@ export default function CropActivityTemplateMultiSelect({
       ).values(),
     ]);
     onChange(unique.map((option) => option.id));
+    onSelectionChange?.(unique);
   }
 
   function changePage(page: number) {

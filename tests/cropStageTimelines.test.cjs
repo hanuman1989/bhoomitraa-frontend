@@ -9,6 +9,199 @@ const { createFormControl } = require("react-hook-form");
 const root = "src/app/[locale]/(admin)/admin/(pages)/crop-stage-timelines/";
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
+function loadBuilderRecords() {
+  return load(
+    "src/app/[locale]/(admin)/admin/(pages)/crop-stage-timeline-builders/_components/timelineRecords.ts",
+    {},
+  );
+}
+
+test("the builder uses the dedicated per-crop route and loads only crop-eligible options", async () => {
+  const data = {
+    crop: { id: 3, name: "Wheat", is_active: true },
+    growth_stages: [
+      {
+        id: 4,
+        sequence: 1,
+        timelines: [timeline, { ...timeline, id: 43, is_active: true }],
+      },
+      { id: 5, sequence: 2, timelines: [] },
+    ],
+  };
+  const page = { status: true, data: [], pagination: { last_page: 1 } };
+  const h = harness([{ status: true, data }, page, page, page, page]);
+  const response = await h.actions.loadStageTimelineBuilder(3);
+  assert.equal(response.success, true);
+  assert.deepEqual(clone(response.data.growth_stages), data.growth_stages);
+  assert.deepEqual(
+    h.requests.map(({ url }) => url),
+    [
+      "/admin/crop-stage-timeline-builders/3",
+      "/admin/regions",
+      "/admin/regions",
+      "/admin/crop-varieties",
+      "/admin/seasons",
+    ],
+  );
+  assert.equal(h.requests[3].options.params.crop_id, 3);
+  assert.equal(h.requests[3].options.params.status, 1);
+  assert.equal(h.requests[4].options.params.status, 1);
+
+  const denied = harness([], false);
+  assert.equal(
+    (await denied.actions.loadStageTimelineBuilder(3)).success,
+    false,
+  );
+  assert.equal(denied.requests.length, 0);
+
+  const invalid = harness([]);
+  assert.equal(
+    (await invalid.actions.loadStageTimelineBuilder(0)).success,
+    false,
+  );
+  assert.equal(invalid.requests.length, 0);
+});
+
+test("draft snapshots, saved changes and copied timing stay independent", () => {
+  const {
+    defaultConfiguration,
+    newRecord,
+    savedRecord,
+    hasChanges,
+    timelinePayload,
+  } = loadBuilderRecords();
+  const defaults = {
+    ...defaultConfiguration(),
+    region_scope: "specific",
+    region_ids: [1, 2, 3, 4, 5, 6],
+    knowledge_source_ids: [52],
+  };
+  const original = savedRecord(timeline);
+  const copy = newRecord(
+    "copy",
+    original.stageId,
+    defaults,
+    original.saved.values,
+  );
+  const empty = newRecord("empty", original.stageId, defaults);
+  defaults.region_ids.push(7);
+  defaults.knowledge_source_ids.push(53);
+  assert.equal(copy.saved, undefined);
+  assert.equal(copy.values.days_after_sowing_min, "0");
+  assert.equal(empty.values.days_after_sowing_min, "");
+  assert.deepEqual(clone(timelinePayload(copy).region_ids), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(clone(timelinePayload(copy).knowledge_source_ids), [52]);
+  assert.equal("is_active" in timelinePayload(copy), false);
+  assert.equal("id" in timelinePayload(copy), false);
+  assert.equal(hasChanges(original), false);
+  assert.equal(
+    hasChanges({
+      ...original,
+      values: { ...original.values, days_after_sowing_max: "15" },
+    }),
+    true,
+  );
+  assert.deepEqual(clone(original.saved.values.knowledge_source_ids), [9]);
+});
+
+test("matching ignores source IDs, selection order and duplicates, and does not treat overlaps as exact", () => {
+  const {
+    defaultConfiguration,
+    applicabilityKey,
+    newRecord,
+    savedRecord,
+    hasMatch,
+    overlaps,
+  } = loadBuilderRecords();
+  const target = {
+    ...defaultConfiguration(),
+    variety_scope: "specific",
+    crop_variety_ids: [9, 2, 9],
+  };
+  const same = {
+    ...target,
+    crop_variety_ids: [2, 9],
+    knowledge_source_ids: [4],
+    season_ids: [11],
+  };
+  assert.equal(applicabilityKey(target), applicabilityKey(same));
+  assert.equal(overlaps(target, defaultConfiguration()), true);
+  assert.notEqual(
+    applicabilityKey(target),
+    applicabilityKey(defaultConfiguration()),
+  );
+
+  const broad = savedRecord(timeline);
+  const key = applicabilityKey(target);
+  assert.equal(hasMatch([broad], 4, key), false);
+  const records = [broad, newRecord("draft", 4, same)];
+  assert.equal(hasMatch(records, 4, key), true);
+  assert.equal(hasMatch(records, 5, key), false);
+  const pending = { ...broad, values: { ...broad.values, ...target } };
+  assert.equal(
+    hasMatch([pending], 4, applicabilityKey(broad.saved.values)),
+    true,
+  );
+});
+
+test("stored preferences retain only eligible selections and reset an empty specific scope", () => {
+  const { defaultConfiguration, restoreConfiguration, validDay } =
+    loadBuilderRecords();
+  const saved = {
+    ...defaultConfiguration(),
+    variety_scope: "specific",
+    crop_variety_ids: [3, 5],
+    region_scope: "specific",
+    region_ids: [11, 12],
+    knowledge_source_ids: [15, 16],
+  };
+  const eligible = {
+    varieties: [{ id: 5 }],
+    seasons: [],
+    sources: [{ id: 16 }],
+    states: [
+      {
+        districts: [
+          { id: 11, is_active: true },
+          { id: 12, is_active: false },
+        ],
+      },
+    ],
+  };
+  assert.deepEqual(
+    clone(restoreConfiguration(saved, eligible)),
+    clone({
+      ...saved,
+      crop_variety_ids: [5],
+      region_ids: [11],
+      knowledge_source_ids: [16],
+    }),
+  );
+  assert.deepEqual(
+    clone(restoreConfiguration(saved, { ...eligible, varieties: [] })),
+    clone(defaultConfiguration()),
+  );
+  for (const day of ["0", "14", "4294967295"])
+    assert.equal(validDay(day), true);
+  for (const day of ["", "-1", "1.5", "1e2", "4294967296"])
+    assert.equal(validDay(day), false);
+});
+
+test("builder message keys and interpolation agree between English and Hindi", () => {
+  const en = require("../src/messages/en.json").stageTimelineBuilder;
+  const hi = require("../src/messages/hi.json").stageTimelineBuilder;
+  const fields = (value) =>
+    [...value.matchAll(/\{\s*(\w+)\s*(?:,|\})/g)]
+      .map((match) => match[1])
+      .sort();
+  assert.deepEqual(Object.keys(en), Object.keys(hi));
+  for (const [key, value] of Object.entries(en)) {
+    if (typeof value === "string")
+      assert.deepEqual(fields(value), fields(hi[key]), key);
+    else assert.deepEqual(Object.keys(value), Object.keys(hi[key]), key);
+  }
+});
+
 function load(file, dependencies) {
   const compiledModule = { exports: {} };
   const code = ts.transpileModule(
@@ -135,6 +328,7 @@ function harness(responses = [], admin = true) {
     },
   });
   const actions = load("src/actions/admin/cropStageTimelines.ts", {
+    "@/lib/api/ApiError": { ApiError },
     "next/cache": { revalidatePath: (route) => invalidations.push(route) },
     "next-intl/server": { getTranslations: async () => (key) => key },
     "@/lib/auth/dal": {
