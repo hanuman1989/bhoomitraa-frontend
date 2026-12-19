@@ -6,11 +6,15 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { handleActionError } from "@/lib/api/handleActionError";
 import {
   stageTimelinesAPI,
+  getTimelineOption,
   getTimelineOptions,
+  getTimelineRegions,
 } from "@/lib/apis/admin/cropStageTimelines";
+import { ApiError } from "@/lib/api/ApiError";
 import type { ActionResult } from "@/types/api";
 import type {
   StageTimeline,
+  StageTimelineConfiguration,
   StageTimelinePayload,
   TimelineOptionPage,
   TimelineRelationKind,
@@ -158,5 +162,69 @@ export async function searchTimelineOptions(
   } catch (error: unknown) {
     console.log(error, "error----");
     return handleActionError<TimelineOptionPage>(error, t("loadFailed"));
+  }
+}
+
+export async function loadStageTimelineBuilder(
+  cropId: number,
+  saved?: StageTimelineConfiguration,
+) {
+  const t = await getTranslations("stageTimelineBuilder");
+  try {
+    await requireAdmin();
+    if (!validId(cropId)) return { success: false, message: t("selectCrop") };
+
+    async function eligibleSources(ids: unknown) {
+      if (!validIds(ids)) return [];
+      const options = await Promise.all(
+        ids.map(async (id) => {
+          try {
+            return await getTimelineOption("source", id);
+          } catch (error: unknown) {
+            if (error instanceof ApiError && error.status === 404) return null;
+            throw error;
+          }
+        }),
+      );
+      return options
+        .filter((option) => option?.is_active && option.verified)
+        .filter((option) => option !== null);
+    }
+    async function eligibleOptions(kind: "variety" | "season") {
+      const scope = kind === "variety" ? cropId : null;
+      const first = await getTimelineOptions(kind, scope, true);
+      const options = [...first.options];
+      for (let page = 2; page <= first.pagination.last_page; page++) {
+        options.push(
+          ...(await getTimelineOptions(kind, scope, true, "", page)).options,
+        );
+      }
+      return options;
+    }
+
+    const [response, states, varieties, seasons, sources] = await Promise.all([
+      stageTimelinesAPI.builder(cropId),
+      getTimelineRegions(),
+      eligibleOptions("variety"),
+      eligibleOptions("season"),
+      eligibleSources(saved?.knowledge_source_ids),
+    ]);
+    if (
+      !response.status ||
+      response.data?.crop?.id !== cropId ||
+      !Array.isArray(response.data.growth_stages)
+    )
+      return { success: false, message: t("loadFailed") };
+    return {
+      success: true,
+      message: "",
+      data: { ...response.data, states, varieties, seasons, sources },
+    };
+  } catch (error: unknown) {
+    const { success, message } = await handleActionError(
+      error,
+      t("loadFailed"),
+    );
+    return { success, message };
   }
 }

@@ -14,18 +14,20 @@ import {
   deleteStageTimeline,
   updateStageTimelineStatus,
 } from "@/actions/admin/cropStageTimelines";
-import type { StageTimelineListItem } from "@/types/admin/cropStageTimeline";
+import type { StageTimeline } from "@/types/admin/cropStageTimeline";
 
 export default function StageTimelineConfirmDialog({
   timeline,
   name,
   operation,
   onClose,
+  onSuccess,
 }: {
-  timeline: StageTimelineListItem;
+  timeline: { id: number };
   name: string;
   operation: "delete" | "activate" | "deactivate";
   onClose: () => void;
+  onSuccess?: (timeline: StageTimeline | null) => void;
 }) {
   const t = useTranslations("stageTimelines");
   const busy = useRef(false);
@@ -37,13 +39,14 @@ export default function StageTimelineConfirmDialog({
     setFailure("");
     startTransition(async () => {
       try {
-        const result =
+        const updated =
           operation === "delete"
-            ? await deleteStageTimeline(timeline.id)
+            ? null
             : await updateStageTimelineStatus(
                 timeline.id,
                 operation === "activate",
               );
+        const result = updated ?? (await deleteStageTimeline(timeline.id));
         if (!result.success) {
           const message =
             Object.values(result.errors ?? {})
@@ -63,6 +66,7 @@ export default function StageTimelineConfirmDialog({
                 : "feedback.statusSaved",
             ),
         );
+        onSuccess?.(updated?.data ?? null);
         onClose();
       } catch {
         setFailure(t("feedback.actionFailed"));

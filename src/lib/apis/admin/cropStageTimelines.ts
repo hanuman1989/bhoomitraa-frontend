@@ -15,6 +15,7 @@ import type { ApiParams, ApiResponse } from "@/types/api";
 import type { Region } from "@/types/admin/region";
 import type {
   StageTimeline,
+  StageTimelineBuilderData,
   StageTimelinePayload,
   StageTimelinesResponse,
   TimelineRelationKind,
@@ -47,6 +48,10 @@ function seedOption(seed: SeedListItem): TimelineOption {
   };
 }
 export const stageTimelinesAPI = {
+  builder: (cropId: number) =>
+    apiRequest<ApiResponse<StageTimelineBuilderData>>(
+      `/admin/crop-stage-timeline-builders/${cropId}`,
+    ),
   list: (params: ApiParams = {}) =>
     apiRequest<StageTimelinesResponse>(endpoint, { params }),
   show: (id: number) =>

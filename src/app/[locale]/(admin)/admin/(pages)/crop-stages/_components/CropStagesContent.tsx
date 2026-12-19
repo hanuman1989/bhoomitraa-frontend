@@ -93,6 +93,7 @@ export default async function CropStagesContent({ searchParams }: PageProps) {
           result={result}
           filtered={Object.values(filters).some((value) => value !== "")}
           returnQuery={query.toString()}
+          cropId={filters.crop_id}
         />
       ) : null}
     </div>
