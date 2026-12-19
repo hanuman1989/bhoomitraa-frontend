@@ -4,8 +4,17 @@ import { SproutIcon } from "@/icons";
 
 const DOTS = [0, 1, 2, 3, 4];
 
-/** Full-screen card shown while the crop timeline is being generated. */
-export default function TimelineGeneratingLoader() {
+/**
+ * Full-screen card shown while the crop timeline is being generated. Another
+ * long wait (reading a soil test report) passes its own `title` and `description`.
+ */
+export default function TimelineGeneratingLoader({
+  title,
+  description,
+}: {
+  title?: string;
+  description?: string;
+}) {
   const t = useTranslations("farmerCropTimeline.generating");
   return (
     <div
@@ -18,10 +27,10 @@ export default function TimelineGeneratingLoader() {
           <SproutIcon aria-hidden="true" className="size-10" />
         </span>
         <p className="mt-5 text-xl font-bold text-gray-950 dark:text-white">
-          {t("title")}
+          {title ?? t("title")}
         </p>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          {t("description")}
+          {description ?? t("description")}
         </p>
         <div aria-hidden="true" className="mt-6 flex justify-center gap-2">
           {DOTS.map((dot) => (

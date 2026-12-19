@@ -908,3 +908,19 @@ export async function getSoilTestReport(
     soilTestLoad,
   );
 }
+
+/**
+ * Reads the values from a saved report's file. The report comes back with its
+ * `extraction`: candidates to check, or why the reading failed. Nothing is saved.
+ */
+export async function readSoilTestReport(
+  activityId: number,
+  reportId: number,
+): Promise<ActionResult<SoilTestReportDetail>> {
+  if (!validId(reportId)) return rejected(soilTestSave);
+  return run(
+    activityId,
+    () => accountCropTimelineAPI.readSoilTestReport(activityId, reportId),
+    soilTestSave,
+  );
+}

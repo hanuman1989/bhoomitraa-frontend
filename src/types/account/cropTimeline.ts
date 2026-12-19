@@ -853,6 +853,49 @@ export interface SoilTestReportDetail extends SoilTestReportSummary {
   can_edit_results: boolean;
   /** A shared report: a correction must be confirmed. */
   needs_shared_confirmation: boolean;
+  extraction: SoilTestExtraction;
+}
+
+/** One value read from a report file, to check in the results form. */
+export interface SoilTestExtractionCandidate {
+  parameter_code: string;
+  /** As printed; null when the report is not clear (a range or two values). */
+  reported_value: string | null;
+  unit_code: string | null;
+  reporting_basis: string | null;
+  test_method: string | null;
+  reading_status: "clear" | "ambiguous";
+}
+
+/** Something to check, with the API's message; `parameter_code` names its field. */
+export interface SoilTestExtractionWarning {
+  code: string;
+  parameter_code?: string;
+  message: string;
+}
+
+/**
+ * The reading of a report file. `available`: it can be read now, else `reason`
+ * says why. While `status` is `review_required` the candidates wait for the
+ * farmer; Confirm & Save sends `attempt_id`.
+ */
+export interface SoilTestExtraction {
+  available: boolean;
+  status: "not_requested" | "review_required" | "failed" | "completed";
+  status_label: string;
+  reason: string | null;
+  reason_label: string | null;
+  error: string | null;
+  error_message: string | null;
+  attempt_id: string | null;
+  candidates: SoilTestExtractionCandidate[];
+  not_reported: string[];
+  metadata: {
+    test_date: string | null;
+    laboratory_name: string | null;
+    report_number: string | null;
+  } | null;
+  warnings: SoilTestExtractionWarning[];
 }
 
 /** The Soil Test dialog payload for one activity. Labels are display-ready. */
@@ -913,6 +956,8 @@ export interface SoilTestResultsInput {
   results: Record<string, SoilTestResultInput | { remove: true }>;
   expected_updated_at: string;
   confirm_shared_correction: boolean;
+  /** Confirms the report's reading: the values were checked in the form. */
+  extraction_attempt_id?: string;
 }
 
 export type SoilTestHistoryFilter = "all" | "farm" | "crop";

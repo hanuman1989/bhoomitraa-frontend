@@ -326,6 +326,12 @@ export const accountCropTimelineAPI = {
       `${soilTest(activityId)}/reports/${reportId}/files`,
       { audience: "web", method: "POST", data, idempotencyKey },
     ),
+  /** Reads the report's file (Tesseract, up to 90 s on the backend) and returns the report. */
+  readSoilTestReport: (activityId: number, reportId: number) =>
+    apiRequest<ApiResponse<SoilTestReportDetail>>(
+      `${soilTest(activityId)}/reports/${reportId}/extraction`,
+      { audience: "web", method: "POST", timeoutMs: 100_000 },
+    ),
   /** A private report file, streamed for the authenticated file route. */
   soilTestFile: (activityId: number, reportId: number, fileId: string) =>
     apiRequest(`${soilTest(activityId)}/reports/${reportId}/files/${fileId}`, {

@@ -4792,7 +4792,13 @@
         "notWritten": "Not written on report",
         "methodWrittenOther": "Written differently on report",
         "methodAsWritten": "Method as written on report",
-        "detailsHelp": "These details help us compare your values. If your report doesn’t show them, leave them as “Not written on report”."
+        "detailsHelp": "These details help us compare your values. If your report doesn’t show them, leave them as “Not written on report”.",
+        "readingReport": "Reading your report…",
+        "readingReportOther": "आपकी रिपोर्ट पढ़ी जा रही है…",
+        "readBanner": "Values read from your report: {count}. Check each one with your report before saving.",
+        "readBannerOther": "रिपोर्ट से पढ़े गए मान: {count}। सहेजने से पहले हर मान अपनी रिपोर्ट से मिलाएँ।",
+        "readFailed": "We could not read the report.",
+        "readFailedOther": "रिपोर्ट नहीं पढ़ी जा सकी।"
       }
     },
     "footer": {

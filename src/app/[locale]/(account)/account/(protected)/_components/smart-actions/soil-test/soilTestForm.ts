@@ -1,4 +1,5 @@
 import type {
+  SoilTestExtraction,
   SoilTestParameter,
   SoilTestReportDetail,
   SoilTestResultInput,
@@ -61,6 +62,56 @@ export function draftsFromReport(
     };
   }
   return drafts;
+}
+
+/** Whether the report has values read from its file that wait for the farmer to check. */
+export function hasReading(extraction: SoilTestExtraction | undefined) {
+  return (
+    extraction?.status === "review_required" && extraction.candidates.length > 0
+  );
+}
+
+/**
+ * The form for checking a reading: the saved values, with each value read
+ * from the file in its place (value, unit, basis and method as read). A
+ * parameter the report did not give, or that could not be read clearly,
+ * keeps its saved value or stays blank.
+ */
+export function draftsFromExtraction(
+  parameters: SoilTestParameter[],
+  report: SoilTestReportDetail,
+): ResultDrafts {
+  const drafts = draftsFromReport(parameters, report);
+  for (const candidate of report.extraction.candidates) {
+    const code = candidate.parameter_code;
+    if (!drafts[code] || candidate.reported_value === null) continue;
+    drafts[code] = {
+      value: candidate.reported_value,
+      unit:
+        candidate.unit_code === "unitless" ? "" : (candidate.unit_code ?? ""),
+      basis: candidate.reporting_basis ?? "",
+      method: candidate.test_method ?? "",
+    };
+  }
+  return drafts;
+}
+
+/** The values the reading filled in, for the banner. */
+export function readCount(extraction: SoilTestExtraction): number {
+  return extraction.candidates.filter(
+    (candidate) => candidate.reported_value !== null,
+  ).length;
+}
+
+/** The API's message to show under each field to check; the first one per parameter. */
+export function extractionWarnings(
+  extraction: SoilTestExtraction,
+): Record<string, string> {
+  const byCode: Record<string, string> = {};
+  for (const warning of extraction.warnings)
+    if (warning.parameter_code && !byCode[warning.parameter_code])
+      byCode[warning.parameter_code] = warning.message;
+  return byCode;
 }
 
 export function filledCount(drafts: ResultDrafts): number {

@@ -6,6 +6,13 @@ import { CropNotice, cropButton } from "../../../crops/_components/CropUi";
 import SoilTestParameterField from "./SoilTestParameterField";
 import type { ResultDraft, ResultDrafts } from "./soilTestForm";
 
+/** A note at the top: values were read from the report (`read`), or why they were not (`info`). */
+export interface ResultsBanner {
+  tone: "read" | "info";
+  text: string;
+  otherText?: string;
+}
+
 /**
  * Enter or correct test results: the six main parameters, and the other six
  * under More Parameters. Collapsing keeps what was typed. Every field may
@@ -15,6 +22,8 @@ export default function SoilTestResultsForm({
   parameters,
   drafts,
   errors,
+  warnings = {},
+  banner = null,
   formError,
   moreOpen,
   shared,
@@ -25,6 +34,9 @@ export default function SoilTestResultsForm({
   parameters: SoilTestParameter[];
   drafts: ResultDrafts;
   errors: Record<string, string>;
+  /** The API's message for each value read from the report that needs a check. */
+  warnings?: Record<string, string>;
+  banner?: ResultsBanner | null;
   formError: string;
   moreOpen: boolean;
   /** Correcting a farm or other crop's report: its change applies there too. */
@@ -40,12 +52,21 @@ export default function SoilTestResultsForm({
       parameter={parameter}
       draft={drafts[parameter.code]}
       error={errors[parameter.code]}
+      warning={warnings[parameter.code]}
       disabled={disabled}
       onChange={(draft) => onChange(parameter.code, draft)}
     />
   );
   return (
     <div className="space-y-4">
+      {banner && (
+        <CropNotice warning={banner.tone === "read"}>
+          <span className="block font-semibold">{banner.text}</span>
+          {banner.otherText && (
+            <span className="block">{banner.otherText}</span>
+          )}
+        </CropNotice>
+      )}
       {shared && <CropNotice>{t("sharedNotice")}</CropNotice>}
       <p className="border-success-300 bg-success-25 dark:border-success-700 dark:bg-success-950 flex items-start gap-3 rounded-2xl border-2 border-dashed p-4">
         <InfoIcon

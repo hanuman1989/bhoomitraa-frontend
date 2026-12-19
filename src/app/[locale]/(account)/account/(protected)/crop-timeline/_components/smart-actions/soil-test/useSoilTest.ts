@@ -8,6 +8,7 @@ import {
   getSoilTestHistory,
   getSoilTestReport,
   loadSoilTest,
+  readSoilTestReport,
   saveSoilTestResults,
 } from "@/actions/account/farm-crop-timeline";
 import type {
@@ -29,6 +30,20 @@ export interface SoilTestProblem {
   message: string;
   reload: boolean;
 }
+
+/**
+ * What reading a report gave:
+ * - `report`: the report with its `extraction` (values to check, or why it failed);
+ *   `busy` when another request was reading it, so its stored reading was fetched;
+ * - `failed`: no answer (a network error or a timeout); the report stays saved;
+ * - `readOnly`: the crop can no longer be changed;
+ * - `notRead`: the report cannot be read; `message` is the API's reason.
+ */
+export type SoilTestReadOutcome =
+  | { kind: "report"; report: SoilTestReportDetail; busy: boolean }
+  | { kind: "failed" }
+  | { kind: "readOnly" }
+  | { kind: "notRead"; message: string };
 
 export interface SoilTestHistoryState {
   filter: SoilTestHistoryFilter;
@@ -76,6 +91,8 @@ export function useSoilTest(
     error: "",
   });
   const [saving, setSaving] = useState(false);
+  // Reading a report file: the full-screen loader shows and nothing can be closed.
+  const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState<SoilTestProblem | null>(null);
   // The newest report and history requests; a late answer to an older one is ignored.
   const reportRequest = useRef(0);
@@ -214,6 +231,7 @@ export function useSoilTest(
    * is given), the rest are added to it. It stops at the first failure and
    * returns the report id, so Retry adds the remaining pages to the same
    * report; each page keeps its Idempotency-Key, so none is saved twice.
+   * `report` is the report as last saved, with whether it can be read.
    */
   async function uploadFiles(
     items: UploadItem[],
@@ -223,11 +241,16 @@ export function useSoilTest(
       shared: boolean;
     },
     onStatus: (id: string, status: UploadItem["status"]) => void,
-  ): Promise<{ saved: boolean; reportId: number | null }> {
+  ): Promise<{
+    saved: boolean;
+    reportId: number | null;
+    report?: SoilTestReportDetail;
+  }> {
     if (saving) return { saved: false, reportId: options.reportId };
     setSaving(true);
     setProblem(null);
     let reportId = options.reportId;
+    let report: SoilTestReportDetail | undefined;
     let current: UploadItem | null = null;
     try {
       for (const item of items) {
@@ -258,18 +281,49 @@ export function useSoilTest(
         }
         onStatus(item.id, "done");
         reportId = result.data.report.id;
+        report = result.data.report;
         applied(result.data);
       }
       toast.success(
         t(options.reportId === null ? "reportSaved" : "filesAdded"),
       );
-      return { saved: true, reportId };
+      return { saved: true, reportId, report };
     } catch {
       if (current) onStatus(current.id, "failed");
       setProblem({ message: t("saveFailed"), reload: false });
       return { saved: false, reportId };
     } finally {
       setSaving(false);
+    }
+  }
+
+  /**
+   * Reads the values from a saved report's file. When another request is
+   * already reading it (409 `extraction_busy`), the report is fetched once and
+   * its stored reading used. The report is already saved whatever happens.
+   */
+  async function readReport(reportId: number): Promise<SoilTestReadOutcome> {
+    setReading(true);
+    setProblem(null);
+    try {
+      const result = await readSoilTestReport(activityId, reportId);
+      const reason = result.errors?.reload?.[0];
+      if (reason === "read_only") return { kind: "readOnly" };
+      if (!result.success && result.errors?.extraction)
+        return { kind: "notRead", message: result.errors.extraction[0] };
+      const busy = reason === "extraction_busy";
+      const detail = busy
+        ? await openReport(reportId)
+        : result.success
+          ? (result.data ?? null)
+          : null;
+      if (!detail) return { kind: "failed" };
+      setReport(detail);
+      return { kind: "report", report: detail, busy };
+    } catch {
+      return { kind: "failed" };
+    } finally {
+      setReading(false);
     }
   }
 
@@ -323,9 +377,11 @@ export function useSoilTest(
     history,
     loadHistory,
     saving,
+    reading,
     problem,
     clearProblem: () => setProblem(null),
     uploadFiles,
+    readReport,
     saveNewResults,
     saveCorrection,
   };

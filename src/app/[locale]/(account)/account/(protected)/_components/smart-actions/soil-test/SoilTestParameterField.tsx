@@ -22,12 +22,15 @@ export default function SoilTestParameterField({
   parameter,
   draft,
   error,
+  warning,
   disabled,
   onChange,
 }: {
   parameter: SoilTestParameter;
   draft: ResultDraft;
   error: string | undefined;
+  /** What to check in a value read from the report, as the API words it. */
+  warning?: string;
   disabled: boolean;
   onChange: (draft: ResultDraft) => void;
 }) {
@@ -43,8 +46,11 @@ export default function SoilTestParameterField({
   const writtenOther = otherChosen || (draft.method !== "" && !methodListed);
   const inputId = `soil-test-${parameter.code}`;
   const errorId = `${inputId}-error`;
+  const warningId = `${inputId}-warning`;
   const detailsId = `${inputId}-details`;
-  const describedBy = error ? errorId : undefined;
+  const describedBy =
+    [error && errorId, warning && warningId].filter(Boolean).join(" ") ||
+    undefined;
   return (
     <div className="bg-success-25 dark:bg-success-950 space-y-3 rounded-2xl p-3">
       <div className="flex items-center gap-3">
@@ -194,6 +200,14 @@ export default function SoilTestParameterField({
           )}
           <p className="text-gray-600 dark:text-gray-300">{t("detailsHelp")}</p>
         </div>
+      )}
+      {warning && (
+        <p
+          id={warningId}
+          className="border-warning-300 bg-warning-50 text-warning-800 dark:border-warning-700 dark:bg-warning-950 dark:text-warning-200 rounded-lg border p-2 text-sm"
+        >
+          {warning}
+        </p>
       )}
       {error && (
         <p id={errorId} className="text-error-700 dark:text-error-300 text-sm">

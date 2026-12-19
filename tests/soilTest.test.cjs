@@ -1100,7 +1100,10 @@ test("uploading saves every page into one report, one request each; a failed pag
     { ...options, reportId: outcome.reportId },
     setStatus,
   );
-  assert.deepEqual(clone(outcome), { saved: true, reportId: 40 });
+  // The saved report comes back too, so the dialog can tell whether it can be read.
+  const { report: savedReport, ...saved } = clone(outcome);
+  assert.deepEqual(saved, { saved: true, reportId: 40 });
+  assert.equal(savedReport.id, 40);
   const retry = view.calls.at(-1);
   assert.deepEqual(
     [retry[0], retry[2], retry[4], retry[5]],
@@ -1415,7 +1418,7 @@ test("the dialog sends the timeline's state, reads every parameter from the opti
     );
 });
 
-test("saving pages or values returns to the summary; nothing reads the report or opens a soil report", () => {
+test("saving pages or values returns to the summary; only a readable report is read, and no soil report opens", () => {
   const dialog = fs.readFileSync(
     timeline + "SoilTestSmartActionDialog.tsx",
     "utf8",
@@ -1427,10 +1430,16 @@ test("saving pages or values returns to the summary; nothing reads the report or
     assert.ok(start > 0 && body.length > 0, name);
     assert.match(body, /home\(\);/, name);
   }
-  // Report reading, its screens and the soil report link are gone.
+  // A saved report is read only when the API says it can be; otherwise the summary shows.
+  const saveUpload = dialog.slice(dialog.indexOf("async function saveUpload("));
+  assert.match(
+    saveUpload,
+    /if \(outcome\.report && extraction\?\.available\)\s+return readSavedReport\(outcome\.report\);\s+home\(\);/,
+  );
+  // The old polling reading, its screens and the soil report link are gone.
   assert.doesNotMatch(
     dialog,
-    /extraction|useSoilTestExtraction|onViewSoilReport|viewUpdatedReport|resultsSaved|confirmReview/,
+    /useSoilTestExtraction|onViewSoilReport|viewUpdatedReport|resultsSaved|confirmReview/,
   );
   assert.equal(fs.existsSync(timeline + "useSoilTestExtraction.ts"), false);
   for (const file of [
