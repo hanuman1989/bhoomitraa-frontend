@@ -1776,7 +1776,11 @@ test("English/Hindi crop messages match, interpolation is preserved and every li
       namespace: "farmerCrops",
     });
     assert.match(t("tabs.drafts", { count: 3 }), /3/);
-    assert.ok(t("timelineUnavailable"));
+    // A key the crop screens use; timelineUnavailable was removed (ea37c2c).
+    assert.equal(
+      t("timelineNotGenerated"),
+      messages[locale].farmerCrops.timelineNotGenerated,
+    );
   }
 });
 
