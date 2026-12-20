@@ -929,6 +929,15 @@ export interface SoilTestDeleteData extends ActivityMutationData {
   history: { items: SoilTestHistoryItem[]; pagination: { total: number } };
 }
 
+/**
+ * A just-saved upload deleted after its first reading showed it is not a clear
+ * soil test report (422 `errors.extraction`): the same state as a delete, with
+ * page 1 of the All history.
+ */
+export interface SoilTestDiscardData extends SoilTestDeleteData {
+  deleted: true;
+}
+
 export interface RescheduleInput {
   start_date?: string;
   end_date?: string;

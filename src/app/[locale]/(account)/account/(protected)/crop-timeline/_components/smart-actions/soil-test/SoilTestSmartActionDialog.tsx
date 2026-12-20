@@ -1,11 +1,13 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import LogoScanLoader from "@/components/common/LogoScanLoader";
 import {
   ArrowRightIcon,
   ChartNoAxesColumnIncreasingIcon,
   CheckLineIcon,
   EyeIcon,
+  ImageIcon,
   PlusIcon,
   TimeIcon,
 } from "@/icons";
@@ -44,7 +46,6 @@ import {
 } from "../../../../_components/smart-actions/soil-test/soilTestForm";
 import { IconTile } from "../../CategoryIcon";
 import TimelineDialogShell from "../../TimelineDialogShell";
-import TimelineGeneratingLoader from "../../TimelineGeneratingLoader";
 import type { SmartActionDialogProps } from "../smartActionDialogs";
 import { useSoilTest } from "./useSoilTest";
 import { useResultsForm, useUploadForm } from "./useSoilTestForms";
@@ -64,9 +65,6 @@ type SoilTestView =
       files: SoilTestFile[];
       index: number;
     };
-
-/** Not read for these reasons, the farmer has nothing to act on: no alert. */
-const quietReasons = ["disabled", "already_read"];
 
 /** Footer buttons share a phone row equally and size to their label from `sm`. */
 const footerButton = "min-h-11 flex-1 sm:flex-none";
@@ -132,17 +130,15 @@ export default function SoilTestSmartActionDialog({
   // The history item the farmer chose to delete, until they confirm or cancel.
   const [confirmDelete, setConfirmDelete] =
     useState<SoilTestHistoryItem | null>(null);
-  // A report just saved that could not be read: the API's reason, shown once
-  // on the summary with what to do next. Any other screen clears it.
-  const [readAlert, setReadAlert] = useState<{
-    message: string;
-    reportId: number;
-  } | null>(null);
+  // An upload that was not kept: refused at save (its file cannot be read) or
+  // deleted after its reading. The API's reason shows on the upload screen
+  // with what to do next; any other screen clears it.
+  const [uploadAlert, setUploadAlert] = useState<string | null>(null);
   // Confirm & Save met values read from an older version of the report (409).
   const [staleReading, setStaleReading] = useState(false);
 
   const open = (next: SoilTestView) => {
-    setReadAlert(null);
+    setUploadAlert(null);
     setViews((stack) => [...stack, next]);
   };
   const back = () =>
@@ -259,25 +255,28 @@ export default function SoilTestSmartActionDialog({
       !hasReading(detail.extraction) &&
       detail.extraction.status !== "failed" &&
       !(outcome.kind === "report" && outcome.busy);
-    if (
-      outcome.kind === "readOnly" ||
-      outcome.kind === "notRead" ||
-      nothingToCheck
-    ) {
+    // Not a clear soil test report: the backend deleted it, nothing is saved.
+    // The farmer stays on the upload screen to try another photo.
+    if (outcome.kind === "discarded") {
+      setUploadAlert(outcome.message);
+      return;
+    }
+    if (outcome.kind === "readOnly" || nothingToCheck) {
       home();
       if (outcome.kind === "readOnly") soil.reload();
-      // Not read at all (422): as when reading was not available.
-      if (outcome.kind === "notRead")
-        setReadAlert({ message: outcome.message, reportId: saved.id });
       return;
     }
     setViews([
       { name: "summary" },
       { name: "manual-results", reportId: saved.id },
     ]);
-    // Read: filled in. Read but failed: the same form, empty, under the red
-    // alert with the API's reason (ours for a network error or timeout).
-    const message = detail?.extraction.error_message;
+    // Read: filled in. Read but failed, or not read (422), with the report
+    // kept: the same form, empty, under the red alert with the API's reason
+    // (ours for a network error or timeout).
+    const message =
+      outcome.kind === "notRead"
+        ? outcome.message
+        : detail?.extraction.error_message;
     startFrom(
       detail ?? saved,
       message
@@ -306,6 +305,7 @@ export default function SoilTestSmartActionDialog({
   }
 
   async function saveUpload() {
+    setUploadAlert(null);
     const target = upload.reportId;
     const outcome = await soil.uploadFiles(
       upload.items,
@@ -319,24 +319,20 @@ export default function SoilTestSmartActionDialog({
       },
       upload.setStatus,
     );
+    // The file was refused (it cannot be read): nothing was saved. Clear it
+    // and say why, on this screen.
+    if (outcome.refused) {
+      upload.reset(target);
+      setUploadAlert(outcome.refused);
+      return;
+    }
     // After a partial save the rest of the pages go to the report already created.
     upload.setReportId(outcome.reportId);
     if (!outcome.saved) return;
     upload.reset(null);
-    const extraction = outcome.report?.extraction;
-    if (outcome.report && extraction?.available)
+    if (outcome.report?.extraction?.available)
       return readSavedReport(outcome.report, outcome.announce);
     home();
-    // Why it could not be read, unless reading is off or already done.
-    if (
-      outcome.report &&
-      extraction?.reason &&
-      !quietReasons.includes(extraction.reason)
-    )
-      setReadAlert({
-        message: extraction.reason_label ?? t("readFailed"),
-        reportId: outcome.report.id,
-      });
   }
 
   async function saveResults() {
@@ -420,25 +416,23 @@ export default function SoilTestSmartActionDialog({
     return <SoilTestSkeleton />;
   }
 
-  /** The red alert on the summary: fill in the values, or upload a clearer photo. */
-  const summaryAlert = readAlert && (
-    <SoilTestReadAlert message={readAlert.message}>
+  /**
+   * The red alert on the upload screen when an upload was not kept: choose
+   * another photo here, or enter the values (a new report with values only).
+   */
+  const uploadAlertBox = uploadAlert && (
+    <SoilTestReadAlert message={uploadAlert}>
+      <TwoLineButton
+        icon={<ImageIcon aria-hidden="true" className="size-4" />}
+        label={t("readAlertUpload")}
+        otherLabel={t("readAlertUploadOther")}
+        onClick={() => setUploadAlert(null)}
+      />
       <TwoLineButton
         icon={<PlusIcon aria-hidden="true" className="size-4" />}
         label={t("readAlertManual")}
         otherLabel={t("readAlertManualOther")}
-        onClick={() => void startResults(readAlert.reportId)}
-      />
-      <TwoLineButton
-        icon={
-          <ArrowRightIcon
-            aria-hidden="true"
-            className="size-4 rtl:rotate-180"
-          />
-        }
-        label={t("readAlertUpload")}
-        otherLabel={t("readAlertUploadOther")}
-        onClick={() => startUpload()}
+        onClick={() => void startResults()}
       />
     </SoilTestReadAlert>
   );
@@ -464,21 +458,17 @@ export default function SoilTestSmartActionDialog({
         const shown = data.displayed_report;
         if (!shown)
           return (
-            <>
-              {summaryAlert}
-              <SoilTestNoReport
-                permissions={data.permissions}
-                onUpload={() => startUpload()}
-                onManual={() => void startResults()}
-              />
-            </>
+            <SoilTestNoReport
+              permissions={data.permissions}
+              onUpload={() => startUpload()}
+              onManual={() => void startResults()}
+            />
           );
         return (
           <>
             {data.permissions.read_only_reason && (
               <CropNotice>{data.permissions.read_only_reason}</CropNotice>
             )}
-            {summaryAlert}
             <SoilTestReportSummary
               data={data}
               parameters={parameters}
@@ -498,20 +488,23 @@ export default function SoilTestSmartActionDialog({
         );
       case "upload":
         return (
-          <SoilTestUploadForm
-            items={upload.items}
-            limits={data.upload_limits}
-            attach={view.reportId !== undefined}
-            shared={summaryOf(view.reportId)?.is_shared ?? false}
-            details={upload.details}
-            detailsOpen={upload.detailsOpen}
-            problem={upload.problem}
-            disabled={saving}
-            onAdd={(files) => upload.add(files, data.upload_limits)}
-            onRemove={upload.remove}
-            onDetails={upload.setDetails}
-            onToggleDetails={upload.toggleDetails}
-          />
+          <>
+            {uploadAlertBox}
+            <SoilTestUploadForm
+              items={upload.items}
+              limits={data.upload_limits}
+              attach={view.reportId !== undefined}
+              shared={summaryOf(view.reportId)?.is_shared ?? false}
+              details={upload.details}
+              detailsOpen={upload.detailsOpen}
+              problem={upload.problem}
+              disabled={saving}
+              onAdd={(files) => upload.add(files, data.upload_limits)}
+              onRemove={upload.remove}
+              onDetails={upload.setDetails}
+              onToggleDetails={upload.toggleDetails}
+            />
+          </>
         );
       case "manual-results": {
         const reportId = view.reportId;
@@ -877,7 +870,7 @@ export default function SoilTestSmartActionDialog({
     >
       {body()}
       {reading && (
-        <TimelineGeneratingLoader
+        <LogoScanLoader
           title={t("readingReport")}
           description={t("readingReportOther")}
         />

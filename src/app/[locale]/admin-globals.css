@@ -165,6 +165,46 @@
   --z-index-9999: 9999;
   --z-index-99999: 99999;
   --z-index-999999: 999999;
+
+  /*
+    LogoScanLoader (docs/loader/soil-test-scan-loader-prototype.html): the beam
+    travels over the logo, its highlight sweeps along it, the dots pulse.
+  */
+  --animate-logo-scan: logo-scan 2.2s cubic-bezier(0.45, 0, 0.55, 1) infinite
+    alternate;
+  --animate-logo-shine: logo-shine 1.4s linear infinite;
+  --animate-logo-dot: logo-dot 1.2s ease-in-out infinite;
+  --shadow-logo-scan-card: 0 20px 50px rgba(16, 24, 40, 0.25);
+
+  @keyframes logo-scan {
+    from {
+      top: 16%;
+    }
+    to {
+      top: 70%;
+    }
+  }
+
+  @keyframes logo-shine {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+
+  @keyframes logo-dot {
+    0%,
+    100% {
+      opacity: 0.35;
+      transform: scale(0.8);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
 }
 
 /*
@@ -191,6 +231,86 @@
 
   body {
     @apply font-outfit relative z-1 bg-gray-50 font-normal;
+  }
+}
+
+/*
+  LogoScanLoader's beam over the logo: a soft glow band with a bright core
+  line. The ends fade out; it rests in the middle until animate-logo-scan
+  moves it.
+*/
+@utility logo-scan-beam {
+  position: absolute;
+  inset-inline: 11%;
+  top: 43%;
+  height: 44px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 14%,
+    #000 86%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 14%,
+    #000 86%,
+    transparent
+  );
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      transparent,
+      rgba(255, 206, 40, 0.22) 45%,
+      rgba(255, 206, 40, 0.22) 55%,
+      transparent
+    );
+    filter: blur(2px);
+  }
+}
+
+@utility logo-scan-core {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    #ffb800 0%,
+    #ffe066 35%,
+    #fffdf0 50%,
+    #ffe066 65%,
+    #ffb800 100%
+  );
+  background-size: 200% 100%;
+  box-shadow:
+    0 0 4px 1px rgba(255, 236, 150, 0.95),
+    0 0 12px 3px rgba(255, 190, 0, 0.7),
+    0 0 26px 8px rgba(255, 160, 0, 0.3);
+}
+
+/* LogoScanLoader's dots: the prototype's green (no theme token matches it). */
+@utility logo-scan-dot {
+  background-color: #00804a;
+}
+
+/*
+  Reduced motion: the beam rests in the middle, its shine stops, and the dots
+  stay still at full opacity.
+*/
+@media (prefers-reduced-motion: reduce) {
+  .logo-scan-beam,
+  .logo-scan-core,
+  .logo-scan-dot {
+    animation: none;
   }
 }
 

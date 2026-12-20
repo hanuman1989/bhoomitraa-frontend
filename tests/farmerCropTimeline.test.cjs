@@ -316,7 +316,6 @@ function timelineHarness(data, actionResponses = {}, globals = {}) {
     "TimelineSummary",
     "TimelineCalendarList",
     "TimelineEmptyState",
-    "TimelineGeneratingLoader",
     "AddNoteDialog",
     "AddExpenseDialog",
     "RescheduleDialog",
@@ -324,6 +323,7 @@ function timelineHarness(data, actionResponses = {}, globals = {}) {
     "TimelineScrollButtons",
   ])
     deps[`./${name}`] = name;
+  deps["@/components/common/LogoScanLoader"] = "LogoScanLoader";
   deps["./activity-configuration/AddExpenseDialog"] = "AddExpenseDialog";
   deps["./activity-configuration/AddLabourDialog"] = "AddLabourDialog";
   deps["./activity-configuration/AddPhotoDialog"] = "AddPhotoDialog";
@@ -1275,7 +1275,7 @@ test("the dialog and the page render the same CropTimeline component", async () 
     "../../crops/_components/CropUi": { CropNotice: "CropNotice" },
     "./CropTimeline": "CropTimeline",
     "./CropTimelineSkeleton": "CropTimelineSkeleton",
-    "./TimelineGeneratingLoader": "TimelineGeneratingLoader",
+    "@/components/common/LogoScanLoader": "LogoScanLoader",
   }).default;
   const props = { id: 41, onClose: () => {} };
   runtime.render(Dialog, props);
@@ -1312,15 +1312,21 @@ test("the dialog and the page render the same CropTimeline component", async () 
     "../../crops/_components/CropUi": { CropNotice: "CropNotice" },
     "./CropTimeline": "CropTimeline",
     "./CropTimelineSkeleton": "CropTimelineSkeleton",
-    "./TimelineGeneratingLoader": "TimelineGeneratingLoader",
+    "@/components/common/LogoScanLoader": "LogoScanLoader",
   }).default;
   const generateProps = { id: 41, generate: true, onClose: () => {} };
-  assert.ok(
-    find(failing.render(Generating, generateProps), "TimelineGeneratingLoader"),
+  // The global loader, with the timeline's own generating text.
+  const loader = find(
+    failing.render(Generating, generateProps),
+    "LogoScanLoader",
+  );
+  assert.deepEqual(
+    [loader.props.title, loader.props.description],
+    ["generating.title", "generating.description"],
   );
   await tick();
   const failed = failing.render(Generating, generateProps);
-  assert.equal(find(failed, "TimelineGeneratingLoader"), undefined);
+  assert.equal(find(failed, "LogoScanLoader"), undefined);
   assert.equal(find(failed, "CropTimeline"), undefined);
   assert.ok(find(failed, "CropNotice"));
   assert.ok(
@@ -2982,7 +2988,11 @@ test("a crop without a timeline shows the empty state and the generate fallback 
   assert.ok(state);
   assert.equal(find(h.render(), "TimelineSummary"), undefined);
   state.props.onGenerate();
-  assert.ok(find(h.render(), "TimelineGeneratingLoader"));
+  const loader = find(h.render(), "LogoScanLoader");
+  assert.deepEqual(
+    [loader.props.title, loader.props.description],
+    ["generating.title", "generating.description"],
+  );
   await tick();
   const tree = h.render();
   assert.ok(find(tree, "TimelineReadyAlert"));

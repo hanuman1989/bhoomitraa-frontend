@@ -417,6 +417,7 @@ test("the results form shows the banner at the top and passes each warning to it
 function soilTestHook(responses, toasts = []) {
   const runtime = hooks();
   const calls = [];
+  const saved = [];
   const action =
     (name) =>
     async (...args) => {
@@ -443,7 +444,12 @@ function soilTestHook(responses, toasts = []) {
   });
   return {
     calls,
-    render: () => runtime.render(() => useSoilTest(8, 12, () => {}), {}),
+    saved,
+    render: () =>
+      runtime.render(
+        () => useSoilTest(8, 12, (result) => saved.push(result)),
+        {},
+      ),
   };
 }
 const loaded = () => ({
@@ -564,6 +570,162 @@ test("the save toast shows right after Save Report, or as soon as the reading lo
   }
 });
 
+test("a discarded upload: the timeline and dialog take the returned state, and no saved toast shows", async () => {
+  const toasts = [];
+  const message =
+    "This file does not look like a clear soil test report, so it was not saved.";
+  const discarded = {
+    deleted: true,
+    activity: { id: 8, status: "pending" },
+    stats: {},
+    current_stage_id: 2,
+    section: { key: "preparation", done_count: 0, total_count: 1 },
+    soil_test: { permissions: {}, has_reports: false, displayed_report: null },
+    history: { items: [], pagination: { total: 0 } },
+  };
+  const view = soilTestHook(
+    {
+      loadSoilTest: [loaded()],
+      readSoilTestReport: [
+        {
+          success: false,
+          message,
+          errors: { extraction: ["unreadable"] },
+          discarded,
+        },
+      ],
+    },
+    toasts,
+  );
+  view.render();
+  await settle();
+  let hook = view.render();
+  const outcome = await hook.readReport(7, "reportSaved");
+  hook = view.render();
+  assert.deepEqual(clone(outcome), { kind: "discarded", message });
+  assert.equal(hook.reading, false);
+  // The timeline applies the activity (its start undone); the dialog redraws.
+  assert.equal(view.saved.length, 1);
+  assert.deepEqual(clone(view.saved[0].activity), { id: 8, status: "pending" });
+  assert.equal(hook.data.has_reports, false);
+  assert.equal(hook.data.displayed_report, null);
+  assert.equal(hook.history.filter, "all");
+  assert.deepEqual(clone(hook.history.items), []);
+  assert.equal(hook.history.total, 0);
+  // Nothing was saved, so no "Report saved" toast.
+  assert.deepEqual(toasts, []);
+  assert.equal(hook.problem, null);
+});
+
+test("a save refused for its file returns the API's reason instead of the footer notice", async () => {
+  const toasts = [];
+  const reason = "The photo is too small to read.";
+  const view = soilTestHook(
+    {
+      loadSoilTest: [loaded()],
+      createSoilTestReport: [
+        { success: false, message: "Invalid", errors: { files: [reason] } },
+        {
+          success: false,
+          message: "Invalid",
+          errors: { laboratory_name: ["Too long."] },
+        },
+      ],
+    },
+    toasts,
+  );
+  view.render();
+  await settle();
+  const statuses = [];
+  const item = { id: "u1", key: crypto.randomUUID(), status: "waiting" };
+  const options = { reportId: null, details: {}, shared: false };
+  let hook = view.render();
+  const outcome = await hook.uploadFiles([item], options, (id, status) =>
+    statuses.push([id, status]),
+  );
+  hook = view.render();
+  assert.deepEqual(clone(outcome), {
+    saved: false,
+    reportId: null,
+    refused: reason,
+  });
+  assert.equal(hook.problem, null);
+  assert.equal(view.saved.length, 0);
+  assert.deepEqual(toasts, []);
+  // Another 422 still shows beside the buttons, as before.
+  const other = await hook.uploadFiles([item], options, () => {});
+  assert.equal(other.refused, undefined);
+  assert.deepEqual(clone(view.render().problem), {
+    message: "Too long.",
+    reload: false,
+  });
+  assert.deepEqual(statuses, [
+    ["u1", "uploading"],
+    ["u1", "failed"],
+  ]);
+});
+
+test("the read action returns the discarded state from a 422 with data.deleted; other 422s carry none", async () => {
+  class ApiError extends Error {
+    constructor(message, status = 500, errors = {}, data) {
+      super(message);
+      this.status = status;
+      this.errors = errors;
+      this.data = data;
+    }
+  }
+  let failure = null;
+  const actions = load("src/actions/account/farm-crop-timeline.ts", {
+    "next-intl/server": { getTranslations: async () => (key) => key },
+    "@/lib/api/ApiError": { ApiError },
+    "@/lib/soilAssessment": {},
+    "next/cache": {},
+    "@/lib/userAuth/dal": { requireUser: async () => {} },
+    "@/lib/api/handleActionError": {
+      handleActionError: async (error, fallback) => ({
+        success: false,
+        message: error.message || fallback,
+        ...(Object.keys(error.errors ?? {}).length
+          ? { errors: error.errors }
+          : {}),
+      }),
+    },
+    "@/lib/apis/account/farm-crop-timeline": {
+      accountCropTimelineAPI: {
+        readSoilTestReport: async (activityId, reportId) => {
+          if (failure) throw failure;
+          return { status: true, data: { id: reportId }, message: "Read" };
+        },
+      },
+    },
+  });
+  assert.deepEqual(clone(await actions.readSoilTestReport(8, 7)), {
+    success: true,
+    data: { id: 7 },
+    message: "Read",
+  });
+  const state = { deleted: true, soil_test: { has_reports: false } };
+  failure = new ApiError(
+    "Not saved.",
+    422,
+    { extraction: ["unreadable"] },
+    state,
+  );
+  assert.deepEqual(clone(await actions.readSoilTestReport(8, 7)), {
+    success: false,
+    message: "Not saved.",
+    errors: { extraction: ["unreadable"] },
+    discarded: state,
+  });
+  // A 422 that kept the report, or data without deleted: no discarded state.
+  for (const data of [undefined, { deleted: false }, "x"]) {
+    failure = new ApiError("Cannot read.", 422, { extraction: ["x"] }, data);
+    assert.equal((await actions.readSoilTestReport(8, 7)).discarded, undefined);
+  }
+  failure = new ApiError("Conflict", 409, { reload: ["read_only"] }, state);
+  assert.equal((await actions.readSoilTestReport(8, 7)).discarded, undefined);
+});
+
 test("409 extraction_busy: the report GET is used once instead of reading again", async () => {
   const stored = report(reading());
   const view = soilTestHook({
@@ -606,10 +768,12 @@ test("409 extraction_busy: the report GET is used once instead of reading again"
  * The dialog with a stand-in Soil Test hook (server calls recorded) and the
  * real results form. Components render as their names, so props can be read.
  */
-function soilTestDialog({ saved, readOutcome, opened } = {}) {
+function soilTestDialog({ saved, readOutcome, opened, refused = null } = {}) {
   const runtime = hooks();
   const calls = [];
   let finishRead;
+  // A save refused for its file (422 on files): nothing saved.
+  let refusal = refused;
   const soil = {
     data: {
       subtitle: "Soil Test",
@@ -643,6 +807,7 @@ function soilTestDialog({ saved, readOutcome, opened } = {}) {
     reload: () => calls.push(["reload"]),
     async uploadFiles() {
       calls.push(["uploadFiles"]);
+      if (refusal) return { saved: false, reportId: null, refused: refusal };
       return {
         saved: true,
         reportId: 7,
@@ -677,7 +842,10 @@ function soilTestDialog({ saved, readOutcome, opened } = {}) {
     pending: 1,
     reportId: null,
     details: { testDate: "", laboratory: "" },
-    reset() {},
+    resets: [],
+    reset(reportId) {
+      upload.resets.push(reportId);
+    },
     setReportId() {},
     setStatus() {},
   };
@@ -724,7 +892,10 @@ function soilTestDialog({ saved, readOutcome, opened } = {}) {
     "../../../../_components/smart-actions/soil-test/soilTestForm": form,
     "../../CategoryIcon": { IconTile: "IconTile" },
     "../../TimelineDialogShell": { __esModule: true, default: "Shell" },
-    "../../TimelineGeneratingLoader": { __esModule: true, default: "Loader" },
+    "@/components/common/LogoScanLoader": {
+      __esModule: true,
+      default: "Loader",
+    },
     "./useSoilTest": { useSoilTest: () => soil },
     "./useSoilTestForms": {
       useResultsForm,
@@ -742,8 +913,12 @@ function soilTestDialog({ saved, readOutcome, opened } = {}) {
   return {
     calls,
     soil,
+    upload,
     render,
+    refuse: (value) => (refusal = value),
     finishRead: () => finishRead(),
+    /** Save Report again, from the upload screen. */
+    saveReportAgain: async () => footerButton(render(), "saveReport"),
     /** Summary → Add New → Upload → Save Report. */
     async saveReport() {
       let tree = render();
@@ -826,8 +1001,8 @@ test("Save Report with available: true reads at once behind the loader, then ope
   assert.equal(view.render().props.title, "titles.summary");
 });
 
-/** The red alert on the summary, its text and its two buttons. */
-function summaryAlert(tree) {
+/** The red alert on the dialog (not the form's own), its text and its buttons. */
+function alertIn(tree) {
   const [alert] = find(tree, "SoilTestReadAlert");
   if (!alert) return null;
   const buttons = nodes(alert.props.children).filter(
@@ -836,73 +1011,26 @@ function summaryAlert(tree) {
   return { alert, buttons };
 }
 
-test("Save Report with available: false never reads; image_too_small and unsupported_file show the red alert with both buttons, once", async () => {
-  for (const reason of ["image_too_small", "unsupported_file"]) {
+test("Save Report with available: false never reads and shows the summary without an alert, whatever the reason", async () => {
+  for (const reason of [
+    "image_too_small",
+    "unsupported_file",
+    "too_many_files",
+  ]) {
     const view = soilTestDialog({
       saved: report(
         notRead({ available: false, reason, reason_label: `${reason} label` }),
       ),
-      opened: report(notRead({ available: false, reason })),
     });
-    const save = await view.saveReport();
-    save.props.onClick();
+    (await view.saveReport()).props.onClick();
     await settle();
-    let tree = view.render();
+    const tree = view.render();
     assert.deepEqual(clone(view.calls), [["uploadFiles"]], reason);
-    assert.equal(tree.props.title, "titles.summary");
-    // The red alert above the summary replaces the old info notice.
-    const { alert, buttons } = summaryAlert(tree);
-    assert.equal(alert.props.message, `${reason} label`);
+    assert.equal(tree.props.title, "titles.summary", reason);
+    // The old summary alert for not-eligible reports is gone.
+    assert.equal(alertIn(tree), null, reason);
     assert.equal(find(tree, "CropNotice").length, 0, reason);
-    const body = [tree.props.children].flat(3).filter(Boolean);
-    const summary = nodes(body).find(
-      (node) => node.type === "SoilTestReportSummary",
-    );
-    assert.ok(summary, reason);
-    assert.deepEqual(
-      clone(
-        buttons.map((button) => [button.props.label, button.props.otherLabel]),
-      ),
-      [
-        ["readAlertManual", "readAlertManualOther"],
-        ["readAlertUpload", "readAlertUploadOther"],
-      ],
-    );
-
-    // Add Test Results: the saved report's results form, empty.
-    buttons[0].props.onClick();
-    await settle();
-    tree = view.render();
-    assert.equal(tree.props.title, "titles.update", reason);
-    assert.deepEqual(clone(view.calls.at(-1)), ["openReport", 7]);
-    const form = formIn(tree);
-    assert.equal(
-      Object.values(form.props.drafts).every((draft) => draft.value === ""),
-      true,
-    );
-    assert.equal(form.props.banner, null);
-    // Back on the summary: the alert was shown once and is gone.
-    footerButton(tree, "back").props.onClick();
-    tree = view.render();
-    assert.equal(tree.props.title, "titles.summary");
-    assert.equal(summaryAlert(tree), null);
   }
-
-  // Upload a clearer photo: the upload screen.
-  const view = soilTestDialog({
-    saved: report(
-      notRead({
-        available: false,
-        reason: "image_too_small",
-        reason_label: "Too small",
-      }),
-    ),
-  });
-  (await view.saveReport()).props.onClick();
-  await settle();
-  summaryAlert(view.render()).buttons[1].props.onClick();
-  assert.equal(view.render().props.title, "titles.upload");
-  assert.equal(summaryAlert(view.render()), null);
 });
 
 test("Save Report with available: false for disabled or already_read shows no alert", async () => {
@@ -916,7 +1044,7 @@ test("Save Report with available: false for disabled or already_read shows no al
     await settle();
     const tree = view.render();
     assert.equal(tree.props.title, "titles.summary", reason);
-    assert.equal(summaryAlert(tree), null, reason);
+    assert.equal(alertIn(tree), null, reason);
     assert.equal(find(tree, "CropNotice").length, 0, reason);
     // No read follows, so the hook showed the toast at once (no announce).
     assert.equal(view.soil.announced, undefined);
@@ -984,12 +1112,12 @@ test("a read that fails (failed, low_quality, network error, timeout) opens the 
   }
 });
 
-test("a 422 from the read call (not read at all) shows the red alert on the summary", async () => {
+test("a 422 from the read call (not read, report kept) opens the empty form under the red alert with the API's reason", async () => {
   const view = soilTestDialog({
     saved: report(notRead()),
     readOutcome: {
       kind: "notRead",
-      message: "Only a JPG or PNG photo or a PDF can be read.",
+      message: "Only a PDF of up to 2 pages can be read.",
     },
   });
   (await view.saveReport()).props.onClick();
@@ -997,13 +1125,108 @@ test("a 422 from the read call (not read at all) shows the red alert on the summ
   view.finishRead();
   await settle();
   const tree = view.render();
-  assert.equal(tree.props.title, "titles.summary");
-  const { alert, buttons } = summaryAlert(tree);
-  assert.equal(
-    alert.props.message,
-    "Only a JPG or PNG photo or a PDF can be read.",
+  assert.equal(tree.props.title, "titles.update");
+  assert.deepEqual(clone(formIn(tree).props.banner), {
+    tone: "error",
+    text: "Only a PDF of up to 2 pages can be read.",
+  });
+  assert.equal(alertIn(tree), null);
+  assert.equal(view.soil.announced, "reportSaved");
+});
+
+test("a reading that discards the upload stays on the upload screen with the red alert and two buttons; nothing is saved", async () => {
+  const message =
+    "This file does not look like a clear soil test report, so it was not saved.";
+  const view = soilTestDialog({
+    saved: report(notRead()),
+    readOutcome: { kind: "discarded", message },
+  });
+  const save = await view.saveReport();
+  // Opening the upload screen resets it once; count only what Save does.
+  const opened = view.upload.resets.length;
+  save.props.onClick();
+  await settle();
+  view.finishRead();
+  await settle();
+  let tree = view.render();
+  assert.equal(tree.props.title, "titles.upload");
+  // The selected file was cleared after the save, before the read.
+  assert.deepEqual(view.upload.resets.slice(opened), [null]);
+  const { alert, buttons } = alertIn(tree);
+  assert.equal(alert.props.message, message);
+  assert.deepEqual(
+    clone(
+      buttons.map((button) => [button.props.label, button.props.otherLabel]),
+    ),
+    [
+      ["readAlertUpload", "readAlertUploadOther"],
+      ["readAlertManual", "readAlertManualOther"],
+    ],
   );
+  // No results form, no green saved box: the upload form only.
+  assert.equal(formIn(tree), undefined);
+  assert.equal(find(tree, "SoilTestReportSummary").length, 0);
+  assert.equal(find(tree, "SoilTestUploadForm").length, 1);
+  assert.deepEqual(clone(view.calls.map(([name]) => name)), [
+    "uploadFiles",
+    "readReport",
+  ]);
+
+  // Upload another photo: the alert goes, the upload screen stays.
+  buttons[0].props.onClick();
+  tree = view.render();
+  assert.equal(tree.props.title, "titles.upload");
+  assert.equal(alertIn(tree), null);
+});
+
+test("Enter values yourself opens the empty results form for a new report; Back returns to the upload screen", async () => {
+  const view = soilTestDialog({
+    saved: report(notRead()),
+    readOutcome: { kind: "discarded", message: "Not saved." },
+  });
+  (await view.saveReport()).props.onClick();
+  await settle();
+  view.finishRead();
+  await settle();
+  alertIn(view.render()).buttons[1].props.onClick();
+  await settle();
+  let tree = view.render();
+  assert.equal(tree.props.title, "titles.manual");
+  const form = formIn(tree);
+  assert.equal(
+    Object.values(form.props.drafts).every((draft) => draft.value === ""),
+    true,
+  );
+  assert.equal(form.props.banner, null);
+  // A new report: nothing was opened from the deleted one.
+  assert.ok(!view.calls.some(([name]) => name === "openReport"));
+  footerButton(tree, "back").props.onClick();
+  tree = view.render();
+  assert.equal(tree.props.title, "titles.upload");
+  assert.equal(alertIn(tree), null);
+});
+
+test("a save refused for its file stays on the upload screen with the red alert and the API's reason", async () => {
+  const reason =
+    "The photo is too small to read. Take a closer, sharper photo of the report.";
+  const view = soilTestDialog({ refused: reason });
+  const save = await view.saveReport();
+  const opened = view.upload.resets.length;
+  save.props.onClick();
+  await settle();
+  const tree = view.render();
+  assert.equal(tree.props.title, "titles.upload");
+  assert.deepEqual(clone(view.calls), [["uploadFiles"]]);
+  // The refused file is cleared; nothing was saved, so nothing is read.
+  assert.deepEqual(view.upload.resets.slice(opened), [null]);
+  const { alert, buttons } = alertIn(tree);
+  assert.equal(alert.props.message, reason);
   assert.equal(buttons.length, 2);
+  // A new save clears the alert first.
+  view.refuse(null);
+  (await view.saveReportAgain()).props.onClick();
+  await settle();
+  assert.equal(alertIn(view.render()), null);
 });
 
 test("the alert shows only after that save: reopening the dialog shows none", () => {
@@ -1011,7 +1234,7 @@ test("the alert shows only after that save: reopening the dialog shows none", ()
   const view = soilTestDialog({ saved: report(notRead()) });
   const tree = view.render();
   assert.equal(tree.props.title, "titles.summary");
-  assert.equal(summaryAlert(tree), null);
+  assert.equal(alertIn(tree), null);
   assert.equal(find(tree, "CropNotice").length, 0);
 });
 
@@ -1163,30 +1386,23 @@ test("the read call waits up to 100 s; every other request keeps the 30 s defaul
   assert.deepEqual(timeouts, [30_000, 100_000]);
 });
 
-test("the loader shows the reading text when given, and the timeline's own text otherwise", () => {
-  const Loader = load(
-    base + "crop-timeline/_components/TimelineGeneratingLoader.tsx",
-    {
-      "next-intl": { useTranslations: () => (key) => `generating.${key}` },
-      "@/icons": icons,
-    },
-  ).default;
-  const texts = (tree) => find(tree, "p").map(textOf);
-  assert.deepEqual(texts(Loader({})), [
-    "generating.title",
-    "generating.description",
-  ]);
-  assert.deepEqual(
-    texts(
-      Loader({ title: "Reading your report…", description: "पढ़ी जा रही है…" }),
-    ),
-    ["Reading your report…", "पढ़ी जा रही है…"],
+test("the reading uses the global loader with its own keys, and the timeline keeps its generating text", () => {
+  const dialog = fs.readFileSync(
+    timeline + "SoilTestSmartActionDialog.tsx",
+    "utf8",
   );
-  // The timeline still renders it without props.
+  assert.match(
+    dialog,
+    /import LogoScanLoader from "@\/components\/common\/LogoScanLoader";/,
+  );
+  assert.match(
+    dialog,
+    /\{reading && \(\s*<LogoScanLoader\s+title=\{t\("readingReport"\)\}\s+description=\{t\("readingReportOther"\)\}\s*\/>/,
+  );
   for (const file of ["CropTimeline.tsx", "CropTimelineDialog.tsx"])
     assert.match(
       fs.readFileSync(base + "crop-timeline/_components/" + file, "utf8"),
-      /\{generating && <TimelineGeneratingLoader \/>\}/,
+      /\{generating && \(\s*<LogoScanLoader\s+title=\{t\("generating\.title"\)\}\s+description=\{t\("generating\.description"\)\}\s*\/>/,
       file,
     );
 });

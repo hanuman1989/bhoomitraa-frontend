@@ -17,6 +17,7 @@ import {
   rescheduleActivity,
   updateActivityStatus,
 } from "@/actions/account/farm-crop-timeline";
+import LogoScanLoader from "@/components/common/LogoScanLoader";
 import type { ActionResult } from "@/types/api";
 import type {
   ActivityMutationData,
@@ -51,7 +52,6 @@ import TimelineToolbar, {
 import TimelineRail, { type VisibleSection } from "./TimelineRail";
 import TimelineCalendarList from "./TimelineCalendarList";
 import TimelineEmptyState from "./TimelineEmptyState";
-import TimelineGeneratingLoader from "./TimelineGeneratingLoader";
 import AddNoteDialog from "./AddNoteDialog";
 import AddExpenseDialog from "./activity-configuration/AddExpenseDialog";
 import AddLabourDialog from "./activity-configuration/AddLabourDialog";
@@ -922,7 +922,12 @@ export default function CropTimeline({
           }}
         />
       )}
-      {generating && <TimelineGeneratingLoader />}
+      {generating && (
+        <LogoScanLoader
+          title={t("generating.title")}
+          description={t("generating.description")}
+        />
+      )}
     </TimelineActionsContext.Provider>
   );
 }

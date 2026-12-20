@@ -178,3 +178,51 @@ test("path and GET/DELETE body restrictions apply to binary mode too", async () 
   );
   assert.equal(requests.length, 0);
 });
+
+test("a 4xx body's data stays on the error; a 5xx never carries it", async () => {
+  const discarded = client(
+    Response.json(
+      {
+        status: false,
+        message: "This file was not saved.",
+        errors: { extraction: ["unreadable"] },
+        data: { deleted: true, soil_test: { has_reports: false } },
+      },
+      { status: 422 },
+    ),
+  );
+  await assert.rejects(
+    discarded.apiRequest(
+      "/account/crop-activities/8/smart-actions/soil-test/reports/7/extraction",
+      { method: "POST", audience: "web" },
+    ),
+    (error) => {
+      assert.equal(error.status, 422);
+      assert.equal(error.message, "This file was not saved.");
+      assert.deepEqual(JSON.parse(JSON.stringify(error.errors)), {
+        extraction: ["unreadable"],
+      });
+      assert.deepEqual(JSON.parse(JSON.stringify(error.data)), {
+        deleted: true,
+        soil_test: { has_reports: false },
+      });
+      return true;
+    },
+  );
+  // Without data in the body, there is none on the error.
+  const plain = client(
+    Response.json({ message: "Invalid", errors: {} }, { status: 422 }),
+  );
+  await assert.rejects(plain.apiRequest("/admin/crops"), (error) => {
+    assert.equal(error.data, undefined);
+    return true;
+  });
+  const failed = client(
+    Response.json({ message: "Boom", data: { secret: 1 } }, { status: 500 }),
+  );
+  await assert.rejects(failed.apiRequest("/admin/crops"), (error) => {
+    assert.equal(error.status, 500);
+    assert.equal(error.data, undefined);
+    return true;
+  });
+});

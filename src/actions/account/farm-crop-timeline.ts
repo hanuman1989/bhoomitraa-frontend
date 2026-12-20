@@ -34,6 +34,7 @@ import type {
   SoilQuestionHistoryRow,
   SoilTestCreateInput,
   SoilTestDeleteData,
+  SoilTestDiscardData,
   SoilTestHistoryFilter,
   SoilTestHistoryItem,
   SoilTestOptions,
@@ -986,15 +987,39 @@ export async function getSoilTestReport(
 /**
  * Reads the values from a saved report's file. The report comes back with its
  * `extraction`: candidates to check, or why the reading failed. Nothing is saved.
+ * When the reading shows a just-saved upload is not a clear soil test report,
+ * the backend deletes it (422 with `data.deleted`): that state comes back as
+ * `discarded`, so the timeline and the dialog can redraw.
  */
 export async function readSoilTestReport(
   activityId: number,
   reportId: number,
-): Promise<ActionResult<SoilTestReportDetail>> {
+): Promise<
+  ActionResult<SoilTestReportDetail> & { discarded?: SoilTestDiscardData }
+> {
   if (!validId(reportId)) return rejected(soilTestSave);
-  return run(
+  let discarded: SoilTestDiscardData | undefined;
+  const result = await run(
     activityId,
-    () => accountCropTimelineAPI.readSoilTestReport(activityId, reportId),
+    async () => {
+      try {
+        return await accountCropTimelineAPI.readSoilTestReport(
+          activityId,
+          reportId,
+        );
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          error.status === 422 &&
+          typeof error.data === "object" &&
+          error.data !== null &&
+          (error.data as { deleted?: unknown }).deleted === true
+        )
+          discarded = error.data as SoilTestDiscardData;
+        throw error;
+      }
+    },
     soilTestSave,
   );
+  return discarded ? { ...result, discarded } : result;
 }

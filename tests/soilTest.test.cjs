@@ -1437,8 +1437,15 @@ test("saving pages or values returns to the summary; only a readable report is r
   const saveUpload = dialog.slice(dialog.indexOf("async function saveUpload("));
   assert.match(
     saveUpload,
-    /if \(outcome\.report && extraction\?\.available\)\s+return readSavedReport\(outcome\.report, outcome\.announce\);\s+home\(\);/,
+    /if \(outcome\.report\?\.extraction\?\.available\)\s+return readSavedReport\(outcome\.report, outcome\.announce\);\s+home\(\);/,
   );
+  // A file the API refused stays on the upload screen, before anything is read.
+  assert.match(
+    saveUpload,
+    /if \(outcome\.refused\) \{\s+upload\.reset\(target\);\s+setUploadAlert\(outcome\.refused\);\s+return;\s+\}/,
+  );
+  // The old summary alert for reports that cannot be read is gone.
+  assert.doesNotMatch(dialog, /quietReasons|setReadAlert|summaryAlert/);
   // The old polling reading, its screens and the soil report link are gone.
   assert.doesNotMatch(
     dialog,

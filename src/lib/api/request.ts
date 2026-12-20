@@ -126,6 +126,7 @@ export async function apiRequest<T = unknown>(
     const errorBody = result as {
       message?: unknown;
       errors?: Record<string, string[] | string>;
+      data?: unknown;
     } | null;
     const t = await getTranslations("serverActions.errors");
     const message =
@@ -138,7 +139,13 @@ export async function apiRequest<T = unknown>(
         Array.isArray(messages) ? messages.map(String) : [String(messages)],
       ]),
     );
-    throw new ApiError(message, response.status, errors);
+    // A 4xx body's `data` stays on the error for the caller that needs it.
+    throw new ApiError(
+      message,
+      response.status,
+      errors,
+      errorBody?.data ?? undefined,
+    );
   }
 
   // Generic T describes the expected API contract; validate untrusted data

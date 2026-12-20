@@ -15,6 +15,7 @@ import {
 import type {
   ActivityMutationData,
   SoilTestCreateInput,
+  SoilTestDeleteData,
   SoilTestHistoryFilter,
   SoilTestHistoryItem,
   SoilTestParameter,
@@ -39,13 +40,16 @@ export interface SoilTestProblem {
  *   `busy` when another request was reading it, so its stored reading was fetched;
  * - `failed`: no answer (a network error or a timeout); the report stays saved;
  * - `readOnly`: the crop can no longer be changed;
- * - `notRead`: the report cannot be read; `message` is the API's reason.
+ * - `notRead`: the report cannot be read; `message` is the API's reason;
+ * - `discarded`: the reading showed the upload is not a clear soil test
+ *   report, so the backend deleted it; `message` is the API's.
  */
 export type SoilTestReadOutcome =
   | { kind: "report"; report: SoilTestReportDetail; busy: boolean }
   | { kind: "failed" }
   | { kind: "readOnly" }
-  | { kind: "notRead"; message: string };
+  | { kind: "notRead"; message: string }
+  | { kind: "discarded"; message: string };
 
 /** The history list: pages loaded so far of `total` reports. */
 export interface SoilTestHistoryState {
@@ -214,6 +218,30 @@ export function useSoilTest(
   }
 
   /**
+   * A report is gone (deleted, or discarded after its reading): the timeline
+   * applies the activity, the dialog shows the payload and page 1 of `filter`.
+   */
+  function removed(
+    result: SoilTestDeleteData,
+    reportId: number,
+    filter: SoilTestHistoryFilter,
+  ) {
+    onSaved(result);
+    setData(result.soil_test);
+    setReport((current) => (current?.id === reportId ? null : current));
+    // A history page still loading is older than this answer.
+    historyRequest.current++;
+    setHistory({
+      filter,
+      items: result.history.items,
+      page: 1,
+      total: result.history.pagination.total,
+      loading: false,
+      error: "",
+    });
+  }
+
+  /**
    * Deletes a report from the history list. The response carries the activity
    * change, the refreshed payload and page 1 of the list shown, so nothing is
    * fetched again. A blocker or a 404 shows the API's message and reloads the
@@ -231,19 +259,7 @@ export function useSoilTest(
       });
       const deleted = result.data;
       if (result.success && deleted) {
-        onSaved(deleted);
-        setData(deleted.soil_test);
-        setReport((current) => (current?.id === item.id ? null : current));
-        // A history page still loading is older than this answer.
-        historyRequest.current++;
-        setHistory({
-          filter,
-          items: deleted.history.items,
-          page: 1,
-          total: deleted.history.pagination.total,
-          loading: false,
-          error: "",
-        });
+        removed(deleted, item.id, filter);
         toast.success(result.message);
         return true;
       }
@@ -289,6 +305,8 @@ export function useSoilTest(
    * returns the report id, so Retry adds the remaining pages to the same
    * report; each page keeps its Idempotency-Key, so none is saved twice.
    * `report` is the report as last saved, with whether it can be read.
+   * `refused`: the API refused the file (422 on `files`, e.g. a photo too
+   * small to read); nothing was saved and the reason is shown on the screen.
    */
   async function uploadFiles(
     items: UploadItem[],
@@ -304,6 +322,7 @@ export function useSoilTest(
     report?: SoilTestReportDetail;
     /** The success message, kept for after the read when one follows. */
     announce?: string;
+    refused?: string;
   }> {
     if (saving) return { saved: false, reportId: options.reportId };
     setSaving(true);
@@ -335,6 +354,10 @@ export function useSoilTest(
               );
         if (!result.success || !result.data) {
           onStatus(item.id, "failed");
+          const refused = Object.entries(result.errors ?? {}).find(
+            ([key]) => key === "files" || key.startsWith("files."),
+          )?.[1][0];
+          if (refused) return { saved: false, reportId, refused };
           showProblem(result);
           return { saved: false, reportId };
         }
@@ -365,7 +388,8 @@ export function useSoilTest(
    * Reads the values from a saved report's file. When another request is
    * already reading it (409 `extraction_busy`), the report is fetched once and
    * its stored reading used. The report is already saved whatever happens,
-   * so `announce` (the save's success message) shows once the read ends.
+   * so `announce` (the save's success message) shows once the read ends,
+   * unless the reading discarded the upload: then nothing was saved.
    */
   async function readReport(
     reportId: number,
@@ -373,8 +397,14 @@ export function useSoilTest(
   ): Promise<SoilTestReadOutcome> {
     setReading(true);
     setProblem(null);
+    let saved = true;
     try {
       const result = await readSoilTestReport(activityId, reportId);
+      if (result.discarded) {
+        saved = false;
+        removed(result.discarded, reportId, "all");
+        return { kind: "discarded", message: result.message };
+      }
       const reason = result.errors?.reload?.[0];
       if (reason === "read_only") return { kind: "readOnly" };
       if (!result.success && result.errors?.extraction)
@@ -392,7 +422,7 @@ export function useSoilTest(
       return { kind: "failed" };
     } finally {
       setReading(false);
-      if (announce) toast.success(announce);
+      if (announce && saved) toast.success(announce);
     }
   }
 

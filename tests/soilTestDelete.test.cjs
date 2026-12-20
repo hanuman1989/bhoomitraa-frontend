@@ -804,7 +804,10 @@ function soilTestDialog(historyItems) {
     "../../../../_components/smart-actions/soil-test/soilTestForm": form,
     "../../CategoryIcon": { IconTile: "IconTile" },
     "../../TimelineDialogShell": { __esModule: true, default: "Shell" },
-    "../../TimelineGeneratingLoader": { __esModule: true, default: "Loader" },
+    "@/components/common/LogoScanLoader": {
+      __esModule: true,
+      default: "Loader",
+    },
     "./useSoilTest": { useSoilTest: () => soil },
     "./useSoilTestForms": {
       useResultsForm,
