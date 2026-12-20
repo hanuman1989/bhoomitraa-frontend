@@ -10,8 +10,10 @@ import {
 } from "@headlessui/react";
 import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
+import { Link } from "@/i18n/navigation";
 import { deleteCrop, updateCropStatus } from "@/actions/admin/crops";
 import type { Crop } from "@/types/admin/crop";
+import { seasonErrorMessages } from "./cropSeasons";
 
 export default function CropConfirmDialog({
   crop,
@@ -31,6 +33,8 @@ export default function CropConfirmDialog({
   const busy = useRef(false);
   const [pending, startTransition] = useTransition();
   const [failure, setFailure] = useState("");
+  // Activation refused for want of an active season: seasons are set on the Edit form.
+  const [needsSeason, setNeedsSeason] = useState(false);
   function confirm() {
     if (busy.current) return;
     if (operation === "removeImage") {
@@ -40,6 +44,7 @@ export default function CropConfirmDialog({
     }
     busy.current = true;
     setFailure("");
+    setNeedsSeason(false);
     startTransition(async () => {
       try {
         const result =
@@ -54,6 +59,7 @@ export default function CropConfirmDialog({
             result.message ||
             t("feedback.actionFailed");
           setFailure(message);
+          setNeedsSeason(seasonErrorMessages(result.errors).length > 0);
           toast.error(message);
           return;
         }
@@ -95,6 +101,17 @@ export default function CropConfirmDialog({
                 className="bg-error-50 text-error-700 dark:bg-error-950 dark:text-error-300 mt-4 rounded-lg p-3 text-sm"
               >
                 {failure}
+                {needsSeason && (
+                  <>
+                    {" "}
+                    <Link
+                      href={`/admin/crops/${crop.id}/edit`}
+                      className="font-semibold underline"
+                    >
+                      {t("actions.editCrop")}
+                    </Link>
+                  </>
+                )}
               </p>
             )}
             <div className="mt-6 flex justify-end gap-3">

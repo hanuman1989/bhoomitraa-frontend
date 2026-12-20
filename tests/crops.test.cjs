@@ -55,6 +55,17 @@ function harness(
             };
           if (name === "@/lib/apis/admin/crops") return { cropsAPI: api };
           if (name === "@/lib/api/ApiError") return { ApiError: Error };
+          if (name === "@/lib/apis/admin/seasons")
+            return {
+              seasonsAPI: {
+                list: async (params) => {
+                  requests.push({ url: "/admin/seasons", options: { params } });
+                  const response = responses.shift();
+                  if (response instanceof Error) throw response;
+                  return response;
+                },
+              },
+            };
           if (name === "@/lib/apis/admin/cropCategories")
             return {
               cropCategoriesAPI: {
@@ -93,6 +104,10 @@ function harness(
     categories: () =>
       load(
         "src/app/[locale]/(admin)/admin/(pages)/crops/_components/loadCropCategories.ts",
+      ).default,
+    seasonOptions: () =>
+      load(
+        "src/app/[locale]/(admin)/admin/(pages)/crops/_components/loadSeasonOptions.ts",
       ).default,
     requests,
     invalidations,
@@ -529,4 +544,123 @@ test("every mutation authenticates and rejects invalid IDs without issuing backe
     false,
   );
   assert.equal(invalid.requests.length, 0);
+});
+
+test("crop season_ids are sent in JSON as a list, an empty list to clear, and left out to keep the mapping", async () => {
+  for (const [id, seasons] of [
+    [null, [6, 8]],
+    [42, []],
+    [42, undefined],
+  ]) {
+    const h = harness([success({ ...crop, season_ids: seasons ?? [7] })]);
+    const result = await h.actions.saveCrop(id, {
+      ...payload,
+      season_ids: seasons,
+    });
+    assert.equal(result.success, true);
+    const sent = h.requests[0].options.data;
+    assert.equal(Object.hasOwn(sent, "season_ids"), seasons !== undefined);
+    if (seasons !== undefined)
+      assert.deepEqual(plain(sent.season_ids), seasons);
+  }
+});
+
+test("multipart crop saves send season_ids[] per season, one empty season_ids to clear, and nothing to keep", async () => {
+  for (const seasons of [[6, 8], [], undefined]) {
+    const h = harness([success(crop)]);
+    const data = new FormData();
+    data.append(
+      "image",
+      new File(["image"], "crop.png", { type: "image/png" }),
+    );
+    await h.actions.saveCrop(42, { ...payload, season_ids: seasons }, data);
+    const sent = h.requests[0].options.data;
+    assert.equal(sent.get("_method"), "PATCH");
+    assert.deepEqual(sent.getAll("season_ids[]"), (seasons ?? []).map(String));
+    assert.deepEqual(
+      sent.getAll("season_ids"),
+      seasons?.length === 0 ? [""] : [],
+    );
+    assert.equal(sent.get("image").name, "crop.png");
+  }
+});
+
+test("invalid season IDs never reach the API and backend season errors stay recoverable", async () => {
+  for (const seasons of [[0], [6, "7"], "6", [1.5]]) {
+    const h = harness([]);
+    const result = await h.actions.saveCrop(42, {
+      ...payload,
+      season_ids: seasons,
+    });
+    assert.equal(result.success, false);
+    assert.equal(h.requests.length, 0);
+  }
+  const failure = Object.assign(new Error("Validation failed."), {
+    errors: {
+      season_ids: [
+        "Assign at least one active season before activating this crop.",
+      ],
+    },
+  });
+  const h = harness([failure]);
+  const result = await h.actions.updateCropStatus(42, true);
+  assert.equal(result.success, false);
+  assert.deepEqual(plain(result.errors), plain(failure.errors));
+  assert.deepEqual(h.invalidations, []);
+});
+
+test("season options load every page, active only for the form and all seasons for the filter", async () => {
+  const season = (id, is_active) => ({
+    id,
+    slug: `s${id}`,
+    name: `Season ${id}`,
+    is_active,
+    icon: "sun",
+    start_month: 6,
+    description: "Not sent to the client",
+  });
+  const page = (data, current_page, last_page) => ({
+    status: true,
+    data,
+    pagination: { current_page, last_page },
+  });
+  const h = harness([
+    page([season(1, true)], 1, 2),
+    page([season(2, true)], 2, 2),
+  ]);
+  assert.deepEqual(plain(await h.seasonOptions()(true)), [
+    { id: 1, slug: "s1", name: "Season 1", is_active: true, icon: "sun" },
+    { id: 2, slug: "s2", name: "Season 2", is_active: true, icon: "sun" },
+  ]);
+  assert.deepEqual(
+    h.requests.map(({ options }) => plain(options.params)),
+    [
+      { page: 1, per_page: 100, status: 1 },
+      { page: 2, per_page: 100, status: 1 },
+    ],
+  );
+  const all = harness([page([season(3, false)], 1, 1)]);
+  assert.equal((await all.seasonOptions()(false))[0].is_active, false);
+  assert.equal(all.requests[0].options.params.status, undefined);
+  await assert.rejects(harness([{ status: false }]).seasonOptions()(true));
+});
+
+test("the crop listing passes the season filter with the other filters", async () => {
+  const h = harness([
+    { status: true, data: [], pagination: { current_page: 1, last_page: 1 } },
+  ]);
+  await h.api.list({
+    keyword: "maize",
+    category_id: "3",
+    season_id: "6",
+    is_active: "1",
+    page: 2,
+  });
+  assert.deepEqual(plain(h.requests[0].options.params), {
+    keyword: "maize",
+    category_id: "3",
+    season_id: "6",
+    is_active: "1",
+    page: 2,
+  });
 });

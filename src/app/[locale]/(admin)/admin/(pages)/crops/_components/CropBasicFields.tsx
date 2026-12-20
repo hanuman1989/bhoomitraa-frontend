@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Controller, type UseFormReturn } from "react-hook-form";
 import { Link } from "@/i18n/navigation";
@@ -17,11 +18,14 @@ export default function CropBasicFields({
   categories,
   crop,
   busy,
+  seasons,
 }: {
   form: UseFormReturn<CropFormValues>;
   categories: CropCategory[];
   crop: Crop | null;
   busy: boolean;
+  /** The Applicable Seasons field, placed before Crop Color. */
+  seasons?: ReactNode;
 }) {
   const t = useTranslations("crops");
   const {
@@ -162,6 +166,7 @@ export default function CropBasicFields({
           {errors.crop_code?.message}
         </p>
       </div>
+      {seasons && <div className="sm:col-span-2">{seasons}</div>}
       <div className="sm:col-span-2">
         <Controller
           name="crop_color"

@@ -13,6 +13,20 @@ const defaultLanguages = [
   { id: "hi", name: "Hindi", dir: "ltr" },
 ];
 
+function plainModule(file) {
+  const loaded = { exports: {} };
+  vm.runInNewContext(
+    ts.transpileModule(fs.readFileSync(file, "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    }).outputText,
+    { module: loaded, exports: loaded.exports, Intl },
+  );
+  return loaded.exports;
+}
+
 // Preserve the actual form component's hook state between renders to reproduce
 // revisiting an Activity page. Mock only UI children, routing, and server actions.
 function formHarness(component, props, actions, languages = defaultLanguages) {
@@ -88,6 +102,11 @@ function formHarness(component, props, actions, languages = defaultLanguages) {
       FormData,
       require(name) {
         if (name === "react") return react;
+        // Pure crop season helpers run for real so form submissions stay realistic.
+        if (name === "./cropSeasons")
+          return plainModule(
+            path.join(base, path.dirname(component), "cropSeasons.ts"),
+          );
         if (name === "react/jsx-runtime") return jsxRuntime;
         if (name === "react-hook-form")
           return {
@@ -104,7 +123,12 @@ function formHarness(component, props, actions, languages = defaultLanguages) {
                   return {};
                 },
                 control: {},
-                getValues: (name) => (name ? name.split(".").reduce((value, key) => value?.[key], values) : values),
+                getValues: (name) =>
+                  name
+                    ? name
+                        .split(".")
+                        .reduce((value, key) => value?.[key], values)
+                    : values,
                 formState: {
                   errors,
                   get isSubmitting() {
@@ -121,7 +145,10 @@ function formHarness(component, props, actions, languages = defaultLanguages) {
                 setValue: (field, value, options) => {
                   const parts = field.split(".");
                   const key = parts.pop();
-                  const parent = parts.reduce((value, part) => value[part] ??= {}, values);
+                  const parent = parts.reduce(
+                    (value, part) => (value[part] ??= {}),
+                    values,
+                  );
                   parent[key] = value;
                   if (options?.shouldValidate && rules.get(field)?.validate) {
                     const result = rules.get(field).validate(value);
@@ -133,7 +160,10 @@ function formHarness(component, props, actions, languages = defaultLanguages) {
                 unregister: (name) => {
                   const parts = name.split(".");
                   const key = parts.pop();
-                  const parent = parts.reduce((value, part) => value?.[part], values);
+                  const parent = parts.reduce(
+                    (value, part) => value?.[part],
+                    values,
+                  );
                   if (parent) delete parent[key];
                 },
                 reset: (next) => {
@@ -170,11 +200,19 @@ function formHarness(component, props, actions, languages = defaultLanguages) {
         if (name === "next/navigation")
           return { useSearchParams: () => new URLSearchParams() };
         if (name.startsWith("@/actions/admin/")) return actions;
-        if (name === "@/hooks/useModal") return { useModal: () => {
-          const [isOpen, setOpen] = react.useState(false);
-          return { isOpen, openModal: () => setOpen(true), closeModal: () => setOpen(false) };
-        } };
-        if (name === "@/types/admin/cropStage") return { requiredStageLocales: ["en", "hi"] };
+        if (name === "@/hooks/useModal")
+          return {
+            useModal: () => {
+              const [isOpen, setOpen] = react.useState(false);
+              return {
+                isOpen,
+                openModal: () => setOpen(true),
+                closeModal: () => setOpen(false),
+              };
+            },
+          };
+        if (name === "@/types/admin/cropStage")
+          return { requiredStageLocales: ["en", "hi"] };
         if (name === "@/types/admin/knowledgeSource")
           return { sourceTypes: ["manual"], identifierTypes: ["doi"] };
         if (name === "@/icons" || name === "@headlessui/react")
@@ -299,6 +337,7 @@ const cropValues = {
   is_active: false,
   is_recommendate: false,
   ai_diagnosis_enabled: false,
+  season_ids: [],
   translations: {
     en: { name: "Wheat", description: "Grain crop" },
     hi: { name: "Hindi name", description: "Description" },
@@ -311,11 +350,13 @@ const cropRecord = {
   name: "Wheat",
   category_name: "Cereals",
   image_url: null,
+  seasons: [],
 };
 const cropProps = {
   crop: null,
   categories: [{ id: 3, name: "Cereals", is_active: true }],
   canManageAI: true,
+  seasonOptions: [],
 };
 const cropImage = (form) =>
   form.find(
@@ -696,8 +737,17 @@ test("Crop Manager resets completed creates, flags, selected image and ID before
 });
 
 test("separate crop records initialize their own saved or nullable color", () => {
-  for (const [id, color] of [[42, "#FFC107"], [43, null], [44, "#000000"], [45, undefined]]) {
-    const form = formHarness("crops/_components/CropForm.tsx", { ...cropProps, crop: { ...cropRecord, id, crop_color: color } }, {});
+  for (const [id, color] of [
+    [42, "#FFC107"],
+    [43, null],
+    [44, "#000000"],
+    [45, undefined],
+  ]) {
+    const form = formHarness(
+      "crops/_components/CropForm.tsx",
+      { ...cropProps, crop: { ...cropRecord, id, crop_color: color } },
+      {},
+    );
     form.render();
     assert.equal(form.values().crop_color, color ?? null);
   }
@@ -1191,46 +1241,71 @@ for (const [component, props, namespace] of [
 }
 
 const seasonValues = {
-  slug: "rabi", is_active: false,
+  slug: "rabi",
+  is_active: false,
   translations: {
     en: { name: "Rabi", description: "Season category" },
     hi: { name: "रबी", description: "" },
   },
 };
 const seasonRecord = { id: 42, ...seasonValues };
-const seasonPanels = (form) => form.find(
-  (element) => element.type?.displayName === "./SeasonTranslations",
-);
+const seasonPanels = (form) =>
+  form.find((element) => element.type?.displayName === "./SeasonTranslations");
 
 test("Seasons default to inactive and render every configured language without language selection controls", () => {
-  const languages = [...defaultLanguages, { id: "ar", name: "Arabic", dir: "rtl" }];
-  const form = formHarness("seasons/_components/SeasonForm.tsx", { season: null }, {}, languages);
+  const languages = [
+    ...defaultLanguages,
+    { id: "ar", name: "Arabic", dir: "rtl" },
+  ];
+  const form = formHarness(
+    "seasons/_components/SeasonForm.tsx",
+    { season: null },
+    {},
+    languages,
+  );
   form.render();
   assert.equal(form.values().is_active, false);
   assert.deepEqual(Object.keys(form.values().translations), ["en", "hi", "ar"]);
   assert.deepEqual([...seasonPanels(form).props.locales], ["en", "hi", "ar"]);
-  assert.deepEqual(form.values().translations.ar, { name: "", description: "" });
+  assert.deepEqual(form.values().translations.ar, {
+    name: "",
+    description: "",
+  });
   assert.equal("onAdd" in seasonPanels(form).props, false);
   assert.equal("onRemove" in seasonPanels(form).props, false);
 });
 
 test("Seasons edit loads and preserves all saved languages and submits only configured translations", async () => {
-  const languages = [...defaultLanguages, { id: "ar", name: "Arabic", dir: "rtl" }];
-  const record = { ...seasonRecord, translations: {
-    ...seasonValues.translations,
-    ar: { name: "ربيع", description: "محفوظ" },
-    old: { name: "Archived name", description: "Retain on server" },
-  } };
-  let sent;
-  const form = formHarness("seasons/_components/SeasonForm.tsx", { season: record }, {
-    saveSeason: async (id, payload, active) => {
-      sent = { id, payload, active };
-      return { success: true, message: "Saved", data: record };
+  const languages = [
+    ...defaultLanguages,
+    { id: "ar", name: "Arabic", dir: "rtl" },
+  ];
+  const record = {
+    ...seasonRecord,
+    translations: {
+      ...seasonValues.translations,
+      ar: { name: "ربيع", description: "محفوظ" },
+      old: { name: "Archived name", description: "Retain on server" },
     },
-  }, languages);
+  };
+  let sent;
+  const form = formHarness(
+    "seasons/_components/SeasonForm.tsx",
+    { season: record },
+    {
+      saveSeason: async (id, payload, active) => {
+        sent = { id, payload, active };
+        return { success: true, message: "Saved", data: record };
+      },
+    },
+    languages,
+  );
   form.render();
   assert.equal(form.values().translations.ar.description, "محفوظ");
-  assert.deepEqual([...seasonPanels(form).props.locales], ["en", "hi", "ar", "old"]);
+  assert.deepEqual(
+    [...seasonPanels(form).props.locales],
+    ["en", "hi", "ar", "old"],
+  );
   assert.ok(form.values().translations.ar);
   assert.ok(form.values().translations.old);
   await form.submit();
@@ -1245,26 +1320,49 @@ test("Seasons edit loads and preserves all saved languages and submits only conf
 
 test("Seasons partial status failures retain the committed ID, all draft values and field errors for retry", async () => {
   const ids = [];
-  const languages = [...defaultLanguages, { id: "ar", name: "Arabic", dir: "rtl" }];
-  const draft = { ...seasonValues, is_active: true, translations: {
-    ...seasonValues.translations, ar: { name: "ربيع", description: "Draft" },
-  } };
-  const persisted = { ...seasonRecord, translations: draft.translations };
-  const form = formHarness("seasons/_components/SeasonForm.tsx", { season: null }, {
-    saveSeason: async (id) => {
-      ids.push(id);
-      return ids.length === 1 ? {
-        success: false, message: "Metadata saved, activation failed", data: persisted,
-        errors: { "translations.ar.name": ["Check this name"] },
-      } : { success: true, message: "Saved", data: { ...persisted, is_active: true } };
+  const languages = [
+    ...defaultLanguages,
+    { id: "ar", name: "Arabic", dir: "rtl" },
+  ];
+  const draft = {
+    ...seasonValues,
+    is_active: true,
+    translations: {
+      ...seasonValues.translations,
+      ar: { name: "ربيع", description: "Draft" },
     },
-  }, languages);
+  };
+  const persisted = { ...seasonRecord, translations: draft.translations };
+  const form = formHarness(
+    "seasons/_components/SeasonForm.tsx",
+    { season: null },
+    {
+      saveSeason: async (id) => {
+        ids.push(id);
+        return ids.length === 1
+          ? {
+              success: false,
+              message: "Metadata saved, activation failed",
+              data: persisted,
+              errors: { "translations.ar.name": ["Check this name"] },
+            }
+          : {
+              success: true,
+              message: "Saved",
+              data: { ...persisted, is_active: true },
+            };
+      },
+    },
+    languages,
+  );
   form.render();
   form.fill(draft);
   await form.submit();
   assert.deepEqual(form.values(), draft);
   assert.equal(form.navigations.length, 0);
-  assert.ok(form.fieldErrors.some((error) => error.field === "translations.ar.name"));
+  assert.ok(
+    form.fieldErrors.some((error) => error.field === "translations.ar.name"),
+  );
   assert.ok(form.values().translations.ar);
   enabled(form);
   await form.submit();
@@ -1272,57 +1370,121 @@ test("Seasons partial status failures retain the committed ID, all draft values 
   assert.deepEqual([...seasonPanels(form).props.locales], ["en", "hi", "ar"]);
   assert.equal(form.values().is_active, false);
   assert.equal(form.values().slug, "");
-  assert.deepEqual(form.values().translations.ar, { name: "", description: "" });
+  assert.deepEqual(form.values().translations.ar, {
+    name: "",
+    description: "",
+  });
   assert.equal(form.navigations[0], "/admin/seasons");
   enabled(form);
 });
 
 test("Crop Variety configured translations preserve create reset, edit defaults, field errors and retry without a language picker", async () => {
-  const languages = [...defaultLanguages, { id: "ar", name: "Arabic", dir: "rtl" }];
+  const languages = [
+    ...defaultLanguages,
+    { id: "ar", name: "Arabic", dir: "rtl" },
+  ];
   const varietyValues = {
-    crop_id: "3", slug: "wheat-variety", variety_code: "", maturity_days_min: "", maturity_days_max: "",
-    knowledge_sources: [], is_active: false,
-    translations: Object.fromEntries(languages.map(({ id }) => [id, { name: `${id} name`, description: "Description", region_notes: "Notes" }])),
+    crop_id: "3",
+    slug: "wheat-variety",
+    variety_code: "",
+    maturity_days_min: "",
+    maturity_days_max: "",
+    knowledge_sources: [],
+    is_active: false,
+    translations: Object.fromEntries(
+      languages.map(({ id }) => [
+        id,
+        {
+          name: `${id} name`,
+          description: "Description",
+          region_notes: "Notes",
+        },
+      ]),
+    ),
   };
   const record = {
-    ...varietyValues, id: 42, crop_id: 3, variety_code: null,
-    maturity_days_min: null, maturity_days_max: null, knowledge_sources: [],
+    ...varietyValues,
+    id: 42,
+    crop_id: 3,
+    variety_code: null,
+    maturity_days_min: null,
+    maturity_days_max: null,
+    knowledge_sources: [],
   };
-  const props = { variety: null, cropOptions: {}, sourceOptions: {}, initialCrop: null, initialSources: [] };
-  const panels = (form) => form.find((element) => element.type?.displayName === "./CropVarietyTranslations");
+  const props = {
+    variety: null,
+    cropOptions: {},
+    sourceOptions: {},
+    initialCrop: null,
+    initialSources: [],
+  };
+  const panels = (form) =>
+    form.find(
+      (element) => element.type?.displayName === "./CropVarietyTranslations",
+    );
   let sent;
-  const create = formHarness("crop-varieties/_components/CropVarietyForm.tsx", props, {
-    saveCropVariety: async (id, payload) => {
-      sent = { id, payload };
-      return { success: true, message: "Saved", data: record };
+  const create = formHarness(
+    "crop-varieties/_components/CropVarietyForm.tsx",
+    props,
+    {
+      saveCropVariety: async (id, payload) => {
+        sent = { id, payload };
+        return { success: true, message: "Saved", data: record };
+      },
     },
-  }, languages);
+    languages,
+  );
   create.render();
-  assert.deepEqual(Object.keys(create.values().translations), ["en", "hi", "ar"]);
+  assert.deepEqual(Object.keys(create.values().translations), [
+    "en",
+    "hi",
+    "ar",
+  ]);
   assert.equal("onAdd" in panels(create).props, false);
   assert.equal("onRemove" in panels(create).props, false);
   create.fill(varietyValues);
   await create.submit();
   assert.equal(sent.id, null);
   assert.equal(sent.payload.translations.ar.region_notes, "Notes");
-  assert.deepEqual(create.values().translations.ar, { name: "", description: "", region_notes: "" });
+  assert.deepEqual(create.values().translations.ar, {
+    name: "",
+    description: "",
+    region_notes: "",
+  });
   enabled(create);
 
   let success = false;
-  const withLegacy = { ...record, translations: { ...record.translations, old: { name: "Archived", description: null, region_notes: null } } };
-  const edit = formHarness("crop-varieties/_components/CropVarietyForm.tsx", { ...props, variety: withLegacy }, {
-    saveCropVariety: async (id, payload) => {
-      sent = { id, payload };
-      return success ? { success: true, message: "Saved", data: withLegacy } : {
-        success: false, message: "Check names", errors: { "translations.ar.name": ["Correct this name"] },
-      };
+  const withLegacy = {
+    ...record,
+    translations: {
+      ...record.translations,
+      old: { name: "Archived", description: null, region_notes: null },
     },
-  }, languages);
+  };
+  const edit = formHarness(
+    "crop-varieties/_components/CropVarietyForm.tsx",
+    { ...props, variety: withLegacy },
+    {
+      saveCropVariety: async (id, payload) => {
+        sent = { id, payload };
+        return success
+          ? { success: true, message: "Saved", data: withLegacy }
+          : {
+              success: false,
+              message: "Check names",
+              errors: { "translations.ar.name": ["Correct this name"] },
+            };
+      },
+    },
+    languages,
+  );
   edit.render();
   assert.equal(edit.values().translations.ar.name, "ar name");
   assert.equal(edit.values().translations.old.name, "Archived");
   await edit.submit();
-  assert.ok(edit.fieldErrors.some((error) => error.field === "translations.ar.name"));
+  assert.ok(
+    edit.fieldErrors.some((error) => error.field === "translations.ar.name"),
+  );
   assert.equal(edit.values().translations.ar.region_notes, "Notes");
   assert.equal("old" in sent.payload.translations, false);
   assert.equal(edit.navigations.length, 0);
@@ -1335,17 +1497,41 @@ test("Crop Variety configured translations preserve create reset, edit defaults,
 });
 
 const stageValues = {
-  crop_id: "3", code: "flowering", sequence: "4", is_active: false,
-  translations: { en: { name: "Flowering", description: "" }, hi: { name: "पुष्पन", description: "" }, ar: { name: "", description: "" } },
+  crop_id: "3",
+  code: "flowering",
+  sequence: "4",
+  is_active: false,
+  translations: {
+    en: { name: "Flowering", description: "" },
+    hi: { name: "पुष्पन", description: "" },
+    ar: { name: "", description: "" },
+  },
 };
-const stageRecord = { id: 42, ...stageValues, crop_id: 3, crop_name: "Wheat", sequence: 4 };
-const stageLanguages = [...defaultLanguages, { id: "ar", name: "Arabic", dir: "rtl" }];
+const stageRecord = {
+  id: 42,
+  ...stageValues,
+  crop_id: 3,
+  crop_name: "Wheat",
+  sequence: 4,
+};
+const stageLanguages = [
+  ...defaultLanguages,
+  { id: "ar", name: "Arabic", dir: "rtl" },
+];
 
 test("Growth stages render configured languages automatically, omit blank optional translations and reset after create", async () => {
   let sent;
-  const form = formHarness("crop-stages/_components/CropStageForm.tsx", { stage: null, crops: [{ id: 3, name: "Wheat" }] }, {
-    saveCropStage: async (id, payload, active) => { sent = { id, payload, active }; return { success: true, message: "Saved", data: stageRecord }; },
-  }, stageLanguages);
+  const form = formHarness(
+    "crop-stages/_components/CropStageForm.tsx",
+    { stage: null, crops: [{ id: 3, name: "Wheat" }] },
+    {
+      saveCropStage: async (id, payload, active) => {
+        sent = { id, payload, active };
+        return { success: true, message: "Saved", data: stageRecord };
+      },
+    },
+    stageLanguages,
+  );
   form.render();
   assert.equal(form.values().is_active, false);
   assert.deepEqual(Object.keys(form.values().translations), ["en", "hi", "ar"]);
@@ -1357,30 +1543,68 @@ test("Growth stages render configured languages automatically, omit blank option
   assert.equal("ar" in sent.payload.translations, false);
   assert.equal("is_active" in sent.payload, false);
   assert.equal(form.values().code, "");
-  assert.deepEqual(form.values().translations.ar, { name: "", description: "" });
+  assert.deepEqual(form.values().translations.ar, {
+    name: "",
+    description: "",
+  });
   assert.equal(form.navigations[0], "/admin/crop-stages");
   enabled(form);
 });
 
 test("Growth stage partial activation retains the created ID, locks the parent, maps sequence and translation errors and retries", async () => {
   const ids = [];
-  const draft = { ...stageValues, is_active: true, translations: { ...stageValues.translations, ar: { name: "  إزهار  ", description: "  Description  " } } };
+  const draft = {
+    ...stageValues,
+    is_active: true,
+    translations: {
+      ...stageValues.translations,
+      ar: { name: "  إزهار  ", description: "  Description  " },
+    },
+  };
   const persisted = { ...stageRecord, translations: draft.translations };
   let sent;
-  const form = formHarness("crop-stages/_components/CropStageForm.tsx", { stage: null, crops: [{ id: 3, name: "Wheat" }] }, {
-    saveCropStage: async (id, payload) => {
-      ids.push(id); sent = payload;
-      return ids.length === 1 ? { success: false, message: "Metadata saved, status failed", data: persisted, errors: { sequence: ["Already used"], "translations.ar.name": ["Correct name"] } } : { success: true, message: "Saved", data: { ...persisted, is_active: true } };
+  const form = formHarness(
+    "crop-stages/_components/CropStageForm.tsx",
+    { stage: null, crops: [{ id: 3, name: "Wheat" }] },
+    {
+      saveCropStage: async (id, payload) => {
+        ids.push(id);
+        sent = payload;
+        return ids.length === 1
+          ? {
+              success: false,
+              message: "Metadata saved, status failed",
+              data: persisted,
+              errors: {
+                sequence: ["Already used"],
+                "translations.ar.name": ["Correct name"],
+              },
+            }
+          : {
+              success: true,
+              message: "Saved",
+              data: { ...persisted, is_active: true },
+            };
+      },
     },
-  }, stageLanguages);
-  form.render(); form.fill(draft);
+    stageLanguages,
+  );
+  form.render();
+  form.fill(draft);
   await form.submit();
   assert.deepEqual(form.values(), draft);
   assert.equal(sent.translations.ar.name, "إزهار");
   assert.equal(sent.translations.ar.description, "Description");
   assert.ok(form.fieldErrors.some((error) => error.field === "sequence"));
-  assert.ok(form.fieldErrors.some((error) => error.field === "translations.ar.name"));
-  assert.equal(form.find((element) => element.type?.displayName === "./CropStageBasicFields").props.stage.id, 42);
+  assert.ok(
+    form.fieldErrors.some((error) => error.field === "translations.ar.name"),
+  );
+  assert.equal(
+    form.find(
+      (element) => element.type?.displayName === "./CropStageBasicFields",
+    ).props.stage.id,
+    42,
+  );
   assert.equal(form.navigations.length, 0);
   enabled(form);
   await form.submit();
@@ -1390,11 +1614,30 @@ test("Growth stage partial activation retains the created ID, locks the parent, 
 });
 
 test("Growth stage edits retain saved optional and legacy locales and preserve drafts after validation failures", async () => {
-  const saved = { ...stageRecord, translations: { ...stageValues.translations, ar: { name: "إزهار", description: null }, old: { name: "Archived", description: "Keep" } } };
+  const saved = {
+    ...stageRecord,
+    translations: {
+      ...stageValues.translations,
+      ar: { name: "إزهار", description: null },
+      old: { name: "Archived", description: "Keep" },
+    },
+  };
   let sent;
-  const form = formHarness("crop-stages/_components/CropStageForm.tsx", { stage: saved, crops: [] }, {
-    saveCropStage: async (id, payload) => { sent = { id, payload }; return { success: false, message: "Duplicate code", errors: { code: ["Already used"] } }; },
-  }, stageLanguages);
+  const form = formHarness(
+    "crop-stages/_components/CropStageForm.tsx",
+    { stage: saved, crops: [] },
+    {
+      saveCropStage: async (id, payload) => {
+        sent = { id, payload };
+        return {
+          success: false,
+          message: "Duplicate code",
+          errors: { code: ["Already used"] },
+        };
+      },
+    },
+    stageLanguages,
+  );
   form.render();
   assert.equal(form.values().translations.old.name, "Archived");
   assert.equal(form.values().translations.ar.description, "");
@@ -1408,52 +1651,294 @@ test("Growth stage edits retain saved optional and legacy locales and preserve d
 });
 
 const timelineValues = {
-  crop_id: "3", crop_stage_id: "4", variety_scope: "all", crop_variety_ids: [], season_scope: "all", season_ids: [],
-  knowledge_source_ids: [], days_after_sowing_min: "0", days_after_sowing_max: "10", region_scope: "all", region_ids: [101, 102],
+  crop_id: "3",
+  crop_stage_id: "4",
+  variety_scope: "all",
+  crop_variety_ids: [],
+  season_scope: "all",
+  season_ids: [],
+  knowledge_source_ids: [],
+  days_after_sowing_min: "0",
+  days_after_sowing_max: "10",
+  region_scope: "all",
+  region_ids: [101, 102],
 };
 const timelineRecord = {
-  id: 42, crop_id: 3, crop_stage_id: 4, variety_scope: "all", crop_variety_ids: [], varieties: [], season_scope: "all", season_ids: [], seasons: [],
-  knowledge_source_ids: [9], knowledge_sources: [{ id: 9, title: "ICAR", verification_status: "verified", is_active: true }],
-  days_after_sowing_min: 0, days_after_sowing_max: 10, region_scope: "specific", region_ids: [101, 102], regions: [], is_active: false,
+  id: 42,
+  crop_id: 3,
+  crop_stage_id: 4,
+  variety_scope: "all",
+  crop_variety_ids: [],
+  varieties: [],
+  season_scope: "all",
+  season_ids: [],
+  seasons: [],
+  knowledge_source_ids: [9],
+  knowledge_sources: [
+    { id: 9, title: "ICAR", verification_status: "verified", is_active: true },
+  ],
+  days_after_sowing_min: 0,
+  days_after_sowing_max: 10,
+  region_scope: "specific",
+  region_ids: [101, 102],
+  regions: [],
+  is_active: false,
 };
 
 test("Timeline creates omit UI-only crop/status fields, preserve zero days and All scopes with no sources, clear all-region IDs and reset after saving", async () => {
   let sent;
-  const form = formHarness("crop-stage-timelines/_components/StageTimelineForm.tsx", { timeline: null, choices: {}, selections: {}, states: [] }, {
-    saveStageTimeline: async (id, payload) => { sent = { id, payload }; return { success: true, message: "Saved", data: timelineRecord }; },
-  });
-  form.render(); form.fill(timelineValues);
+  const form = formHarness(
+    "crop-stage-timelines/_components/StageTimelineForm.tsx",
+    { timeline: null, choices: {}, selections: {}, states: [] },
+    {
+      saveStageTimeline: async (id, payload) => {
+        sent = { id, payload };
+        return { success: true, message: "Saved", data: timelineRecord };
+      },
+    },
+  );
+  form.render();
+  form.fill(timelineValues);
   await form.submit();
   assert.equal(sent.id, null);
   assert.equal(sent.payload.days_after_sowing_min, 0);
-  assert.equal(sent.payload.variety_scope, "all"); assert.deepEqual(clone(sent.payload.crop_variety_ids), []);
-  assert.equal(sent.payload.season_scope, "all"); assert.deepEqual(clone(sent.payload.season_ids), []);
+  assert.equal(sent.payload.variety_scope, "all");
+  assert.deepEqual(clone(sent.payload.crop_variety_ids), []);
+  assert.equal(sent.payload.season_scope, "all");
+  assert.deepEqual(clone(sent.payload.season_ids), []);
   assert.deepEqual(clone(sent.payload.knowledge_source_ids), []);
-  for (const field of ["crop_variety_id", "season_id", "source_id"]) assert.equal(field in sent.payload, false);
+  for (const field of ["crop_variety_id", "season_id", "source_id"])
+    assert.equal(field in sent.payload, false);
   assert.deepEqual(clone(sent.payload.region_ids), []);
-  assert.equal("crop_id" in sent.payload, false); assert.equal("is_active" in sent.payload, false);
-  assert.equal("description" in sent.payload, false); assert.equal("remarks" in sent.payload, false);
-  assert.equal(form.values().crop_id, ""); assert.equal(form.values().region_scope, "all");
-  assert.equal(form.navigations[0], "/admin/crop-stage-timelines"); enabled(form);
+  assert.equal("crop_id" in sent.payload, false);
+  assert.equal("is_active" in sent.payload, false);
+  assert.equal("description" in sent.payload, false);
+  assert.equal("remarks" in sent.payload, false);
+  assert.equal(form.values().crop_id, "");
+  assert.equal(form.values().region_scope, "all");
+  assert.equal(form.navigations[0], "/admin/crop-stage-timelines");
+  enabled(form);
 });
 
 test("Timeline edit keeps saved district IDs and applicability, maps indexed region errors and preserves values for retry", async () => {
   let success = false;
   let sent;
-  const form = formHarness("crop-stage-timelines/_components/StageTimelineForm.tsx", { timeline: timelineRecord, choices: {}, selections: {}, states: [] }, {
-    saveStageTimeline: async (id, payload) => {
-      sent = { id, payload };
-      return success ? { success: true, message: "Saved", data: timelineRecord } : { success: false, message: "Invalid district", errors: { "region_ids.0": ["Inactive district"], days_after_sowing_max: ["Check range"] } };
+  const form = formHarness(
+    "crop-stage-timelines/_components/StageTimelineForm.tsx",
+    { timeline: timelineRecord, choices: {}, selections: {}, states: [] },
+    {
+      saveStageTimeline: async (id, payload) => {
+        sent = { id, payload };
+        return success
+          ? { success: true, message: "Saved", data: timelineRecord }
+          : {
+              success: false,
+              message: "Invalid district",
+              errors: {
+                "region_ids.0": ["Inactive district"],
+                days_after_sowing_max: ["Check range"],
+              },
+            };
+      },
     },
-  });
+  );
   form.render();
-  assert.deepEqual(form.values().region_ids, [101, 102]); assert.equal(form.values().variety_scope, "all");
+  assert.deepEqual(form.values().region_ids, [101, 102]);
+  assert.equal(form.values().variety_scope, "all");
   assert.deepEqual(form.values().knowledge_source_ids, [9]);
-  const draft = { ...timelineValues, region_scope: "specific", variety_scope: "specific", crop_variety_ids: [6], season_scope: "specific", season_ids: [7], knowledge_source_ids: [9] };
-  form.fill(draft); await form.submit();
-  assert.equal(sent.id, 42); assert.deepEqual(clone(sent.payload.region_ids), [101, 102]);
-  assert.ok(form.fieldErrors.some((error) => error.field === "region_ids" && error.message === "Inactive district"));
-  assert.ok(form.fieldErrors.some((error) => error.field === "days_after_sowing_max"));
-  assert.deepEqual(form.values(), draft); assert.equal(form.navigations.length, 0); enabled(form);
-  success = true; await form.submit(); assert.equal(sent.id, 42); assert.deepEqual(form.values(), draft); enabled(form);
+  const draft = {
+    ...timelineValues,
+    region_scope: "specific",
+    variety_scope: "specific",
+    crop_variety_ids: [6],
+    season_scope: "specific",
+    season_ids: [7],
+    knowledge_source_ids: [9],
+  };
+  form.fill(draft);
+  await form.submit();
+  assert.equal(sent.id, 42);
+  assert.deepEqual(clone(sent.payload.region_ids), [101, 102]);
+  assert.ok(
+    form.fieldErrors.some(
+      (error) =>
+        error.field === "region_ids" && error.message === "Inactive district",
+    ),
+  );
+  assert.ok(
+    form.fieldErrors.some((error) => error.field === "days_after_sowing_max"),
+  );
+  assert.deepEqual(form.values(), draft);
+  assert.equal(form.navigations.length, 0);
+  enabled(form);
+  success = true;
+  await form.submit();
+  assert.equal(sent.id, 42);
+  assert.deepEqual(form.values(), draft);
+  enabled(form);
+});
+
+const kharif = {
+  id: 6,
+  slug: "kharif",
+  name: "Kharif",
+  is_active: true,
+  icon: "sun",
+};
+const rabi = {
+  id: 7,
+  slug: "rabi",
+  name: "Rabi",
+  is_active: true,
+  icon: "sprout",
+};
+const zaid = {
+  id: 8,
+  slug: "zaid",
+  name: "Zaid",
+  is_active: false,
+  icon: null,
+};
+// The season field is placed through CropBasicFields' `seasons` slot.
+const seasonField = (form) =>
+  form.find((element) => element.type?.displayName === "./CropBasicFields")
+    .props.seasons;
+function seasonForm(
+  crop,
+  saveCrop = async () => ({
+    success: true,
+    message: "Saved",
+    data: cropRecord,
+  }),
+) {
+  const saves = [];
+  const form = formHarness(
+    "crops/_components/CropForm.tsx",
+    { ...cropProps, crop, seasonOptions: [kharif, rabi] },
+    {
+      saveCrop: async (id, payload, data) => {
+        saves.push({ id, payload, data });
+        return saveCrop(id, payload, data);
+      },
+    },
+  );
+  form.render();
+  return { form, saves };
+}
+
+test("crop season field merges mapped inactive seasons into the active options in Season Master order", () => {
+  const { form } = seasonForm({
+    ...cropRecord,
+    season_ids: [8, 6],
+    seasons: [kharif, zaid],
+  });
+  const field = seasonField(form);
+  assert.deepEqual(clone(field.props.seasons.map(({ id }) => id)), [6, 7, 8]);
+  assert.equal(field.props.loadFailed, false);
+  assert.deepEqual(form.values().season_ids, [8, 6]);
+  const failed = formHarness(
+    "crops/_components/CropForm.tsx",
+    { ...cropProps, seasonOptions: null },
+    {},
+  );
+  failed.render();
+  assert.equal(seasonField(failed).props.loadFailed, true);
+});
+
+test("crop create always sends the selection; edits send season_ids only when the set changed", async () => {
+  for (const [selected, expected] of [
+    [[6], [6]],
+    [[], []],
+  ]) {
+    const { form, saves } = seasonForm(null);
+    form.fill({ ...cropValues, season_ids: selected });
+    await form.submit();
+    assert.deepEqual(clone(saves[0].payload.season_ids), expected);
+  }
+  const loaded = { ...cropRecord, season_ids: [6, 7], seasons: [kharif, rabi] };
+  for (const [selected, expected] of [
+    [[7, 6], undefined],
+    [[6], [6]],
+    [[], []],
+  ]) {
+    const { form, saves } = seasonForm(loaded);
+    form.fill({ ...cropValues, season_ids: selected });
+    await form.submit();
+    assert.equal(saves[0].id, 42);
+    assert.deepEqual(
+      saves[0].payload.season_ids === undefined
+        ? undefined
+        : clone(saves[0].payload.season_ids),
+      expected,
+    );
+    assert.equal(saves[0].payload.scientific_name, "Triticum aestivum");
+  }
+});
+
+test("the active-season hint blocks activation without an active season but never an unchanged already-active crop", () => {
+  const check = (crop, values) => {
+    const { form } = seasonForm(crop);
+    form.fill({ ...cropValues, ...values });
+    return seasonField(form).props.validate(values.season_ids);
+  };
+  assert.equal(
+    check(null, { is_active: true, season_ids: [] }),
+    "validation.activeSeason",
+  );
+  assert.equal(check(null, { is_active: true, season_ids: [6] }), true);
+  assert.equal(check(null, { is_active: false, season_ids: [] }), true);
+  const inactiveOnly = { ...cropRecord, season_ids: [8], seasons: [zaid] };
+  // Activating a crop whose only season is inactive.
+  assert.equal(
+    check(inactiveOnly, { is_active: true, season_ids: [8] }),
+    "validation.activeSeason",
+  );
+  // Already active: legacy crop without seasons, and a crop whose seasons all became inactive.
+  const legacy = {
+    ...cropRecord,
+    is_active: true,
+    season_ids: [],
+    seasons: [],
+  };
+  assert.equal(check(legacy, { is_active: true, season_ids: [] }), true);
+  assert.equal(
+    check(
+      { ...inactiveOnly, is_active: true },
+      { is_active: true, season_ids: [8] },
+    ),
+    true,
+  );
+  // Changing the selection of an active crop is checked again.
+  assert.equal(
+    check(
+      { ...inactiveOnly, is_active: true },
+      { is_active: true, season_ids: [] },
+    ),
+    "validation.activeSeason",
+  );
+});
+
+test("backend season errors, including indexed and dependency messages, land on the season field and keep the selection", async () => {
+  const errors = {
+    "season_ids.1": ['Season "Zaid" is inactive and cannot be newly assigned.'],
+    season_ids: [
+      "Cannot remove Kharif: it is used by 4 crop activity templates for this crop. Update those first.",
+    ],
+  };
+  const { form } = seasonForm(
+    { ...cropRecord, season_ids: [6], seasons: [kharif] },
+    async () => ({ success: false, message: "Validation failed.", errors }),
+  );
+  form.fill({ ...cropValues, season_ids: [7] });
+  await form.submit();
+  const seasonErrors = form.fieldErrors.filter(
+    ({ field }) => field === "season_ids",
+  );
+  assert.equal(seasonErrors.length, 1);
+  assert.equal(
+    seasonErrors[0].message,
+    'Season "Zaid" is inactive and cannot be newly assigned.\nCannot remove Kharif: it is used by 4 crop activity templates for this crop. Update those first.',
+  );
+  assert.deepEqual(form.values().season_ids, [7]);
+  assert.equal(form.navigations.length, 0);
 });

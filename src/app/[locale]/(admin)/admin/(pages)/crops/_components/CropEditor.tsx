@@ -5,9 +5,10 @@ import { cropsAPI } from "@/lib/apis/admin/crops";
 import { cropCategoriesAPI } from "@/lib/apis/admin/cropCategories";
 import { ApiError } from "@/lib/api/ApiError";
 import { handleActionError } from "@/lib/api/handleActionError";
-import type { Crop } from "@/types/admin/crop";
+import type { Crop, CropSeason } from "@/types/admin/crop";
 import type { CropCategory } from "@/types/admin/cropCategory";
 import loadCropCategories from "./loadCropCategories";
+import loadSeasonOptions from "./loadSeasonOptions";
 import CropForm from "./CropForm";
 
 export default async function CropEditor({ id }: { id?: string }) {
@@ -15,6 +16,8 @@ export default async function CropEditor({ id }: { id?: string }) {
   let crop: Crop | null = null;
   let categories: CropCategory[] = [];
   let canManageAI = false;
+  // null: the options failed to load; the form stays usable and offers Retry.
+  let seasonOptions: CropSeason[] | null = null;
   try {
     const admin = await requireAdmin();
     canManageAI = admin.is_super_user;
@@ -24,11 +27,13 @@ export default async function CropEditor({ id }: { id?: string }) {
       (!Number.isSafeInteger(numericId) || numericId < 1)
     )
       notFound();
-    const [options, response] = await Promise.all([
+    const [options, response, seasons] = await Promise.all([
       loadCropCategories(true),
       numericId === null ? Promise.resolve(null) : cropsAPI.show(numericId),
+      loadSeasonOptions(true).catch(() => null),
     ]);
     categories = options;
+    seasonOptions = seasons;
     if (numericId !== null) {
       if (!response?.status || !response.data?.id)
         throw new ApiError(t("loadFailed"), 502);
@@ -65,6 +70,7 @@ export default async function CropEditor({ id }: { id?: string }) {
       crop={crop}
       categories={categories}
       canManageAI={canManageAI}
+      seasonOptions={seasonOptions}
     />
   );
 }

@@ -272,6 +272,7 @@ test("crop list adds a color column aligned with each crop's swatch and keeps pa
       default: "pagination",
     },
     "./CropRowActions": { __esModule: true, default: "actions" },
+    "./CropSeasonBadges": { __esModule: true, default: "seasons" },
   }).default;
   const tree = List({
     crops: [
@@ -289,6 +290,7 @@ test("crop list adds a color column aligned with each crop's swatch and keeps pa
       "fields.name",
       "fields.color",
       "fields.category",
+      "fields.seasons",
       "fields.scientificName",
       "fields.slug",
       "fields.status",
@@ -368,4 +370,28 @@ test("color labels, helpers and validation have matching English/Hindi keys and 
     for (const key of Object.keys(a))
       assert.deepEqual(a[key].match(/\{\w+\}/g), b[key].match(/\{\w+\}/g));
   }
+});
+
+test("crop season badges keep API order, mute inactive seasons and show Not set without seasons", () => {
+  const Badges = load(`${root}CropSeasonBadges.tsx`, {
+    "@/components/admin/ui/badge/Badge": { __esModule: true, default: "badge" },
+  }).default;
+  const tree = Badges({
+    seasons: [
+      { id: 6, slug: "kharif", name: "Kharif", is_active: true, icon: "sun" },
+      { id: 8, slug: "zaid", name: null, is_active: false, icon: null },
+    ],
+  });
+  const badges = findAll(tree, (e) => e.type === "badge");
+  assert.deepEqual(
+    badges.map((badge) => [badge.props.color, badge.props.children]),
+    [
+      ["info", "Kharif"],
+      ["light", "seasonInactive"],
+    ],
+  );
+  const empty = Badges({ seasons: [] });
+  assert.equal(empty.type, "badge");
+  assert.equal(empty.props.color, "light");
+  assert.equal(empty.props.children, "seasonsNotSet");
 });
