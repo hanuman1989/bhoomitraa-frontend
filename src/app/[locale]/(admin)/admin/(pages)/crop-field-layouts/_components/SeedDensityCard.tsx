@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 import { useTranslations, useFormatter } from "next-intl";
+import CalculatorReadinessChip from "@/components/admin/common/CalculatorReadinessChip";
 import ComponentCard from "@/components/admin/common/ComponentCard";
 import Label from "@/components/admin/form/Label";
 import Input from "@/components/admin/form/input/InputField";
@@ -12,7 +13,23 @@ import type {
   FieldLayoutDefinition,
   FieldLayoutConfiguration,
   FieldLayoutConfigurationField,
+  FieldLayoutPreviewResult,
 } from "@/types/admin/cropFieldLayout";
+const BED_TYPES = ["flat_bed", "raised_bed_single_row", "raised_bed_multi_row"];
+/**
+ * Display only: on beds the backend uses `units_per_metre` just when plant spacing
+ * is empty (and, on multi-row beds, for continuous rows). The value is still sent.
+ */
+function bedRowDensityApplies(
+  layoutType: string,
+  configuration: FieldLayoutConfiguration,
+) {
+  return (
+    configuration.plant_spacing_m === undefined &&
+    (layoutType !== "raised_bed_multi_row" ||
+      configuration.planting_pattern === "continuous_row")
+  );
+}
 export function DensityCalculation({
   result,
 }: {
@@ -72,7 +89,7 @@ export default function SeedDensityCard({
   const [attempt, setAttempt] = useState(0),
     [preview, setPreview] = useState<{
       key: string;
-      result: FieldLayoutCalculation | null;
+      result: FieldLayoutPreviewResult | null;
       error: string;
     } | null>(null);
   const key = JSON.stringify([definition.value, configuration, attempt]);
@@ -117,9 +134,13 @@ export default function SeedDensityCard({
     ),
   ];
   const current = valid && preview?.key === key ? preview : null;
-  const ready =
-    current?.result?.status === "estimated" &&
-    current.result.values.planting_units != null;
+  const bed = BED_TYPES.includes(definition.value);
+  const visibleFields = fields.filter(
+    (field) =>
+      !bed ||
+      field.key !== "units_per_metre" ||
+      bedRowDensityApplies(definition.value, configuration),
+  );
   return (
     <ComponentCard title={t("title")}>
       <div className="flex flex-wrap gap-2 text-xs">
@@ -129,19 +150,21 @@ export default function SeedDensityCard({
         <span className="rounded-full bg-gray-100 px-2 py-1 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
           {t("optional")}
         </span>
-        <span
-          className={
-            ready
-              ? "bg-success-50 text-success-700 dark:bg-success-950 dark:text-success-300 rounded-full px-2 py-1"
-              : "bg-warning-50 text-warning-700 dark:bg-warning-950 dark:text-warning-300 rounded-full px-2 py-1"
-          }
-        >
-          {t(ready ? "ready" : "unavailable")}
+        {/* Readiness comes from the preview; without one (incomplete or still loading) there is nothing to show yet. */}
+        <span className="inline-flex items-center gap-1.5 text-gray-600 dark:text-gray-400">
+          {t("calculator")}
+          {current?.result ? (
+            <CalculatorReadinessChip readiness={current.result} />
+          ) : (
+            <span className="bg-warning-50 text-warning-700 dark:bg-warning-950 dark:text-warning-300 rounded-full px-2 py-1">
+              {t("unavailable")}
+            </span>
+          )}
         </span>
       </div>
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <div className="space-y-4">
-          {fields.map((field) => (
+          {visibleFields.map((field) => (
             <Controller
               key={field.key}
               name={`configuration.${field.key}`}
@@ -163,13 +186,17 @@ export default function SeedDensityCard({
                     error={!!error}
                     aria-describedby={`density-${field.key}-help density-${field.key}-error`}
                   />
-                  {field.help_text && (
-                    <p
+                  {(field.help_text ||
+                    (bed && field.key === "units_per_metre")) && (
+                    <div
                       id={`density-${field.key}-help`}
-                      className="mt-1 text-xs text-gray-500 dark:text-gray-400"
+                      className="mt-1 space-y-0.5 text-xs text-gray-500 dark:text-gray-400"
                     >
-                      {field.help_text}
-                    </p>
+                      {field.help_text && <p>{field.help_text}</p>}
+                      {bed && field.key === "units_per_metre" && (
+                        <p>{t("unitsPerMetreBedHelp")}</p>
+                      )}
+                    </div>
                   )}
                   {error?.message && (
                     <p

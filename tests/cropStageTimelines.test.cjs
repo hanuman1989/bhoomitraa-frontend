@@ -313,7 +313,6 @@ function harness(responses = [], admin = true) {
     "@/lib/api/request": { apiRequest: request },
     "@/lib/api/ApiError": { ApiError },
     "@/lib/apis/admin/crops": { cropsAPI: client("crops") },
-    "@/lib/apis/admin/seeds": { seedsAPI: client("seeds") },
     "@/lib/apis/admin/cropStages": { cropStagesAPI: client("crop-stages") },
     "@/lib/apis/admin/cropVarieties": {
       cropVarietiesAPI: client("crop-varieties"),
@@ -492,6 +491,11 @@ test("every timeline mutation and lookup authenticates and constrains unsafe arg
   assert.equal(
     (await h.actions.searchTimelineOptions("unknown", null, true, "", 1))
       .success,
+    false,
+  );
+  // The retired seed relation kind is rejected before any request.
+  assert.equal(
+    (await h.actions.searchTimelineOptions("seed", 3, true, "", 1)).success,
     false,
   );
   assert.equal(h.requests.length, 0);
@@ -790,7 +794,7 @@ test("region loader restores saved inactive districts and inactive parents witho
   assert.equal(result[0].districts[0].is_active, false);
 });
 
-test("crop selection mappings retain relationship colors for searches, saved selections and seed metadata", async () => {
+test("crop selection mappings retain relationship colors for searches and saved selections", async () => {
   const crop = {
     id: 3,
     name: "Wheat",
@@ -798,18 +802,9 @@ test("crop selection mappings retain relationship colors for searches, saved sel
     is_active: true,
     crop_color: "#FFC107",
   };
-  const seed = {
-    id: 4,
-    name: "Seed",
-    crop_id: 3,
-    crop_name: "Wheat",
-    crop_color: "#FFC107",
-    is_active: true,
-  };
   const h = harness([
     { status: true, data: [crop], pagination: { last_page: 1 } },
     { status: true, data: crop },
-    { status: true, data: [seed], pagination: { last_page: 1 } },
     { status: true, data: { ...crop, crop_color: null } },
   ]);
   assert.equal(
@@ -817,10 +812,6 @@ test("crop selection mappings retain relationship colors for searches, saved sel
     "#FFC107",
   );
   assert.equal((await h.getTimelineOption("crop", 3)).crop_color, "#FFC107");
-  assert.equal(
-    (await h.getTimelineOptions("seed", 3, true)).options[0].seed.crop_color,
-    "#FFC107",
-  );
   assert.equal((await h.getTimelineOption("crop", 3)).crop_color, null);
 });
 

@@ -40,7 +40,6 @@ export default function TimelineRelationSelect({
   placeholder,
   clearable = false,
   onSelectionChange,
-  seedVarietyId = null,
 }: {
   kind: TimelineRelationKind;
   id: string;
@@ -61,7 +60,6 @@ export default function TimelineRelationSelect({
   placeholder?: string;
   clearable?: boolean;
   onSelectionChange?: (option: TimelineOption | null) => void;
-  seedVarietyId?: number | null;
 }) {
   const t = useTranslations("stageTimelines");
   const [search, setSearch] = useState({ keyword: "", page: 1, attempt: 0 });
@@ -74,16 +72,7 @@ export default function TimelineRelationSelect({
   const [selected, setSelected] = useState(initialSelection);
   const current = result.key === key ? result : undefined;
   const loading = !current;
-  // The Seeds API can filter by crop, but has no variety-or-generic filter.
-  // Keep its paginated results and show the compatible choices on each page.
-  const options =
-    kind === "seed" && seedVarietyId !== null
-      ? (current?.page?.options ?? []).filter(
-          (option) =>
-            option.seed?.crop_variety_id === null ||
-            option.seed?.crop_variety_id === seedVarietyId,
-        )
-      : (current?.page?.options ?? []);
+  const options = current?.page?.options ?? [];
   const selection =
     options.find((option) => String(option.id) === value) ??
     (selected && String(selected.id) === value ? selected : null) ??

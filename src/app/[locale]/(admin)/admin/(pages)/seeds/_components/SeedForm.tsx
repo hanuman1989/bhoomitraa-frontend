@@ -58,7 +58,6 @@ export default function SeedForm({
       crop_variety_id: initialSeed?.crop_variety_id
         ? String(initialSeed.crop_variety_id)
         : "",
-      slug: initialSeed?.slug ?? "",
       producer_name: initialSeed?.producer_name ?? "",
       brand_name: initialSeed?.brand_name ?? "",
       material_type: initialSeed?.material_type ?? "seed",
@@ -125,7 +124,6 @@ export default function SeedForm({
         crop_variety_id: values.crop_variety_id
           ? Number(values.crop_variety_id)
           : null,
-        slug: values.slug,
         producer_name: values.producer_name || null,
         brand_name: values.brand_name || null,
         material_type: values.material_type,
@@ -163,7 +161,6 @@ export default function SeedForm({
             .filter((image) => !retain.includes(image.id))
             .map((image) => image.id) ?? [],
         image_order: values.gallery.map((item) => item.token),
-        alt_texts: {},
       };
       const result = await saveSeed(initialSeed?.id ?? null, input, uploads);
       if (!result.success || !result.data) {
@@ -171,7 +168,7 @@ export default function SeedForm({
         setFailure(message);
         for (const [key, messages] of Object.entries(result.errors ?? {})) {
           const field =
-            /^(images|image_order|retain_image_ids|remove_image_ids|alt_texts)(\.|$)/.test(
+            /^(images|image_order|retain_image_ids|remove_image_ids)(\.|$)/.test(
               key,
             )
               ? "gallery"
@@ -280,26 +277,6 @@ export default function SeedForm({
                 />
               )}
             />
-            <div>
-              <Label htmlFor="seed-slug">{t("fields.slug")} *</Label>
-              <Input
-                id="seed-slug"
-                {...register("slug", {
-                  required: t("validation.required"),
-                  maxLength: {
-                    value: 220,
-                    message: t("validation.max", { count: 220 }),
-                  },
-                  pattern: {
-                    value: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-                    message: t("validation.slug"),
-                  },
-                })}
-                error={!!errors.slug}
-                aria-describedby="seed-slug-error"
-              />
-              {error("slug")}
-            </div>
             <div>
               <Label htmlFor="seed-producer_name">
                 {t("fields.producer_name")}

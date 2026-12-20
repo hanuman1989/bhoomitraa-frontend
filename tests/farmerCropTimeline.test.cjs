@@ -2391,7 +2391,6 @@ const cropDetailsPart = (name) =>
     "next-intl": { useTranslations: translate },
     "@/icons": new Proxy({}, { get: (_, icon) => icon }),
     "../../../crops/_components/CropUi": { CropImage: "CropImage" },
-    "./CropDetailsSeed": "CropDetailsSeed",
     "./CropDetailsHero": "CropDetailsHero",
     "./CropDetailsDates": "CropDetailsDates",
     "./CropDetailsProgress": "CropDetailsProgress",
@@ -2408,7 +2407,6 @@ test("the shared Crop Details content shows API labels in design order, Not avai
       .map((node) => node.type),
     [
       "CropDetailsHero",
-      "CropDetailsSeed",
       "CropDetailsDates",
       "CropDetailsProgress",
       "CropDetailsFacts",

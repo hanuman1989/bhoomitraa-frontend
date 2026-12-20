@@ -43,7 +43,6 @@ function load(file, deps = {}, globals = {}) {
 const input = {
   crop_id: 3,
   crop_variety_id: null,
-  slug: "seed-a",
   producer_name: null,
   brand_name: null,
   material_type: "seed",
@@ -60,8 +59,8 @@ const input = {
   retain_image_ids: [11],
   remove_image_ids: [12],
   image_order: ["id:11"],
-  alt_texts: { "id:11": "Front" },
 };
+const { ApiError } = load("src/lib/api/ApiError.ts");
 function harness(
   response = { status: true, data: { id: 42, images: [] }, message: "Saved" },
   authenticated = true,
@@ -73,6 +72,7 @@ function harness(
     "@/lib/api/request": {
       apiRequest: async (path, options) => {
         calls.push({ path, options });
+        if (response instanceof ApiError) throw response;
         return response;
       },
     },
@@ -92,6 +92,7 @@ function harness(
         message: error.message,
       }),
     },
+    "@/lib/api/ApiError": { ApiError },
     "@/lib/apis/admin/seeds": { seedsAPI: api },
     "@/i18n/languages": { languages },
   });
@@ -155,7 +156,8 @@ test("one authenticated seed save sends writable fields, all configured locales 
   assert.equal(data.get("is_active"), "1");
   assert.deepEqual(data.getAll("image_order[]"), ["new:newfile", "id:11"]);
   assert.deepEqual(data.getAll("remove_image_ids[]"), ["12"]);
-  assert.equal(data.get("alt_texts[id:11]"), "Front");
+  assert.equal(data.get("slug"), null);
+  assert.equal(data.get("alt_texts[id:11]"), null);
   assert.ok(data.get("images[newfile]") instanceof File);
   assert.equal(h.invalidations.length, 3);
 });
@@ -383,11 +385,21 @@ test("the seed form follows the language catalog, validates limits and clears in
     false,
   );
 });
+test("deleting an active seed shows the deactivate-first message instead of the generic Conflict", async () => {
+  const conflict = harness(new ApiError("Conflict.", 409));
+  const result = await conflict.actions.deleteSeed(42);
+  assert.equal(result.success, false);
+  assert.equal(result.message, "deactivateFirst");
+  assert.equal(conflict.invalidations.length, 0);
+  const other = harness(new ApiError("Server error", 500));
+  assert.equal((await other.actions.deleteSeed(42)).message, "Server error");
+  const deleted = harness({ status: true, message: "Deleted" });
+  assert.equal((await deleted.actions.deleteSeed(42)).success, true);
+});
 test("seed form submission includes an extra configured language and maps field/image errors without losing draft files", async () => {
   const h = formHarness();
   let tree = h.render();
   h.set("crop_id", "3");
-  h.set("slug", "new-seed");
   h.set("translations.en.name", "Seed");
   h.set("translations.ar.name", "Arabic");
   h.set("gallery", [
@@ -444,7 +456,6 @@ test("shared gallery validates files, reorders drafts and confirms existing-imag
         image: {
           id: 11,
           image_url: "/saved.png",
-          alt_text: null,
           sort_order: 1,
         },
       },

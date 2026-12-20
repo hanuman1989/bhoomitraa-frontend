@@ -2,6 +2,7 @@
 import { Link } from "@/i18n/navigation";
 import ImagePreview from "@/components/common/ImagePreview";
 import Badge from "@/components/admin/ui/badge/Badge";
+import CalculatorReadinessChip from "@/components/admin/common/CalculatorReadinessChip";
 import UrlPagination from "@/components/admin/common/UrlPagination";
 import {
   Table,
@@ -50,6 +51,7 @@ export default function SeedsList({
                 "brandProducer",
                 "thousand_unit_weight_g",
                 "is_active",
+                "calculator",
                 "sort_order",
                 "updated_at",
                 "actions",
@@ -67,7 +69,7 @@ export default function SeedsList({
                   {seed.primary_image ? (
                     <ImagePreview
                       src={seed.primary_image.image_url}
-                      alt={seed.primary_image.alt_text ?? seed.name ?? ""}
+                      alt={seed.name ?? ""}
                       width={52}
                       height={52}
                       className="rounded-lg object-cover"
@@ -76,7 +78,9 @@ export default function SeedsList({
                     t("notAvailable")
                   )}
                 </TableCell>
-                <TableCell className={cell}>{seed.name ?? seed.slug}</TableCell>
+                <TableCell className={cell}>
+                  {seed.name ?? t("recordId", { id: seed.id })}
+                </TableCell>
                 <TableCell className={cell}>
                   {seed.crop_name ?? t("notAvailable")}
                   <p className="text-xs text-gray-500">
@@ -97,6 +101,9 @@ export default function SeedsList({
                   <Badge color={seed.is_active ? "success" : "light"}>
                     {t(seed.is_active ? "active" : "inactive")}
                   </Badge>
+                </TableCell>
+                <TableCell className={cell}>
+                  <CalculatorReadinessChip readiness={seed} />
                 </TableCell>
                 <TableCell className={cell}>{seed.sort_order}</TableCell>
                 <TableCell className={cell}>

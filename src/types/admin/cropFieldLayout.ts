@@ -1,4 +1,5 @@
 import type { ApiValidationErrors, PaginatedResponse } from "@/types/api";
+import type { CalculatorReadiness } from "@/types/admin/calculatorReadiness";
 
 export interface FieldLayoutOption {
   value: string;
@@ -127,9 +128,14 @@ export interface CropFieldLayoutSections {
     fields: FieldLayoutConfigurationField[];
     density_preview:
       import("@/types/account/cropTimeline").FieldLayoutCalculation | null;
-  };
+  } & Partial<CalculatorReadiness>;
   translations: Record<string, SavedFieldLayoutTranslation>;
 }
+
+/** The admin preview: the 1-acre calculation plus the backend's readiness for that configuration. */
+export type FieldLayoutPreviewResult =
+  import("@/types/account/cropTimeline").FieldLayoutCalculation &
+    CalculatorReadiness;
 
 export interface CropFieldLayoutReview extends CropFieldLayoutSections {
   id: number;
@@ -137,7 +143,11 @@ export interface CropFieldLayoutReview extends CropFieldLayoutSections {
 }
 
 export interface CropFieldLayoutListItem
-  extends BasicFields, DisplayRelations, FieldLayoutConfigurationInput {
+  extends
+    BasicFields,
+    DisplayRelations,
+    FieldLayoutConfigurationInput,
+    CalculatorReadiness {
   id: number;
   title: string;
   configuration_version: number;
