@@ -6,6 +6,7 @@ import "server-only";
 import { apiRequest } from "@/lib/api/request";
 import type { ApiResponse, PaginatedResponse } from "@/types/api";
 import type { FarmCropPhoto } from "@/types/account/farmCropPhoto";
+import type { SoilReport } from "@/types/account/soilReport";
 import type {
   FarmCropLabour,
   FarmCropLabourInput,
@@ -30,16 +31,12 @@ import type {
   SoilAssessmentStepInput,
   SoilAssessmentTarget,
   SoilField,
-  SoilHealthReportTarget,
   SoilQuestionHistoryRow,
-  SoilReport,
-  SoilTestExtractionConfirmData,
-  SoilTestExtractionConfirmRequest,
-  SoilTestExtractionStart,
-  SoilTestExtractionState,
+  SoilTestDeleteData,
   SoilTestHistoryFilter,
+  SoilTestHistoryItem,
+  SoilTestOptions,
   SoilTestReportDetail,
-  SoilTestReportSummary,
   SoilTestResultsInput,
   SoilTestSaveData,
   SoilTestSmartAction,
@@ -64,8 +61,6 @@ const soilDraft = (target: SoilAssessmentTarget, draftId: number) =>
   `${soil(target)}/drafts/${draftId}`;
 const soilTest = (activityId: number) =>
   `/account/crop-activities/${activityId}/smart-actions/soil-test`;
-const soilHealthReport = (target: SoilHealthReportTarget) =>
-  `/account/${target.type === "farm" ? "farms" : "farm-crops"}/${target.id}/soil-health-report`;
 
 export const accountCropTimelineAPI = {
   photoImage: (photoId: number) =>
@@ -166,6 +161,12 @@ export const accountCropTimelineAPI = {
   cropDetails: (activityId: number) =>
     apiRequest<ApiResponse<CropDetailsSmartAction>>(
       `/account/crop-activities/${activityId}/smart-actions/crop-details`,
+      { audience: "web" },
+    ),
+  /** The crop's Soil Report, built live; 404 when the activity has no soil smart action. */
+  soilReport: (activityId: number) =>
+    apiRequest<ApiResponse<SoilReport>>(
+      `/account/crop-activities/${activityId}/soil-report`,
       { audience: "web" },
     ),
   sowingMethod: (activityId: number) =>
@@ -281,48 +282,15 @@ export const accountCropTimelineAPI = {
       `${soil(target)}/history/${assessmentId}`,
       { audience: "web" },
     ),
-  /** A saved assessment's soil report; 404 while it has none. */
-  soilReport: (target: SoilAssessmentTarget, assessmentId: number) =>
-    apiRequest<ApiResponse<SoilReport>>(
-      `${soil(target)}/history/${assessmentId}/report`,
-      { audience: "web" },
-    ),
-  /** Builds a missing report (201) or returns the existing one (200). */
-  generateSoilReport: (target: SoilAssessmentTarget, assessmentId: number) =>
-    apiRequest<ApiResponse<SoilReport>>(
-      `${soil(target)}/history/${assessmentId}/report`,
-      { method: "POST", audience: "web" },
-    ),
-  /**
-   * Update report: rebuilds the report from the same answers. A new version
-   * (201) or, when nothing changed, the current one (200); 429 over the limit.
-   */
-  regenerateSoilReport: (target: SoilAssessmentTarget, assessmentId: number) =>
-    apiRequest<ApiResponse<SoilReport>>(
-      `${soil(target)}/history/${assessmentId}/report/regenerate`,
-      { method: "POST", audience: "web" },
-    ),
-  /**
-   * A crop's or farm's current soil health report: the saved report of its
-   * own latest assessment, or one built now (`live`). Never 404 for an owned
-   * crop or farm.
-   */
-  soilHealthReport: (target: SoilHealthReportTarget) =>
-    apiRequest<ApiResponse<SoilReport>>(soilHealthReport(target), {
-      audience: "web",
-    }),
-  /**
-   * Update report on the current report: a new saved version (201), or the
-   * same report when nothing changed or it is live (200); 429 over the limit.
-   */
-  updateSoilHealthReport: (target: SoilHealthReportTarget) =>
-    apiRequest<ApiResponse<SoilReport>>(soilHealthReport(target), {
-      method: "POST",
-      audience: "web",
-    }),
   soilTest: (activityId: number) =>
     apiRequest<ApiResponse<SoilTestSmartAction>>(soilTest(activityId), {
       audience: "web",
+    }),
+  /** The parameters with their units, bases and methods; without a state, the All India ones. */
+  soilTestOptions: (stateId: number | null) =>
+    apiRequest<ApiResponse<SoilTestOptions>>("/account/soil-test/options", {
+      audience: "web",
+      params: { state_id: stateId ?? undefined },
     }),
   /** A new report (multipart `files[]` and/or `results`); the key makes a repeat save once. */
   createSoilTest: (
@@ -338,9 +306,22 @@ export const accountCropTimelineAPI = {
     activityId: number,
     params: { filter: SoilTestHistoryFilter; page: number },
   ) =>
-    apiRequest<PaginatedResponse<SoilTestReportSummary>>(
+    apiRequest<PaginatedResponse<SoilTestHistoryItem>>(
       `${soilTest(activityId)}/history`,
       { audience: "web", params },
+    ),
+  /**
+   * Deletes a report completely. A DELETE carries no body, so the version and
+   * the history filter go in the query; page 1 of that filter comes back.
+   */
+  deleteSoilTest: (
+    activityId: number,
+    reportId: number,
+    params: { expected_updated_at: string; filter: SoilTestHistoryFilter },
+  ) =>
+    apiRequest<ApiResponse<SoilTestDeleteData>>(
+      `${soilTest(activityId)}/reports/${reportId}`,
+      { audience: "web", method: "DELETE", params },
     ),
   soilTestReport: (activityId: number, reportId: number) =>
     apiRequest<ApiResponse<SoilTestReportDetail>>(
@@ -366,27 +347,11 @@ export const accountCropTimelineAPI = {
       `${soilTest(activityId)}/reports/${reportId}/files`,
       { audience: "web", method: "POST", data, idempotencyKey },
     ),
-  /** The reading of a report, for polling; reading it never starts work. */
-  soilTestExtraction: (activityId: number, reportId: number) =>
-    apiRequest<ApiResponse<SoilTestExtractionState>>(
+  /** Reads the report's file (Tesseract, up to 90 s on the backend) and returns the report. */
+  readSoilTestReport: (activityId: number, reportId: number) =>
+    apiRequest<ApiResponse<SoilTestReportDetail>>(
       `${soilTest(activityId)}/reports/${reportId}/extraction`,
-      { audience: "web" },
-    ),
-  /** Reads a saved report on request, or tries again after a failure (202). */
-  startSoilTestExtraction: (activityId: number, reportId: number) =>
-    apiRequest<ApiResponse<SoilTestExtractionStart>>(
-      `${soilTest(activityId)}/reports/${reportId}/extraction`,
-      { audience: "web", method: "POST" },
-    ),
-  /** Verify & Save: the checked values become the report's results. */
-  confirmSoilTestExtraction: (
-    activityId: number,
-    reportId: number,
-    data: SoilTestExtractionConfirmRequest,
-  ) =>
-    apiRequest<ApiResponse<SoilTestExtractionConfirmData>>(
-      `${soilTest(activityId)}/reports/${reportId}/extraction/confirm`,
-      { audience: "web", method: "POST", data },
+      { audience: "web", method: "POST", timeoutMs: 100_000 },
     ),
   /** A private report file, streamed for the authenticated file route. */
   soilTestFile: (activityId: number, reportId: number, fileId: string) =>

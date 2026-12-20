@@ -79,7 +79,7 @@ const nutrients = [
     content_unit_code: "percent_ww",
   },
 ];
-// The nutrient options as GET /admin/fertilizer-recommendations/options returns them:
+// The nutrient options as GET /admin/nutrients/options returns them:
 // codes in the backend's code order, with the group order given separately.
 const nutrientGroupOf = {
   N: "primary",
@@ -108,6 +108,22 @@ const nutrientOptions = {
   nutrient_groups: ["primary", "secondary", "micronutrient", "organic"].map(
     (value) => ({ value, label: `${value} heading` }),
   ),
+  content_units: [
+    { value: "percent_ww", label: "% w/w" },
+    { value: "percent_wv", label: "% w/v" },
+    { value: "g_per_l", label: "g/L" },
+  ],
+};
+// The same response with the real P2O5 label and a unit only the API knows.
+const apiOnlyOptions = {
+  ...nutrientOptions,
+  nutrient_codes: nutrientOptions.nutrient_codes.map((option) =>
+    option.value === "P2O5" ? { ...option, label: "Phosphate (P₂O₅)" } : option,
+  ),
+  content_units: [
+    { value: "g_per_kg", label: "g/kg" },
+    ...nutrientOptions.content_units,
+  ],
 };
 const fertilizer = {
   ...basic,
@@ -927,6 +943,98 @@ test("nutrient dropdown lists backend nutrients under unselectable group heading
     content_unit_code: "percent_ww",
   });
 });
+test("composition takes its content units and nutrient labels from the API options", () => {
+  const h = stepHarness("Step2NutrientComposition.tsx");
+  const options = (name, nutrientOptions) =>
+    findAll(
+      findAll(
+        h.render({ nutrientOptions }),
+        (e) => e.type === "select" && e.props.name === name,
+      )[0],
+      (e) => e.type === "option",
+    ).map((o) => [o.props.value, o.props.children]);
+  assert.deepEqual(options("nutrients.0.content_unit_code", apiOnlyOptions), [
+    ["", "composition.selectUnit"],
+    ["g_per_kg", "g/kg"],
+    ["percent_ww", "% w/w"],
+    ["percent_wv", "% w/v"],
+    ["g_per_l", "g/L"],
+  ]);
+  assert.equal(
+    h.rules["nutrients.0.content_unit_code"].validate("g_per_kg"),
+    true,
+  );
+  assert.deepEqual(
+    options("nutrients.0.nutrient_code", apiOnlyOptions).find(
+      ([value]) => value === "P2O5",
+    ),
+    ["P2O5", "Phosphate (P₂O₅)"],
+  );
+  // The preview badge uses the same unit label.
+  assert.ok(
+    findAll(h.render(), (e) => e.type === "badge")[0].props.children.includes(
+      '"unit":"% w/w"',
+    ),
+  );
+});
+test("a new nutrient row defaults to percent_ww, or to the first API unit without it", () => {
+  for (const [options, expected] of [
+    [apiOnlyOptions, "percent_ww"],
+    [
+      {
+        ...apiOnlyOptions,
+        content_units: apiOnlyOptions.content_units.filter(
+          (unit) => unit.value !== "percent_ww",
+        ),
+      },
+      "g_per_kg",
+    ],
+  ]) {
+    const h = stepHarness("Step2NutrientComposition.tsx");
+    findAll(
+      h.render({ nutrientOptions: options }),
+      (e) =>
+        e.type === "button" && e.props.children?.includes?.("composition.add"),
+    )[0].props.onClick();
+    assert.equal(h.values().nutrients.at(-1).content_unit_code, expected);
+  }
+});
+test("a saved row with an unlisted nutrient or unit keeps showing its code but cannot be saved", () => {
+  const h = stepHarness("Step2NutrientComposition.tsx", {
+    ...fertilizer,
+    nutrients: [
+      { ...nutrients[0], nutrient_code: "Si", content_unit_code: "old_unit" },
+    ],
+  });
+  for (const [field, code] of [
+    ["nutrient_code", "Si"],
+    ["content_unit_code", "old_unit"],
+  ]) {
+    const select = findAll(
+      h.render(),
+      (e) => e.type === "select" && e.props.name === `nutrients.0.${field}`,
+    )[0];
+    const unlisted = findAll(
+      select,
+      (e) => e.type === "option" && e.props.value === code,
+    );
+    assert.equal(unlisted.length, 1);
+    assert.equal(unlisted[0].props.children, code);
+  }
+  assert.ok(
+    findAll(h.render(), (e) => e.type === "badge")[0].props.children.includes(
+      '"unit":"old_unit"',
+    ),
+  );
+  assert.equal(
+    h.rules["nutrients.0.nutrient_code"].validate.supported("Si"),
+    "validation.selection",
+  );
+  assert.equal(
+    h.rules["nutrients.0.content_unit_code"].validate("old_unit"),
+    "validation.selection",
+  );
+});
 test("shared translation step handles configured RTL languages, usage fields, legacy preservation and server errors", async () => {
   const file =
     "src/app/[locale]/(admin)/admin/(pages)/fertilizers/_components/Step3Translations.tsx";
@@ -1038,6 +1146,7 @@ test("review shows a neutral placeholder for a missing source without blocking f
       ready_to_finalize: true,
       readiness_errors: {},
     },
+    nutrientOptions,
     busy: false,
     canReview: true,
     viewOnly: false,
@@ -1258,6 +1367,7 @@ test("review uses saved counts and readiness, supports all four edit targets and
         ready_to_finalize: true,
         readiness_errors: {},
       },
+      nutrientOptions,
       busy: false,
       canReview: true,
       viewOnly: false,
@@ -1297,7 +1407,45 @@ test("review uses saved counts and readiness, supports all four edit targets and
   fixes.forEach((b) => b.props.onClick());
   assert.deepEqual(edits.slice(4), [2, 3, 4]);
 });
-test("editor loads one saved product, nutrient options only for composition, unrestricted sources only for media, and enforces saved progress", async () => {
+test("review and view page show API nutrient and unit labels, or the code when it is not listed", () => {
+  const Review = load(root + "Step5ReviewSave.tsx", ui).default;
+  const record = {
+    ...fertilizer,
+    nutrients: [
+      { ...nutrients[0], nutrient_code: "P2O5" },
+      {
+        ...nutrients[1],
+        nutrient_code: "Si",
+        content_unit_code: "old_unit",
+      },
+    ],
+  };
+  for (const [step, viewOnly] of [
+    [5, false],
+    [4, true],
+  ]) {
+    // The wizard hands its options to the review, also in view-only mode.
+    const review = findAll(
+      wizardHarness(record, step, []).render({
+        nutrientOptions: apiOnlyOptions,
+        viewOnly,
+      }),
+      (e) => e.type === "review",
+    )[0];
+    assert.equal(review.props.viewOnly, viewOnly);
+    const texts = findAll(Review(review.props), (e) => e.type === "p").map(
+      (e) => e.props.children,
+    );
+    assert.ok(texts.includes("Phosphate (P₂O₅)"));
+    assert.ok(texts.includes("Si"));
+    const values = texts.filter((text) =>
+      String(text).startsWith("composition.valueLabel"),
+    );
+    assert.ok(values[0].includes('"unit":"% w/w"'));
+    assert.ok(values[1].includes('"unit":"old_unit"'));
+  }
+});
+test("editor loads one saved product, nutrient options only for composition, review and view, unrestricted sources only for media, and enforces saved progress", async () => {
   const calls = [];
   let record = { ...fertilizer, completed_step: 4 };
   let optionsResponse = { status: true, data: nutrientOptions };
@@ -1329,11 +1477,7 @@ test("editor loads one saved product, nutrient options only for composition, unr
           calls.push(["review", id]);
           return { status: true, data: record };
         },
-      },
-    },
-    "@/lib/apis/admin/fertilizerRecommendations": {
-      fertilizerRecommendationsAPI: {
-        options: async () => {
+        nutrientOptions: async () => {
           calls.push(["nutrientOptions"]);
           return optionsResponse;
         },
@@ -1356,8 +1500,19 @@ test("editor loads one saved product, nutrient options only for composition, unr
     "./FertilizerForm": { __esModule: true, default: "wizard" },
     "./FertilizerHeader": { __esModule: true, default: "header" },
   }).default;
-  await Editor({ id: "42", step: "5" });
-  assert.deepEqual(calls, [["review", 42]]);
+  const review = await Editor({ id: "42", step: "5" });
+  assert.deepEqual(calls, [["review", 42], ["nutrientOptions"]]);
+  assert.deepEqual(
+    clone(findAll(review, (e) => e.type === "wizard")[0].props.nutrientOptions),
+    nutrientOptions,
+  );
+  calls.length = 0;
+  const view = await Editor({ id: "42", step: "4", viewOnly: true });
+  assert.deepEqual(calls, [["show", 42], ["nutrientOptions"]]);
+  assert.deepEqual(
+    clone(findAll(view, (e) => e.type === "wizard")[0].props.nutrientOptions),
+    nutrientOptions,
+  );
   calls.length = 0;
   await Editor({ id: "42", step: "4" });
   assert.deepEqual(calls, [
@@ -1381,10 +1536,15 @@ test("editor loads one saved product, nutrient options only for composition, unr
   calls.length = 0;
   await Editor({ id: "42", step: "3" });
   assert.deepEqual(calls, [["show", 42]]);
-  // An options response without its groups is a load failure, not an empty dropdown.
-  optionsResponse = { status: true, data: { nutrient_codes: [] } };
-  const failed = await Editor({ id: "42", step: "2" });
-  assert.equal(failed.props.role, "alert");
+  // An options response without its groups or units is a load failure, not an empty dropdown.
+  for (const data of [
+    { nutrient_codes: [] },
+    { ...nutrientOptions, content_units: undefined },
+  ]) {
+    optionsResponse = { status: true, data };
+    const failed = await Editor({ id: "42", step: "2" });
+    assert.equal(failed.props.role, "alert");
+  }
   calls.length = 0;
   record = { ...fertilizer, completed_step: 1 };
   await assert.rejects(Editor({ id: "42", step: "5" }), /REDIRECT/);
@@ -1474,6 +1634,7 @@ test("listing has ten columns, backend names, primary thumbnails, nutrient units
       ],
       pagination,
     },
+    contentUnits: nutrientOptions.content_units,
     filtered: false,
     canReview: false,
   });
@@ -1483,7 +1644,14 @@ test("listing has ten columns, backend names, primary thumbnails, nutrient units
   );
   assert.equal(rows[0].props.children.length, 10);
   assert.ok(JSON.stringify(tree).includes("यूरिया"));
-  assert.ok(JSON.stringify(tree).includes("percent_ww"));
+  const nutrientBadge = (element) =>
+    findAll(
+      element,
+      (e) =>
+        e.type === "badge" &&
+        String(e.props.children).startsWith("composition.valueLabel"),
+    )[0].props.children;
+  assert.ok(nutrientBadge(tree).includes('"unit":"% w/w"'));
   assert.ok(JSON.stringify(tree).includes("setup.draft"));
   assert.ok(JSON.stringify(tree).includes("active"));
   assert.equal(
@@ -1494,10 +1662,104 @@ test("listing has ten columns, backend names, primary thumbnails, nutrient units
     JSON.stringify(
       List({
         result: { data: [], pagination },
+        contentUnits: [],
         filtered: true,
         canReview: false,
       }),
     ).includes("emptyFiltered"),
+  );
+});
+test("list page loads its unit labels beside the list and shows unit codes when only the options fail", async () => {
+  const flow = Object.assign(Error("REDIRECT"), { controlFlow: true });
+  const list = { status: true, data: [fertilizer], pagination };
+  const List = load(root + "FertilizersList.tsx", {
+    ...ui,
+    "@/components/admin/common/UrlPagination": "pagination",
+    "@/components/admin/ui/table": {
+      Table: "table",
+      TableHeader: "thead",
+      TableBody: "tbody",
+      TableRow: "tr",
+      TableCell: "td",
+    },
+    "./FertilizerRowActions": "actions",
+  }).default;
+  const rethrow = (error) => {
+    if (error.controlFlow) throw error;
+  };
+  async function page(options, listResponse = async () => list) {
+    const started = [];
+    const Content = load(root + "FertilizersContent.tsx", {
+      "next-intl/server": {
+        getTranslations: async () => (key) => key,
+        getLocale: async () => "en",
+      },
+      "next/navigation": { unstable_rethrow: rethrow },
+      "@/i18n/navigation": { redirect() {} },
+      "@/lib/auth/dal": { requireAdmin: async () => ({ is_super_user: true }) },
+      "@/lib/apis/admin/fertilizers": {
+        fertilizersAPI: {
+          list: async () => {
+            started.push("list");
+            // The options request has started before the list answers.
+            await new Promise((resolve) => setImmediate(resolve));
+            assert.deepEqual(started, ["list", "options"]);
+            return listResponse();
+          },
+          nutrientOptions: async () => {
+            started.push("options");
+            return options();
+          },
+        },
+      },
+      "@/lib/api/ApiError": { ApiError },
+      "@/lib/api/handleActionError": {
+        handleActionError: async (error) => {
+          rethrow(error);
+          return { message: "Failed" };
+        },
+      },
+      "@/types/admin/fertilizer": domain,
+      "./FertilizersFilters": { __esModule: true, default: "filters" },
+      "./FertilizersList": { __esModule: true, default: "list" },
+    }).default;
+    return Content({ searchParams: Promise.resolve({}) });
+  }
+  const badge = (tree) =>
+    findAll(
+      List(findAll(tree, (e) => e.type === "list")[0].props),
+      (e) =>
+        e.type === "badge" &&
+        String(e.props.children).startsWith("composition.valueLabel"),
+    )[0].props.children;
+  const loaded = await page(async () => ({
+    status: true,
+    data: nutrientOptions,
+  }));
+  assert.ok(badge(loaded).includes('"unit":"% w/w"'));
+  for (const options of [
+    async () => {
+      throw new ApiError("Unavailable", 503);
+    },
+    async () => ({ status: true, data: { nutrient_codes: [] } }),
+  ]) {
+    const tree = await page(options);
+    assert.equal(findAll(tree, (e) => e.props?.role === "alert").length, 0);
+    assert.ok(badge(tree).includes('"unit":"percent_ww"'));
+  }
+  // A failed list is still the list's load error, and Next.js control flow is not swallowed.
+  const failed = await page(
+    async () => ({ status: true, data: nutrientOptions }),
+    async () => {
+      throw new ApiError("Unavailable", 503);
+    },
+  );
+  assert.equal(findAll(failed, (e) => e.props?.role === "alert").length, 1);
+  await assert.rejects(
+    page(async () => {
+      throw flow;
+    }),
+    /REDIRECT/,
   );
 });
 test("English/Hindi fertilizer messages compile, match interpolations and cover all approved options", () => {
@@ -1532,10 +1794,11 @@ test("English/Hindi fertilizer messages compile, match interpolations and cover 
   }
   for (const key of domain.fertilizerTypes)
     assert.ok(en.types[key] && hi.types[key]);
-  for (const key of Object.keys(nutrientGroupOf))
-    assert.ok(en.nutrients[key] && hi.nutrients[key]);
-  assert.equal(en.nutrients.P2O5, "Phosphate (P₂O₅)");
-  assert.equal(hi.nutrients.K2O, "पोटाश (K₂O)");
+  // Nutrient and content unit labels come from the API, so no local copy remains.
+  for (const messages of [en, hi]) {
+    assert.equal(messages.nutrients, undefined);
+    assert.equal(messages.contentUnits, undefined);
+  }
   assert.equal(en.notSpecified, "Not specified");
   assert.equal(hi.notSpecified, "निर्दिष्ट नहीं");
   assert.doesNotMatch(en.media.sourceHelp, /verified|active/i);

@@ -181,6 +181,7 @@ function timeline(overrides = {}) {
       variety: "DBW 370",
       season: "Rabi",
       farm: "Mall 9 Bigha",
+      state_id: 12,
       area_label: "1.361 Acre",
       location: "Jaipur",
       sowing_date: "2026-11-01",
@@ -315,7 +316,6 @@ function timelineHarness(data, actionResponses = {}, globals = {}) {
     "TimelineSummary",
     "TimelineCalendarList",
     "TimelineEmptyState",
-    "TimelineGeneratingLoader",
     "AddNoteDialog",
     "AddExpenseDialog",
     "RescheduleDialog",
@@ -323,10 +323,14 @@ function timelineHarness(data, actionResponses = {}, globals = {}) {
     "TimelineScrollButtons",
   ])
     deps[`./${name}`] = name;
+  deps["@/components/common/LogoScanLoader"] = "LogoScanLoader";
   deps["./activity-configuration/AddExpenseDialog"] = "AddExpenseDialog";
   deps["./activity-configuration/AddLabourDialog"] = "AddLabourDialog";
   deps["./activity-configuration/AddPhotoDialog"] = "AddPhotoDialog";
   deps["./smart-actions/SmartActionDialog"] = "SmartActionDialog";
+  deps["./smart-actions/smartActionDialogs"] = {
+    SOIL_REPORT_KEY: "soil_report",
+  };
   const Component = load(feature + "CropTimeline.tsx", deps, {
     requestAnimationFrame: () => 0,
     cancelAnimationFrame: () => {},
@@ -485,7 +489,7 @@ function photoGalleryHarness(photos, locale = "en") {
   const messages = require(`../src/messages/${locale}.json`);
   const translate = (namespace) =>
     createTranslator({ locale, messages, namespace });
-  const module = load(
+  const loaded = load(
     feature + "activity-configuration/ActivityPhotos.tsx",
     {
       react: runtime.react,
@@ -505,9 +509,9 @@ function photoGalleryHarness(photos, locale = "en") {
   return {
     runtime,
     requests,
-    ImageComponent: module.PhotoImage,
+    ImageComponent: loaded.PhotoImage,
     render: (extra = {}) =>
-      runtime.render(module.default, {
+      runtime.render(loaded.default, {
         photos,
         status: "completed",
         disabled: false,
@@ -1271,7 +1275,7 @@ test("the dialog and the page render the same CropTimeline component", async () 
     "../../crops/_components/CropUi": { CropNotice: "CropNotice" },
     "./CropTimeline": "CropTimeline",
     "./CropTimelineSkeleton": "CropTimelineSkeleton",
-    "./TimelineGeneratingLoader": "TimelineGeneratingLoader",
+    "@/components/common/LogoScanLoader": "LogoScanLoader",
   }).default;
   const props = { id: 41, onClose: () => {} };
   runtime.render(Dialog, props);
@@ -1308,15 +1312,21 @@ test("the dialog and the page render the same CropTimeline component", async () 
     "../../crops/_components/CropUi": { CropNotice: "CropNotice" },
     "./CropTimeline": "CropTimeline",
     "./CropTimelineSkeleton": "CropTimelineSkeleton",
-    "./TimelineGeneratingLoader": "TimelineGeneratingLoader",
+    "@/components/common/LogoScanLoader": "LogoScanLoader",
   }).default;
   const generateProps = { id: 41, generate: true, onClose: () => {} };
-  assert.ok(
-    find(failing.render(Generating, generateProps), "TimelineGeneratingLoader"),
+  // The global loader, with the timeline's own generating text.
+  const loader = find(
+    failing.render(Generating, generateProps),
+    "LogoScanLoader",
+  );
+  assert.deepEqual(
+    [loader.props.title, loader.props.description],
+    ["generating.title", "generating.description"],
   );
   await tick();
   const failed = failing.render(Generating, generateProps);
-  assert.equal(find(failed, "TimelineGeneratingLoader"), undefined);
+  assert.equal(find(failed, "LogoScanLoader"), undefined);
   assert.equal(find(failed, "CropTimeline"), undefined);
   assert.ok(find(failed, "CropNotice"));
   assert.ok(
@@ -1563,6 +1573,7 @@ const cropDetailsAction = {
   description: "Crop, variety and dates",
   icon: "SproutIcon",
   tone: "green",
+  used: false,
   used_at_label: null,
 };
 
@@ -1626,36 +1637,47 @@ test("Edit Crop from a smart action opens the crop wizard over the timeline and 
   assert.deepEqual(clone(failing.notices), [["error", "Offline"]]);
 });
 
-/** The timeline's soil_report_summary: the latest assessment's report. */
+/** The activity's soil_report_summary, as the timeline sends it. */
 function reportSummary(overrides = {}) {
   return {
     ...JSON.parse(
       fs.readFileSync(
-        "docs/soil-report/v4/examples/summary-combined.json",
+        "docs/soil-report/v5/examples/timeline_activity.json",
         "utf8",
       ),
-    ),
-    assessment_id: 31,
-    report_id: 7,
-    report_route: { crop_cycle_id: 41, farm_id: 3 },
+    ).soil_report_summary,
     ...overrides,
   };
 }
-const soilAssessmentAction = (summary) => ({
+/**
+ * An activity with neither a completed assessment nor confirmed results: the
+ * API sends no soil_report_summary (basis none has no card).
+ */
+const activityWithoutReport = () =>
+  JSON.parse(
+    fs.readFileSync(
+      "docs/soil-report/v5/examples/timeline_activity_none.json",
+      "utf8",
+    ),
+  );
+const soilAssessmentAction = () => ({
   key: "soil_assessment",
   label: "Soil Assessment",
   description: "Six questions",
   icon: "ShovelIcon",
   tone: "amber",
   required: true,
+  used: true,
   used_at_label: "25 Nov",
-  soil_report_summary: summary,
 });
-
-test("the soil report card sits under the Smart Action tiles, once, from Soil Assessment or Soil Test; See full report and Create report", () => {
-  const opened = [];
-  const reports = [];
-  const Panel = load(feature + "ActivitySmartActions.tsx", {
+const soilTestAction = () => ({
+  ...soilAssessmentAction(),
+  key: "soil_test",
+  label: "Soil Test",
+});
+const reportAction = (label) => ({ key: "soil_report", label });
+function loadPanel(opened = []) {
+  return load(feature + "ActivitySmartActions.tsx", {
     "next-intl": { useTranslations: translate },
     "@/icons": new Proxy({}, { get: (_, icon) => icon }),
     "./TimelineActions": {
@@ -1663,35 +1685,29 @@ test("the soil report card sits under the Smart Action tiles, once, from Soil As
         isPanelOpen: () => true,
         togglePanel() {},
         smartAction: (...args) => opened.push(args),
-        soilReport: (target, cropCycleId) =>
-          reports.push([target.id, cropCycleId]),
       }),
     },
     "./ActivityAccordion": { AccordionChip: "AccordionChip" },
-    "./CategoryIcon": { IconTile: "IconTile" },
     "./SmartActionCard": "SmartActionCard",
+    "./smart-actions/smartActionDialogs": { soilReportAction: reportAction },
     "../../_components/smart-actions/soil-report/SoilReportSummaryCard":
       "SoilReportSummaryCard",
-  }).default;
-  const soilTest = (summary) => ({
-    ...soilAssessmentAction(summary),
-    key: "soil_test",
-    label: "Soil Test",
   });
+}
+
+test("the soil report card sits under the Smart Action tiles, once per activity, and its button opens the report", () => {
+  const opened = [];
+  const Panel = loadPanel(opened).default;
   const optionalAction = {
-    ...soilTest(undefined),
+    ...soilTestAction(),
     key: "market_prices",
     label: "Market Prices",
     required: false,
   };
   const summary = reportSummary();
-  // Both actions carry the same summary: one card.
   const item = activity(8, {
-    smart_actions: [
-      soilAssessmentAction(summary),
-      soilTest(summary),
-      optionalAction,
-    ],
+    smart_actions: [soilAssessmentAction(), soilTestAction(), optionalAction],
+    soil_report_summary: summary,
   });
   const tree = Panel({ activity: item });
   const grid = nodes(tree).find(
@@ -1709,109 +1725,62 @@ test("the soil report card sits under the Smart Action tiles, once, from Soil As
     [[8, "soil_assessment"]],
   );
   opened.length = 0;
+  // The card is last, across the whole grid, and appears once.
   assert.equal(children[2].props.className, "sm:col-span-2 xl:col-span-3");
   assert.equal(
     nodes(tree).filter((node) => node.type === "SoilReportSummaryCard").length,
     1,
   );
   const card = find(tree, "SoilReportSummaryCard");
-  assert.equal(card.props.variant, "full");
-  assert.equal(card.props.onHistory, undefined);
-  // See full report: the crop route of report_route.
-  card.props.onView();
-  assert.deepEqual(reports, [[8, 41]]);
-  card.props.onCreate();
+  assert.deepEqual(Object.keys(card.props).sort(), ["onOpen", "summary"]);
+  assert.equal(card.props.summary, summary);
+  // Its button opens the Soil Report for this activity.
+  card.props.onOpen();
   assert.deepEqual(
-    clone(opened.map(([target, smart, view]) => [target.id, smart.key, view])),
-    [
-      [
-        8,
-        "soil_assessment",
-        { screen: "report", assessmentId: 31, create: true },
-      ],
-    ],
+    opened.map(([target, smart]) => [target.id, clone(smart)]),
+    [[8, { key: "soil_report", label: "soilReport.title" }]],
   );
 
-  // Soil Test alone carries the summary: the same card; nothing to create there.
-  reports.length = 0;
-  const alone = find(
-    Panel({ activity: activity(8, { smart_actions: [soilTest(summary)] }) }),
-    "SoilReportSummaryCard",
-  );
-  assert.equal(alone.props.onCreate, undefined);
-  alone.props.onView();
-  assert.deepEqual(reports, [[8, 41]]);
-  // A live summary has no assessment to create a report for.
-  const liveCard = find(
-    Panel({
-      activity: activity(8, {
-        smart_actions: [
-          soilAssessmentAction(reportSummary({ assessment_id: null })),
-        ],
-      }),
-    }),
-    "SoilReportSummaryCard",
-  );
-  assert.equal(liveCard.props.onCreate, undefined);
-  // No summary on either action: no card.
+  // No summary on the activity: no card.
   assert.equal(
     find(
       Panel({
         activity: activity(8, {
-          smart_actions: [soilAssessmentAction(null), soilTest(undefined)],
+          smart_actions: [soilAssessmentAction(), soilTestAction()],
         }),
       }),
       "SoilReportSummaryCard",
     ),
     undefined,
   );
+  // No required action: no panel at all.
   assert.equal(
     Panel({
       activity: activity(8, {
         smart_actions: [
           optionalAction,
-          { ...soilAssessmentAction(summary), required: false },
+          { ...soilAssessmentAction(), required: false },
         ],
+        soil_report_summary: summary,
       }),
     }),
     null,
   );
-  assert.doesNotMatch(
-    fs.readFileSync(feature + "ActivitySmartActions.tsx", "utf8"),
-    /console\.log/,
-  );
+  const source = fs.readFileSync(feature + "ActivitySmartActions.tsx", "utf8");
+  assert.doesNotMatch(source, /console\.log/);
+  // The summary comes from the activity, not from a smart action.
+  assert.match(source, /const report = activity\.soil_report_summary;/);
+  assert.doesNotMatch(source, /action\.soil_report_summary/);
 });
 
-test("the soil report card shows only with soil evidence: none or no summary hides it, ready and missing show it", () => {
-  const opened = [];
-  const panelModule = load(feature + "ActivitySmartActions.tsx", {
-    "next-intl": { useTranslations: translate },
-    "@/icons": new Proxy({}, { get: (_, icon) => icon }),
-    "./TimelineActions": {
-      useTimelineActions: () => ({
-        isPanelOpen: () => true,
-        togglePanel() {},
-        smartAction: (...args) => opened.push(args),
-        soilReport() {},
-      }),
-    },
-    "./ActivityAccordion": { AccordionChip: "AccordionChip" },
-    "./SmartActionCard": "SmartActionCard",
-    "../../_components/smart-actions/soil-report/SoilReportSummaryCard":
-      "SoilReportSummaryCard",
-  });
+test("the soil report card shows only when the activity carries a summary; without one (basis none) only the tiles show", () => {
+  const panelModule = loadPanel();
   const Panel = panelModule.default;
-  const example = (name) =>
-    JSON.parse(
-      fs.readFileSync(`docs/soil-report/v4/examples/${name}.json`, "utf8"),
-    );
   const render = (summary) => {
     const tree = Panel({
       activity: activity(8, {
-        smart_actions: [
-          soilAssessmentAction(summary),
-          { ...soilAssessmentAction(summary), key: "soil_test" },
-        ],
+        smart_actions: [soilAssessmentAction(), soilTestAction()],
+        ...(summary === undefined ? {} : { soil_report_summary: summary }),
       }),
     });
     const grid = nodes(tree).find(
@@ -1819,49 +1788,38 @@ test("the soil report card shows only with soil evidence: none or no summary hid
     );
     return {
       card: find(tree, "SoilReportSummaryCard"),
-      // Only the two Smart Action tiles remain: no empty cell, heading or error.
       cells: [grid.props.children].flat(2).filter(Boolean),
     };
   };
-
   assert.equal(panelModule.shouldShowSoilReportSummary(null), false);
-  assert.equal(
-    panelModule.shouldShowSoilReportSummary(example("summary-none")),
-    false,
-  );
+  assert.equal(panelModule.shouldShowSoilReportSummary(undefined), false);
   assert.equal(panelModule.shouldShowSoilReportSummary(reportSummary()), true);
 
-  // status "none": no card, and the tiles stay as they are.
-  const none = render(example("summary-none"));
-  assert.equal(none.card, undefined);
+  // Basis none: the API's activity has no summary, so no card and no empty
+  // cell; the two Smart Action tiles still show.
+  const none = activityWithoutReport();
+  assert.equal("soil_report_summary" in none, false);
+  const tree = Panel({ activity: none });
+  assert.equal(find(tree, "SoilReportSummaryCard"), undefined);
+  const grid = nodes(tree).find(
+    (node) => node.props?.id === `activity-${none.id}-smart-actions`,
+  );
+  const tiles = [grid.props.children].flat(2).filter(Boolean);
   assert.deepEqual(
-    none.cells.map((cell) => [cell.type, cell.props.action.key]),
+    tiles.map((cell) => [cell.type, cell.props.action.key]),
     [
       ["SmartActionCard", "soil_assessment"],
       ["SmartActionCard", "soil_test"],
     ],
   );
-  // No summary at all: no card.
-  const empty = render(null);
+  // The same without a summary on any activity.
+  const empty = render(undefined);
   assert.equal(empty.card, undefined);
   assert.equal(empty.cells.length, 2);
-
-  // "ready": the full card.
-  const ready = render(reportSummary());
-  assert.equal(ready.cells.length, 3);
-  assert.equal(ready.card.props.variant, "full");
-  assert.equal(ready.card.props.summary.status, "ready");
-
-  // "missing": the card that offers Create report for the saved assessment.
-  const missing = render(
-    reportSummary({ status: "missing", counts: null, report_id: null }),
-  );
-  assert.equal(missing.card.props.variant, "full");
-  assert.equal(missing.card.props.summary.status, "missing");
-  missing.card.props.onCreate();
-  assert.deepEqual(clone(opened.map(([, smart, view]) => [smart.key, view])), [
-    ["soil_assessment", { screen: "report", assessmentId: 31, create: true }],
-  ]);
+  // "both": the same card.
+  const both = render(reportSummary());
+  assert.equal(both.cells.length, 3);
+  assert.equal(both.card.props.summary.basis, "both");
 });
 
 test("the report panel opens Soil Assessment on that view, and a report created there reloads the timeline", async () => {
@@ -1873,7 +1831,7 @@ test("the report panel opens Soil Assessment on that view, and a report created 
     }),
   });
   const target = timeline().sections[1].activities[0];
-  const action = soilAssessmentAction(reportSummary());
+  const action = soilAssessmentAction();
   find(h.render(), "Provider").props.value.smartAction(target, action, {
     screen: "history",
   });
@@ -1893,58 +1851,215 @@ test("the report panel opens Soil Assessment on that view, and a report created 
   assert.equal(dialog.props.initialView, undefined);
 });
 
-test("View updated report and See full report open the crop's current report in the first Soil Assessment, or on their own over the Soil Test", () => {
-  const soilTest = {
-    ...soilAssessmentAction(undefined),
-    key: "soil_test",
-    label: "Soil Test",
-  };
-  delete soilTest.soil_report_summary;
-  const assessment = soilAssessmentAction(null);
+test("from the Soil Report, Soil Test and Soil Assessment save in place and closing them returns to the report; other actions keep returnTo", () => {
   const data = timeline();
-  // Soil Test on the first activity, Soil Assessment only on a later one.
-  data.sections[0].activities[0].smart_actions = [soilTest];
-  data.sections[1].activities[1].smart_actions = [assessment];
+  const target = data.sections[0].activities[0];
+  target.smart_actions = [soilAssessmentAction(), soilTestAction()];
+  target.soil_report_summary = reportSummary();
   const h = timelineHarness(data);
-  find(h.render(), "Provider").props.value.smartAction(
-    data.sections[0].activities[0],
-    soilTest,
-  );
+  const report = reportAction("Soil report");
+  find(h.render(), "Provider").props.value.smartAction(target, report);
   let dialog = find(h.render(), "SmartActionDialog");
+  assert.equal(dialog.props.action.key, "soil_report");
+  assert.equal(dialog.props.activity.id, target.id);
+
+  // The report opens Soil Test through the timeline.
+  dialog.props.onOpenAction(target.id, "soil_test");
+  dialog = find(h.render(), "SmartActionDialog");
   assert.equal(dialog.props.action.key, "soil_test");
-  dialog.props.onViewSoilReport();
+  // A save applies the returned activity (with its new summary) and stays on Soil Test.
+  const saved = {
+    ...target,
+    soil_report_summary: reportSummary({ basis: "test" }),
+  };
+  dialog.props.onSaved({
+    activity: saved,
+    stats: data.stats,
+    current_stage_id: data.current_stage_id,
+    section: { key: data.sections[0].key, done_count: 0, total_count: 1 },
+  });
+  dialog = find(h.render(), "SmartActionDialog");
+  assert.equal(dialog.props.action.key, "soil_test");
+  assert.equal(
+    dialog.props.timeline.sections[0].activities[0].soil_report_summary.basis,
+    "test",
+  );
+  // Closing goes back to the report (a fresh dialog, which loads it again).
+  dialog.props.onClose();
+  dialog = find(h.render(), "SmartActionDialog");
+  assert.equal(dialog.props.action.key, "soil_report");
+
+  // The same for Soil Assessment.
+  dialog.props.onOpenAction(target.id, "soil_assessment");
   dialog = find(h.render(), "SmartActionDialog");
   assert.equal(dialog.props.action.key, "soil_assessment");
-  assert.equal(dialog.props.activity.id, 9);
-  assert.deepEqual(clone(dialog.props.initialView), { screen: "current" });
-  // See full report passes the summary's crop cycle.
-  find(h.render(), "Provider").props.value.soilReport(
-    data.sections[0].activities[0],
-    41,
+  dialog.props.onClose();
+  dialog = find(h.render(), "SmartActionDialog");
+  assert.equal(dialog.props.action.key, "soil_report");
+  // Closing the report closes everything.
+  dialog.props.onClose();
+  assert.equal(find(h.render(), "SmartActionDialog"), undefined);
+
+  // Another action opened by Soil Test returns only after a save there.
+  find(h.render(), "Provider").props.value.smartAction(
+    target,
+    soilTestAction(),
+  );
+  find(h.render(), "SmartActionDialog").props.onOpenAction(
+    target.id,
+    "soil_assessment",
   );
   dialog = find(h.render(), "SmartActionDialog");
-  assert.equal(dialog.props.activity.id, 9);
-  assert.deepEqual(clone(dialog.props.initialView), {
-    screen: "current",
-    cropCycleId: 41,
+  assert.equal(dialog.props.action.key, "soil_assessment");
+  dialog.props.onSaved({
+    activity: target,
+    stats: data.stats,
+    current_stage_id: data.current_stage_id,
+    section: { key: data.sections[0].key, done_count: 0, total_count: 1 },
   });
-  // Opening the report records nothing.
-  assert.deepEqual(h.calls, []);
-
-  // Without Soil Assessment in the timeline the report opens on its own,
-  // over this activity's Soil Test.
-  const bare = timeline();
-  bare.sections[0].activities[0].smart_actions = [soilTest];
-  const plain = timelineHarness(bare);
-  find(plain.render(), "Provider").props.value.smartAction(
-    bare.sections[0].activities[0],
-    soilTest,
+  assert.equal(
+    find(h.render(), "SmartActionDialog").props.action.key,
+    "soil_test",
   );
-  find(plain.render(), "SmartActionDialog").props.onViewSoilReport();
-  dialog = find(plain.render(), "SmartActionDialog");
-  assert.equal(dialog.props.action.key, "soil_test");
-  assert.equal(dialog.props.activity.id, bare.sections[0].activities[0].id);
-  assert.deepEqual(clone(dialog.props.initialView), { screen: "current" });
+  find(h.render(), "SmartActionDialog").props.onOpenAction(
+    target.id,
+    "soil_assessment",
+  );
+  find(h.render(), "SmartActionDialog").props.onClose();
+  assert.equal(find(h.render(), "SmartActionDialog"), undefined);
+  // Nothing here calls the API.
+  assert.deepEqual(h.calls, []);
+});
+
+/** One Smart Action tile, as rendered for `action`. */
+function smartActionTile(action) {
+  const Card = load(feature + "SmartActionCard.tsx", {
+    "next-intl": { useTranslations: translate },
+    "@/icons": new Proxy({}, { get: (_, icon) => icon }),
+    "./CategoryIcon": { IconTile: "IconTile" },
+  }).default;
+  const tree = Card({ action, onClick() {} });
+  return {
+    tree,
+    green: /\bbg-success-50\b/.test(tree.props.className),
+    ticked: find(tree, "CheckLineIcon") !== undefined,
+    arrow: find(tree, "ArrowRightIcon") !== undefined,
+    text: textOf(tree),
+  };
+}
+
+test("a Smart Action tile is green with a tick only when the API says used, with the date when one is known", () => {
+  const base = {
+    ...soilAssessmentAction(),
+    description: "Soil type and drainage",
+  };
+
+  // Used, with a date.
+  const dated = smartActionTile({
+    ...base,
+    used: true,
+    used_at_label: "19 Dec",
+  });
+  assert.equal(dated.green, true);
+  assert.equal(dated.ticked, true);
+  assert.equal(dated.arrow, false);
+  assert.match(dated.text, /used:\{"date":"19 Dec"\}/);
+  assert.doesNotMatch(dated.text, /usedUndated|Soil type and drainage/);
+
+  // Used without a date (a saved sowing method): just "Saved".
+  const undated = smartActionTile({
+    ...base,
+    key: "sowing_planting_method",
+    used: true,
+    used_at_label: null,
+  });
+  assert.equal(undated.green, true);
+  assert.equal(undated.ticked, true);
+  assert.match(undated.text, /usedUndated/);
+  assert.doesNotMatch(undated.text, /used:|Soil type and drainage/);
+
+  // Not used: the description and an arrow, never green.
+  const fresh = smartActionTile({ ...base, used: false, used_at_label: null });
+  assert.equal(fresh.green, false);
+  assert.equal(fresh.ticked, false);
+  assert.equal(fresh.arrow, true);
+  assert.match(fresh.text, /Soil type and drainage/);
+  assert.doesNotMatch(fresh.text, /used/);
+
+  // A stray date never makes a tile used: only `used` does.
+  const stray = smartActionTile({
+    ...base,
+    used: false,
+    used_at_label: "1 Dec",
+  });
+  assert.equal(stray.green, false);
+  assert.match(stray.text, /Soil type and drainage/);
+
+  // Information-only actions are never used, so never green.
+  const info = smartActionTile({
+    ...cropDetailsAction,
+    required: false,
+    used: false,
+  });
+  assert.equal(info.green, false);
+  assert.equal(info.ticked, false);
+  assert.match(info.text, /Crop, variety and dates/);
+
+  const source = fs.readFileSync(feature + "SmartActionCard.tsx", "utf8");
+  assert.match(source, /const used = action\.used;/);
+  assert.doesNotMatch(source, /used_at_label !== null/);
+});
+
+test("the Saved messages exist in English and Hindi", () => {
+  const read = (file) =>
+    JSON.parse(fs.readFileSync(file, "utf8")).farmerCropTimeline.smartActions;
+  const en = read("src/messages/en.json");
+  const hi = read("src/messages/hi.json");
+  assert.equal(en.used, "Saved · {date}");
+  assert.equal(en.usedUndated, "Saved");
+  assert.equal(hi.used, "सहेजा · {date}");
+  assert.equal(hi.usedUndated, "सहेजा");
+});
+
+test("the regenerated timeline examples send used on every smart action", () => {
+  for (const name of ["timeline_activity", "timeline_activity_none"]) {
+    const example = JSON.parse(
+      fs.readFileSync(`docs/soil-report/v5/examples/${name}.json`, "utf8"),
+    );
+    for (const action of example.smart_actions) {
+      assert.equal(typeof action.used, "boolean", `${name} ${action.key}`);
+      if (!action.used) assert.equal(action.used_at_label, null);
+    }
+  }
+});
+
+test("deleting the last soil test report: the returned activity has no summary, so the card disappears", () => {
+  const data = timeline();
+  const target = data.sections[0].activities[0];
+  target.smart_actions = [soilAssessmentAction(), soilTestAction()];
+  target.soil_report_summary = reportSummary({ basis: "test" });
+  const h = timelineHarness(data);
+  find(h.render(), "Provider").props.value.smartAction(
+    target,
+    soilTestAction(),
+  );
+  const dialog = find(h.render(), "SmartActionDialog");
+  // The delete response's activity, as the API sends it: no summary at all.
+  const { soil_report_summary: _gone, ...deleted } = target;
+  dialog.props.onSaved({
+    activity: deleted,
+    stats: data.stats,
+    current_stage_id: data.current_stage_id,
+    section: { key: data.sections[0].key, done_count: 0, total_count: 1 },
+  });
+  const applied = find(h.render(), "SmartActionDialog").props.timeline
+    .sections[0].activities[0];
+  assert.equal("soil_report_summary" in applied, false);
+  assert.equal(
+    find(loadPanel().default({ activity: applied }), "SoilReportSummaryCard"),
+    undefined,
+  );
+  assert.deepEqual(h.calls, []);
 });
 
 test("only smart actions with a dialog open it; every other key opens the heading-only placeholder", () => {
@@ -1955,7 +2070,6 @@ test("only smart actions with a dialog open it; every other key opens the headin
     "./SmartActionShell": "SmartActionShell",
     "./smartActionDialogs": {
       smartActionDialogs: registry,
-      soilReportDialog: "SoilReportSmartActionDialog",
       hasSmartActionDialog: (key) => Object.hasOwn(registry, key),
     },
   }).default;
@@ -1976,7 +2090,7 @@ test("only smart actions with a dialog open it; every other key opens the headin
   assert.equal(built.props.children.props.activity.id, 8);
   assert.equal(built.props.children.props.timeline.id, 41);
 
-  // A Soil Test opened on the crop's report shows that report on its own.
+  // Every built action opens its own dialog, whatever view it was given.
   registry.soil_test = "SoilTestSmartActionDialog";
   const soilTest = props("soil_test");
   assert.equal(
@@ -1984,9 +2098,9 @@ test("only smart actions with a dialog open it; every other key opens the headin
     "SoilTestSmartActionDialog",
   );
   assert.equal(
-    Dialog({ ...soilTest, initialView: { screen: "current" } }).props.children
+    Dialog({ ...soilTest, initialView: { screen: "history" } }).props.children
       .type,
-    "SoilReportSmartActionDialog",
+    "SoilTestSmartActionDialog",
   );
   delete registry.soil_test;
 
@@ -2012,9 +2126,24 @@ test("the smart action map lists only built dialogs by known keys and loads each
     "field_layout_spacing",
     "soil_assessment",
     "soil_test",
+    "soil_report",
   ]);
+  // Every key is an API smart action key, except the Soil Report the card opens.
+  assert.equal(registry.SOIL_REPORT_KEY, "soil_report");
+  assert.equal(keys.includes("soil_report"), false);
   for (const key of Object.keys(registry.smartActionDialogs))
-    assert.ok(keys.includes(key), key);
+    assert.ok(keys.includes(key) || key === registry.SOIL_REPORT_KEY, key);
+  assert.equal(registry.hasSmartActionDialog("soil_report"), true);
+  assert.deepEqual(clone(registry.soilReportAction("Soil report")), {
+    key: "soil_report",
+    label: "Soil report",
+    description: "",
+    icon: "ClipboardCheckIcon",
+    tone: "green",
+    required: false,
+    used: false,
+    used_at_label: null,
+  });
   assert.equal(registry.hasSmartActionDialog("crop_details"), true);
   assert.equal(registry.hasSmartActionDialog("sowing_planting_method"), true);
   assert.equal(registry.hasSmartActionDialog("field_layout_spacing"), true);
@@ -2058,7 +2187,12 @@ test("the smart action map lists only built dialogs by known keys and loads each
   // Opening another action remembers the asking one, and a save there returns to it.
   assert.match(
     timeline,
-    /returnTo: \{ activity: dialog\.activity, action: dialog\.action \}/,
+    /const opener = \{ activity: dialog\.activity, action: dialog\.action \};/,
+  );
+  assert.match(timeline, /returnTo: opener/);
+  assert.match(
+    map,
+    /\[SOIL_REPORT_KEY\]: lazy\(\s*\(\) => import\("\.\/soil-report\/SoilReportSmartActionDialog"\)/,
   );
   assert.match(
     timeline,
@@ -2854,7 +2988,11 @@ test("a crop without a timeline shows the empty state and the generate fallback 
   assert.ok(state);
   assert.equal(find(h.render(), "TimelineSummary"), undefined);
   state.props.onGenerate();
-  assert.ok(find(h.render(), "TimelineGeneratingLoader"));
+  const loader = find(h.render(), "LogoScanLoader");
+  assert.deepEqual(
+    [loader.props.title, loader.props.description],
+    ["generating.title", "generating.description"],
+  );
   await tick();
   const tree = h.render();
   assert.ok(find(tree, "TimelineReadyAlert"));

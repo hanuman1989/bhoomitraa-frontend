@@ -232,7 +232,9 @@ test("login allowlists credentials, sets only server cookie and returns only Far
     remember: true,
     status: true,
   });
-  assert.deepEqual(calls.login, [{ login: user.mobile, password: "legacy" }]);
+  assert.deepEqual(calls.login, [
+    { login: user.mobile, password: "legacy", remember: true },
+  ]);
   assert.deepEqual(calls.cookies, [
     ["set", loginData.access_token, loginData.expires_at],
   ]);
@@ -857,7 +859,9 @@ test("login trims only the identifier before submission and preserves every pass
     ]);
     const action = authHarness();
     await action.actions.loginUser({ login, password });
-    assert.deepEqual(action.calls.login, [{ login, password }]);
+    assert.deepEqual(action.calls.login, [
+      { login, password, remember: false },
+    ]);
   }
 });
 

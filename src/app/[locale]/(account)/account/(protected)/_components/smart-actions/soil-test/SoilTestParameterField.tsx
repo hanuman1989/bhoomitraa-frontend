@@ -1,5 +1,5 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDownIcon } from "@/icons";
 import type { SoilTestParameter } from "@/types/account/cropTimeline";
@@ -16,22 +16,21 @@ const WRITTEN_OTHER = "written_other";
  * choice. More details from your report holds the reporting basis (only
  * where the parameter has options) and the test method, with the API's
  * labels; "Not written on report" sends nothing, and a method the list does
- * not have is typed as written. It opens by itself when a detail is set. A
- * `hint` (where a read value came from, or why to check it) shows under the
- * field and is read with it.
+ * not have is typed as written. It opens by itself when a detail is set.
  */
 export default function SoilTestParameterField({
   parameter,
   draft,
   error,
-  hint,
+  warning,
   disabled,
   onChange,
 }: {
   parameter: SoilTestParameter;
   draft: ResultDraft;
   error: string | undefined;
-  hint?: ReactNode;
+  /** What to check in a value read from the report, as the API words it. */
+  warning?: string;
   disabled: boolean;
   onChange: (draft: ResultDraft) => void;
 }) {
@@ -47,10 +46,10 @@ export default function SoilTestParameterField({
   const writtenOther = otherChosen || (draft.method !== "" && !methodListed);
   const inputId = `soil-test-${parameter.code}`;
   const errorId = `${inputId}-error`;
-  const hintId = `${inputId}-hint`;
+  const warningId = `${inputId}-warning`;
   const detailsId = `${inputId}-details`;
   const describedBy =
-    [hint ? hintId : "", error ? errorId : ""].filter(Boolean).join(" ") ||
+    [error && errorId, warning && warningId].filter(Boolean).join(" ") ||
     undefined;
   return (
     <div className="bg-success-25 dark:bg-success-950 space-y-3 rounded-2xl p-3">
@@ -202,10 +201,13 @@ export default function SoilTestParameterField({
           <p className="text-gray-600 dark:text-gray-300">{t("detailsHelp")}</p>
         </div>
       )}
-      {hint && (
-        <div id={hintId} className="text-sm">
-          {hint}
-        </div>
+      {warning && (
+        <p
+          id={warningId}
+          className="border-warning-300 bg-warning-50 text-warning-800 dark:border-warning-700 dark:bg-warning-950 dark:text-warning-200 rounded-lg border p-2 text-sm"
+        >
+          {warning}
+        </p>
       )}
       {error && (
         <p id={errorId} className="text-error-700 dark:text-error-300 text-sm">

@@ -8,10 +8,10 @@ import {
 } from "@/actions/account/farm-crop-timeline";
 import type { CropTimelineData } from "@/types/account/cropTimeline";
 import { CloseLineIcon } from "@/icons";
+import LogoScanLoader from "@/components/common/LogoScanLoader";
 import { CropNotice } from "../../crops/_components/CropUi";
 import CropTimeline from "./CropTimeline";
 import CropTimelineSkeleton from "./CropTimelineSkeleton";
-import TimelineGeneratingLoader from "./TimelineGeneratingLoader";
 
 /**
  * Dialog shell (styled like the Add/Edit Crop wizard) around the shared
@@ -123,7 +123,12 @@ export default function CropTimelineDialog({
           )}
         </DialogPanel>
       </div>
-      {generating && <TimelineGeneratingLoader />}
+      {generating && (
+        <LogoScanLoader
+          title={t("generating.title")}
+          description={t("generating.description")}
+        />
+      )}
     </Dialog>
   );
 }

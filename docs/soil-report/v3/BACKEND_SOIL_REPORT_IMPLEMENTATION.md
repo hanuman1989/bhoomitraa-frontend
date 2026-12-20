@@ -1,3 +1,5 @@
+Removed on 15 Dec 2026; kept as reference for the rebuild.
+
 # Farmer Soil Report — Backend Implementation
 
 This is the contract for the frontend task. It covers what was built, the routes, every response shape with real examples, the labels, the tests and the deployment steps.

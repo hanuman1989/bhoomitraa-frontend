@@ -3,9 +3,10 @@ import { useTranslations } from "next-intl";
 import { CalenderIcon } from "@/icons";
 import type {
   SoilTestHistoryFilter,
-  SoilTestReportSummary,
+  SoilTestHistoryItem,
 } from "@/types/account/cropTimeline";
 import { CropNotice, cropButton } from "../../../crops/_components/CropUi";
+import SoilTestDeleteButton from "./SoilTestDeleteButton";
 
 const filters: SoilTestHistoryFilter[] = ["all", "farm", "crop"];
 
@@ -13,6 +14,7 @@ const filters: SoilTestHistoryFilter[] = ["all", "farm", "crop"];
  * The farm's soil test reports, newest first, with All / Farm / Crop tabs and
  * Load more. Each item shows its date (or when it was saved), source, area,
  * counts and whether it applies here; the report shown now is marked.
+ * A report this crop can delete has Delete; otherwise the API says why.
  */
 export default function SoilTestHistory({
   filter,
@@ -24,16 +26,18 @@ export default function SoilTestHistory({
   onLoadMore,
   onRetry,
   onOpen,
+  onDelete,
 }: {
   filter: SoilTestHistoryFilter;
-  items: SoilTestReportSummary[];
+  items: SoilTestHistoryItem[];
   loading: boolean;
   error: string;
   hasMore: boolean;
   onFilter: (filter: SoilTestHistoryFilter) => void;
   onLoadMore: () => void;
   onRetry: () => void;
-  onOpen: (report: SoilTestReportSummary) => void;
+  onOpen: (report: SoilTestHistoryItem) => void;
+  onDelete: (report: SoilTestHistoryItem) => void;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
   const tt = useTranslations("farmerCropTimeline");
@@ -104,14 +108,24 @@ export default function SoilTestHistory({
               >
                 {report.applicability_note}
               </p>
+              {!report.can_delete && report.delete_blocker_label && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  {report.delete_blocker_label}
+                </p>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => onOpen(report)}
-              className={`${cropButton} min-h-11 shrink-0`}
-            >
-              {t("viewDetails")}
-            </button>
+            <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                onClick={() => onOpen(report)}
+                className={`${cropButton} min-h-11`}
+              >
+                {t("viewDetails")}
+              </button>
+              {report.can_delete && (
+                <SoilTestDeleteButton onClick={() => onDelete(report)} />
+              )}
+            </div>
           </li>
         ))}
       </ul>

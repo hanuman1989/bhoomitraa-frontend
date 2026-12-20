@@ -60,6 +60,27 @@ const icons = Object.fromEntries(
     "UserRoundCheckIcon",
     "HarvestingIcon",
     "ClipboardListIcon",
+    "ShovelIcon",
+    "WeedManagementIcon",
+    "BugIcon",
+    "CloudSunIcon",
+    "WeatherIcon",
+    "PollinationIcon",
+    "ScissorsIcon",
+    "YieldAssessmentIcon",
+    "HarvestingSickleIcon",
+    "PostHarvestIcon",
+    "RecycleIcon",
+    "WarehouseIcon",
+    "TruckIcon",
+    "ShoppingCartIcon",
+    "WalletIcon",
+    "ClipboardCheckIcon",
+    "DrainageIcon",
+    "WavesIcon",
+    "WaterIcon",
+    "FertilizerIcon",
+    "GroupIcon",
     "MoreDotIcon",
     "PencilIcon",
     "TrashBinIcon",
@@ -437,7 +458,7 @@ test("translation panels cover configured RTL languages, optional descriptions, 
 });
 
 test("the approved icon registry and previews safely reject unknown identifiers", () => {
-  assert.equal(Object.keys(registry.activityCategoryIcons).length, 20);
+  assert.equal(Object.keys(registry.activityCategoryIcons).length, 41);
   const Preview = load(root + "ActivityIconPreview.tsx", ui).default;
   for (const value of [null, "__proto__", "toString", "<svg>", "unsupported"]) {
     assert.doesNotThrow(() => Preview({ value }));

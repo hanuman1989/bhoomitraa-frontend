@@ -63,6 +63,7 @@ function formHarness(component, props, actions, languages = defaultLanguages) {
     },
     useId: () => "test-form",
     useEffect: noop,
+    useMemo: (create) => create(),
   };
   const compiledModule = { exports: {} };
   const filename = path.join(
@@ -166,6 +167,8 @@ function formHarness(component, props, actions, languages = defaultLanguages) {
             Link: noop,
             useRouter: () => ({ push: (route) => navigations.push(route) }),
           };
+        if (name === "next/navigation")
+          return { useSearchParams: () => new URLSearchParams() };
         if (name.startsWith("@/actions/admin/")) return actions;
         if (name === "@/hooks/useModal") return { useModal: () => {
           const [isOpen, setOpen] = react.useState(false);
@@ -206,6 +209,7 @@ function formHarness(component, props, actions, languages = defaultLanguages) {
     fieldErrors,
     render,
     values: () => clone(values),
+    rule: (field) => rules.get(field),
     fill(next) {
       values = clone(next);
     },
@@ -1164,6 +1168,28 @@ test("Admin Users and password forms close on success and release their submissi
   assert.equal(password.render().props["aria-busy"], false);
 });
 
+for (const [component, props, namespace] of [
+  ["AdminUserForm.jsx", { user: null }, "form"],
+  ["UpdatePassword.tsx", { user: { id: 7 } }, "passwordDialog"],
+]) {
+  test(`${component} requires passwords of at least 12 characters and says so in every language`, () => {
+    const form = formHarness(`admin-users/_components/${component}`, props, {});
+    form.render();
+    const { value, message } = form.rule("password").minLength;
+    assert.equal(value, 12);
+    for (const [locale, expected] of [
+      ["en", "Password must be at least 12 characters."],
+      ["hi", "पासवर्ड कम से कम 12 अक्षरों का होना चाहिए।"],
+    ]) {
+      const { adminUsers } = require(`../src/messages/${locale}.json`);
+      const text = message
+        .split(".")
+        .reduce((entry, key) => entry?.[key], adminUsers[namespace]);
+      assert.equal(text, expected);
+    }
+  });
+}
+
 const seasonValues = {
   slug: "rabi", is_active: false,
   translations: {
@@ -1255,14 +1281,14 @@ test("Crop Variety configured translations preserve create reset, edit defaults,
   const languages = [...defaultLanguages, { id: "ar", name: "Arabic", dir: "rtl" }];
   const varietyValues = {
     crop_id: "3", slug: "wheat-variety", variety_code: "", maturity_days_min: "", maturity_days_max: "",
-    source_id: "", is_active: false,
+    knowledge_sources: [], is_active: false,
     translations: Object.fromEntries(languages.map(({ id }) => [id, { name: `${id} name`, description: "Description", region_notes: "Notes" }])),
   };
   const record = {
     ...varietyValues, id: 42, crop_id: 3, variety_code: null,
-    maturity_days_min: null, maturity_days_max: null, source_id: null,
+    maturity_days_min: null, maturity_days_max: null, knowledge_sources: [],
   };
-  const props = { variety: null, cropOptions: {}, sourceOptions: {}, initialCrop: null, initialSource: null };
+  const props = { variety: null, cropOptions: {}, sourceOptions: {}, initialCrop: null, initialSources: [] };
   const panels = (form) => form.find((element) => element.type?.displayName === "./CropVarietyTranslations");
   let sent;
   const create = formHarness("crop-varieties/_components/CropVarietyForm.tsx", props, {

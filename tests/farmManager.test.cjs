@@ -11,7 +11,7 @@ const geoPath =
   "@/app/[locale]/(account)/account/(protected)/_components/farmGeometry";
 const clone = (value) => JSON.parse(JSON.stringify(value));
 function load(path, deps = {}, globals = {}) {
-  const module = { exports: {} };
+  const loaded = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(path, "utf8"), {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
@@ -21,8 +21,8 @@ function load(path, deps = {}, globals = {}) {
     },
   }).outputText;
   vm.runInNewContext(code, {
-    module,
-    exports: module.exports,
+    module: loaded,
+    exports: loaded.exports,
     URLSearchParams,
     crypto: require("node:crypto").webcrypto,
     setTimeout,
@@ -47,7 +47,7 @@ function load(path, deps = {}, globals = {}) {
                   throw Error(`Unexpected dependency ${name}`);
                 })(),
   });
-  return module.exports;
+  return loaded.exports;
 }
 function hooks() {
   let slots = [],

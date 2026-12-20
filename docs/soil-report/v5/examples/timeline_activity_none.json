@@ -1,0 +1,27 @@
+{
+    "id": 1,
+    "title": "Arrange soil testing",
+    "smart_actions": [
+        {
+            "key": "soil_assessment",
+            "label": "Soil Assessment",
+            "description": "Soil type and drainage",
+            "icon": "ShovelIcon",
+            "tone": "amber",
+            "required": true,
+            "used": false,
+            "used_at_label": null
+        },
+        {
+            "key": "soil_test",
+            "label": "Soil Test",
+            "description": "Add a lab report",
+            "icon": "FlaskConicalIcon",
+            "tone": "amber",
+            "required": true,
+            "used": false,
+            "used_at_label": null
+        }
+    ],
+    "tools_remaining": 2
+}

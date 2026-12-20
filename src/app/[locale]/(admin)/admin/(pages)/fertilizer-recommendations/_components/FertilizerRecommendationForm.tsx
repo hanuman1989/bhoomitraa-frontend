@@ -1,729 +1,272 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Controller, useForm, useWatch, type FieldPath } from "react-hook-form";
-import {
-  Disclosure,
-  DisclosureButton,
-  DisclosurePanel,
-} from "@headlessui/react";
+import { useEffect, useRef, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import { useRouter } from "@/i18n/navigation";
-import ComponentCard from "@/components/admin/common/ComponentCard";
-import RegionScopeSelector, {
-  validDistrictSelection,
-} from "@/components/admin/common/RegionScopeSelector";
-import FilterSelect from "@/components/admin/common/FilterSelect";
-import Switch from "@/components/admin/form/switch/Switch";
-import Badge from "@/components/admin/ui/badge/Badge";
-import TimelineRelationSelect from "@/app/[locale]/(admin)/admin/(pages)/crop-stage-timelines/_components/TimelineRelationSelect";
-import CropActivityTemplateMultiSelect from "@/app/[locale]/(admin)/admin/(pages)/crop-activity-templates/_components/CropActivityTemplateMultiSelect";
-import { ScopeCards } from "@/app/[locale]/(admin)/admin/(pages)/crop-activity-timeline-builders/_components/ApplicabilityFields";
-import { saveFertilizerRecommendation } from "@/actions/admin/fertilizerRecommendations";
+import { useModal } from "@/hooks/useModal";
+import ProductConfirmDialog from "@/components/admin/common/ProductConfirmDialog";
+import { CheckLineIcon } from "@/icons";
 import {
-  DocsIcon,
-  MapLayersIcon,
-  SettingsIcon,
-  CheckLineIcon,
-  ChevronDownIcon,
-} from "@/icons";
+  loadRecommendationVarieties,
+  saveFertilizerRecommendation,
+} from "@/actions/admin/fertilizerRecommendations";
+import type { ActionResult } from "@/types/api";
 import type {
   FertilizerRecommendation,
-  FertilizerRecommendationConfiguration,
   FertilizerRecommendationFormValues,
+  FertilizerRecommendationOptions,
+  NamedRecord,
 } from "@/types/admin/fertilizerRecommendation";
-import type {
-  TimelineChoices,
-  TimelineSelections,
-  TimelineState,
-} from "@/types/admin/cropStageTimeline";
+import RecommendationBasics from "./RecommendationBasics";
+import RecommendationApplicability, {
+  type VarietyLoad,
+} from "./RecommendationApplicability";
 import NutrientRecommendations from "./NutrientRecommendations";
+import RecommendationPublication from "./RecommendationPublication";
 import RecommendationSummary from "./RecommendationSummary";
-import { formRows, soilTestFor } from "./nutrientLevels";
+import {
+  formDefaults,
+  formErrorPath,
+  scientificKey,
+  toPayload,
+  withSaved,
+} from "./recommendationForm";
+
+const LIST = "/admin/fertilizer-recommendations";
+
+/** Brings the first invalid field into view. */
+function scrollToFirstError(form: HTMLFormElement | null) {
+  requestAnimationFrame(() => {
+    const target =
+      form?.querySelector<HTMLElement>('[aria-invalid="true"], [data-error]') ??
+      form?.querySelector<HTMLElement>('[role="alert"]:not(:empty)');
+    target?.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (target?.matches("input, select, textarea"))
+      target.focus({ preventScroll: true });
+  });
+}
 
 export default function FertilizerRecommendationForm({
   recommendation,
-  configuration,
-  choices,
-  selections,
-  states,
+  options,
+  initialVarieties,
 }: {
   recommendation: FertilizerRecommendation | null;
-  configuration: FertilizerRecommendationConfiguration;
-  choices: TimelineChoices;
-  selections: TimelineSelections;
-  states: TimelineState[];
+  options: FertilizerRecommendationOptions;
+  /** The active varieties of the saved crop; empty on create. */
+  initialVarieties: NamedRecord[];
 }) {
   const t = useTranslations("fertilizerRecommendations"),
-    tt = useTranslations("stageTimelines"),
-    router = useRouter();
-  const initialCrop = recommendation ? String(recommendation.crop_id) : "";
+    router = useRouter(),
+    leaveDialog = useModal();
+  /** The record being edited; null on create. */
+  const saved = recommendation;
   const form = useForm<FertilizerRecommendationFormValues>({
-    defaultValues: {
-      crop_id: initialCrop,
-      irrigation_condition: recommendation?.irrigation_condition ?? "",
-      variety_scope: recommendation?.variety_scope ?? "all",
-      crop_variety_ids: recommendation?.crop_variety_ids ?? [],
-      season_scope: recommendation?.season_scope ?? "all",
-      season_ids: recommendation?.season_ids ?? [],
-      region_scope: recommendation?.region_scope ?? "all",
-      region_ids: recommendation?.region_ids ?? [],
-      is_verified: recommendation?.is_verified ?? false,
-      is_active: recommendation?.is_active ?? false,
-      nutrients: formRows(recommendation?.nutrient_groups ?? []),
-    },
+    defaultValues: formDefaults(recommendation),
   });
   const {
-    register,
     control,
-    getValues,
     setValue,
-    clearErrors,
     setError,
-    trigger,
+    clearErrors,
+    reset,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { isDirty, isSubmitting },
   } = form;
-  const values = useWatch({ control });
-  const [crop, setCrop] = useState(selections.crop ?? null);
+  const values = useWatch({ control }) as FertilizerRecommendationFormValues;
+  const [varieties, setVarieties] = useState(
+    withSaved(initialVarieties, recommendation?.varieties),
+  );
+  const [varietyLoad, setVarietyLoad] = useState<VarietyLoad>({
+    state: "ready",
+  });
+  const varietyRequest = useRef(0);
+  const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const saving = useRef(false);
-  const applicabilityButton = useRef<HTMLButtonElement>(null);
-  const busy = isSubmitting || leaving;
-  const canManage = recommendation?.permissions.can_manage ?? true;
-  const sameCrop = values.crop_id === initialCrop;
-  const errorClass = "mt-1 text-xs text-error-600 dark:text-error-400";
-  const card = "rounded-xl shadow-theme-xs";
-  const groups = recommendation?.nutrient_groups ?? [];
-  const multiSelections = {
-    varieties: (recommendation?.varieties ?? []).map((item) => ({
-      id: item.id,
-      label: item.name ?? t("varietyId", { id: item.id }),
-      is_active: item.is_active,
-    })),
-    seasons: (recommendation?.seasons ?? []).map((item) => ({
-      id: item.id,
-      label: item.name ?? t("seasonId", { id: item.id }),
-      is_active: item.is_active,
-    })),
-  };
-  async function submit(data: FertilizerRecommendationFormValues) {
-    if (saving.current || leaving || !canManage) return;
-    saving.current = true;
-    clearErrors();
-    // General and the nutrient's current levels with a value, all in the
-    // nutrient's one unit pair. Stale rows are not in the form, so they are dropped.
-    const submittedNutrients = data.nutrients.flatMap((row, rowIndex) => {
-      const levels = new Set(
-        (
-          soilTestFor(configuration, groups, row.nutrient_code)?.levels ?? []
-        ).map((level) => level.status_code),
-      );
-      return Object.entries(row.quantities)
-        .filter(
-          ([status, quantity]) =>
-            quantity !== "" && (status === "general" || levels.has(status)),
-        )
-        .map(([soil_status, recommended_quantity]) => ({
-          rowIndex,
-          soil_status,
-          payload: {
-            nutrient_code: row.nutrient_code,
-            soil_status,
-            recommended_quantity,
-            unit_code: row.unit_code,
-            area_unit_code: row.area_unit_code,
-          },
-        }));
-    });
+  const formRef = useRef<HTMLFormElement>(null);
+  const busy = isSubmitting || saving || leaving;
+  const savedCrop = saved ? String(saved.crop.id) : "";
+  const crops = withSaved(options.crops, saved ? [saved.crop] : []);
+  const seasons = withSaved(options.seasons, saved?.seasons);
+  const states = withSaved(options.states, saved?.regions);
+  const willReset =
+    !!saved &&
+    (saved.is_verified || saved.is_active) &&
+    scientificKey(values) !== scientificKey(formDefaults(saved));
+
+  useEffect(() => {
+    if (!isDirty || busy) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty, busy]);
+
+  /** Varieties belong to a crop: a new crop clears the picks and loads its list. */
+  async function loadVarieties(cropId: string) {
+    const request = ++varietyRequest.current;
+    const keep = cropId === savedCrop ? saved?.varieties : [];
+    setVarieties(withSaved([], keep));
+    if (!cropId) return setVarietyLoad({ state: "ready" });
+    setVarietyLoad({ state: "loading" });
     try {
-      const result = await saveFertilizerRecommendation(
-        recommendation?.id ?? null,
-        {
-          ...data,
-          crop_id: Number(data.crop_id),
-          irrigation_condition: data.irrigation_condition || null,
-          nutrients: submittedNutrients.map((entry) => entry.payload),
-        },
-      );
-      if (!result.success) {
-        for (const [path, messages] of Object.entries(result.errors ?? {})) {
-          const arrayField =
-            /^(crop_variety_ids|season_ids|region_ids)(?:\.\d+)?$/.exec(path);
-          const nutrientField =
-            /^nutrients\.(\d+)(?:\.(nutrient_code|soil_status|soil_test_standard_code|recommended_quantity|unit_code|area_unit_code))?$/.exec(
-              path,
-            );
-          if (arrayField)
-            setError(
-              arrayField[1] as "crop_variety_ids" | "season_ids" | "region_ids",
-              { type: "server", message: messages.join(" ") },
-            );
-          else if (path === "nutrients")
-            setError("nutrients", {
-              type: "server",
-              message: messages.join(" "),
-            });
-          else if (nutrientField) {
-            const entry = submittedNutrients[Number(nutrientField[1])];
-            if (entry) {
-              const field = nutrientField[2];
-              // A level's own errors (unknown, duplicate, value, standard) go to its input.
-              const target =
-                field === "recommended_quantity" ||
-                field === "soil_status" ||
-                field === "soil_test_standard_code"
-                  ? `nutrients.${entry.rowIndex}.quantities.${entry.soil_status}`
-                  : field
-                    ? `nutrients.${entry.rowIndex}.${field}`
-                    : `nutrients.${entry.rowIndex}`;
-              setError(
-                target as FieldPath<FertilizerRecommendationFormValues>,
-                { type: "server", message: messages.join(" ") },
-              );
-            }
-          } else if (
-            [
-              "crop_id",
-              "variety_scope",
-              "season_scope",
-              "region_scope",
-              "irrigation_condition",
-              "is_verified",
-              "is_active",
-            ].includes(path)
-          )
-            setError(path as FieldPath<FertilizerRecommendationFormValues>, {
-              type: "server",
-              message: messages.join(" "),
-            });
-        }
-        if (
-          Object.keys(result.errors ?? {}).some((path) =>
-            /^(variety_scope|season_scope|crop_variety_ids|season_ids)(\.|$)/.test(
-              path,
-            ),
-          ) &&
-          applicabilityButton.current?.getAttribute("aria-expanded") === "false"
-        )
-          applicabilityButton.current.click();
-        const message = result.message || t("feedback.failed");
-        setError("root", { message });
-        toast.error(message);
-        return;
-      }
-      const message = result.message || t("feedback.saved");
-      toast.success(
-        recommendation?.is_verified && result.data && !result.data.is_verified
-          ? `${message} ${t("form.reverification")}`
-          : message,
-      );
-      setLeaving(true);
-      router.push("/admin/fertilizer-recommendations");
-      router.refresh();
+      const result = await loadRecommendationVarieties(Number(cropId));
+      if (request !== varietyRequest.current) return;
+      if (!result.success || !result.data)
+        return setVarietyLoad({
+          state: "failed",
+          message: result.message || t("feedback.varietiesFailed"),
+        });
+      setVarieties(withSaved(result.data, keep));
+      setVarietyLoad({ state: "ready" });
     } catch {
-      setError("root", { message: t("feedback.failed") });
-      toast.error(t("feedback.failed"));
-    } finally {
-      saving.current = false;
+      if (request === varietyRequest.current)
+        setVarietyLoad({
+          state: "failed",
+          message: t("feedback.varietiesFailed"),
+        });
     }
   }
+  function changeCrop(cropId: string) {
+    setValue("crop_variety_ids", [], { shouldDirty: true });
+    clearErrors("crop_variety_ids");
+    void loadVarieties(cropId);
+  }
+
+  function showFailure(result: ActionResult<FertilizerRecommendation>) {
+    const unplaced: string[] = [];
+    for (const [key, messages] of Object.entries(result.errors ?? {})) {
+      const path = formErrorPath(key);
+      if (path) setError(path, { type: "server", message: messages.join(" ") });
+      else unplaced.push(...messages);
+    }
+    const message = result.message || t("feedback.failed");
+    setError("root.server", { message: unplaced.join(" ") || message });
+    toast.error(message);
+    scrollToFirstError(formRef.current);
+  }
+
+  async function save(formValues: FertilizerRecommendationFormValues) {
+    clearErrors();
+    setSaving(true);
+    try {
+      const result = await saveFertilizerRecommendation(
+        saved?.id ?? null,
+        toPayload(formValues, options),
+      );
+      if (!result.success || !result.data) return showFailure(result);
+      const message = result.message || t("feedback.saved");
+      const wasPublished = saved && (saved.is_verified || saved.is_active);
+      const flagsReset =
+        wasPublished && !result.data.is_verified && !result.data.is_active;
+      toast.success(flagsReset ? `${message} ${t("feedback.reset")}` : message);
+      // Back to the list; clearing the dirty state lets the page leave quietly.
+      setLeaving(true);
+      reset(formValues);
+      router.push(LIST);
+    } catch {
+      setError("root.server", { message: t("feedback.failed") });
+      toast.error(t("feedback.failed"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <form
+      ref={formRef}
       onSubmit={(event) =>
-        void handleSubmit(submit, (invalid) => {
-          if (
-            (invalid.variety_scope ||
-              invalid.season_scope ||
-              invalid.crop_variety_ids ||
-              invalid.season_ids) &&
-            applicabilityButton.current?.getAttribute("aria-expanded") ===
-              "false"
-          )
-            applicabilityButton.current.click();
-        })(event)
+        void handleSubmit(save, () => scrollToFirstError(formRef.current))(
+          event,
+        )
       }
       noValidate
       aria-busy={busy}
       className="space-y-5"
     >
-      {errors.root?.message && (
+      {form.formState.errors.root?.server?.message && (
         <p
           role="alert"
           className="bg-error-50 text-error-700 dark:bg-error-950 dark:text-error-300 rounded-lg p-4 text-sm"
         >
-          {errors.root.message}
+          {form.formState.errors.root.server.message}
         </p>
       )}
-      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-4">
-        <div className="min-w-0 space-y-5 xl:col-span-3">
-          <ComponentCard
-            title={
-              <span className="flex items-center gap-3">
-                <DocsIcon
-                  aria-hidden="true"
-                  className="text-brand-500 size-6"
-                />
-                {t("form.cropDetails")}
-              </span>
-            }
-            className={card}
-          >
-            <fieldset
-              disabled={busy || !canManage}
-              className="grid items-start gap-4 md:grid-cols-2"
-            >
-              <legend className="sr-only">{t("form.cropDetails")}</legend>
-              <Controller
-                name="crop_id"
-                control={control}
-                rules={{
-                  required: t("validation.required"),
-                  validate: (value) =>
-                    (Number.isSafeInteger(Number(value)) &&
-                      Number(value) > 0) ||
-                    t("validation.selection"),
-                }}
-                render={({ field }) => (
-                  <TimelineRelationSelect
-                    kind="crop"
-                    id="recommendation-crop"
-                    label={t("fields.crop_id")}
-                    value={field.value}
-                    onBlur={field.onBlur}
-                    inputRef={field.ref}
-                    onChange={(value) => {
-                      if (saving.current || value === field.value) return;
-                      field.onChange(value);
-                      setValue("crop_variety_ids", [], { shouldDirty: true });
-                      clearErrors("crop_variety_ids");
-                      void trigger("season_ids");
-                      void trigger("nutrients");
-                    }}
-                    onSelectionChange={setCrop}
-                    initialPage={choices.crop}
-                    initialSelection={selections.crop}
-                    eligible
-                    required
-                    disabled={busy || !canManage}
-                    error={errors.crop_id?.message}
-                    placeholder={t("form.selectCrop")}
-                  />
-                )}
-              />
-              <div>
-                <FilterSelect
-                  {...register("irrigation_condition", {
-                    validate: (value) =>
-                      !value ||
-                      configuration.irrigation_conditions.some(
-                        (option) => option.value === value,
-                      ) ||
-                      t("validation.selection"),
-                  })}
-                  id="recommendation-irrigation"
-                  label={t("fields.irrigation_condition")}
-                  aria-invalid={!!errors.irrigation_condition}
-                  aria-describedby="recommendation-irrigation-error"
-                >
-                  <option value="">{t("notRestricted")}</option>
-                  {configuration.irrigation_conditions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </FilterSelect>
-                <p
-                  id="recommendation-irrigation-error"
-                  role="alert"
-                  className={errorClass}
-                >
-                  {errors.irrigation_condition?.message}
-                </p>
-              </div>
-            </fieldset>
-          </ComponentCard>
-          <ComponentCard
-            title={
-              <span className="flex items-center gap-3">
-                <MapLayersIcon
-                  aria-hidden="true"
-                  className="text-brand-500 size-6"
-                />
-                {t("form.applicability")}
-              </span>
-            }
-            className={card}
-          >
-            <div className="grid min-w-0 gap-5 lg:grid-cols-2">
-              <div className="min-w-0 space-y-4">
-                <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800/40">
-                  <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
-                    {t("form.cropLevel")}
-                  </h3>
-                  <p className="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">
-                    {t("form.cropLevelHelp")}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Badge color="success">
-                      {values.variety_scope === "all"
-                        ? t("allVarieties")
-                        : t("summary.varieties", {
-                            count: values.crop_variety_ids?.length ?? 0,
-                          })}
-                    </Badge>
-                    <Badge color="success">
-                      {values.season_scope === "all"
-                        ? t("allSeasons")
-                        : t("summary.seasons", {
-                            count: values.season_ids?.length ?? 0,
-                          })}
-                    </Badge>
-                  </div>
-                </div>
-                <Disclosure
-                  as="div"
-                  defaultOpen={
-                    recommendation?.variety_scope === "specific" ||
-                    recommendation?.season_scope === "specific"
-                  }
-                >
-                  <DisclosureButton
-                    ref={applicabilityButton}
-                    className="group focus-visible:outline-brand-500 flex w-full items-center justify-between gap-3 rounded-lg border border-gray-200 p-3 text-start text-sm font-semibold text-gray-800 focus-visible:outline-2 dark:border-gray-700 dark:text-gray-200"
-                  >
-                    {t("form.configureSpecific")}
-                    <ChevronDownIcon
-                      aria-hidden="true"
-                      className="size-4 shrink-0 transition-transform group-data-open:rotate-180"
-                    />
-                  </DisclosureButton>
-                  <DisclosurePanel unmount={false} className="pt-4">
-                    <fieldset
-                      disabled={busy || !canManage}
-                      className="min-w-0 space-y-5"
-                    >
-                      <legend className="sr-only">
-                        {t("form.applicability")}
-                      </legend>
-                      <div
-                        role="group"
-                        aria-describedby="recommendation-variety-scope-error"
-                        className="space-y-3"
-                      >
-                        <Controller
-                          name="variety_scope"
-                          control={control}
-                          rules={{
-                            validate: (value) =>
-                              configuration.variety_scopes.some(
-                                (option) => option.value === value,
-                              ) || t("validation.selection"),
-                          }}
-                          render={({ field }) => (
-                            <ScopeCards
-                              name={field.name}
-                              legend={tt("fields.varietyApplicability")}
-                              value={field.value}
-                              scopes={configuration.variety_scopes
-                                .map((option) => option.value)
-                                .filter(
-                                  (value): value is "all" | "specific" =>
-                                    value === "all" || value === "specific",
-                                )}
-                              labels={{
-                                all: [
-                                  tt("applicability.allVarieties"),
-                                  tt("applicability.allVarietiesHelp"),
-                                ],
-                                specific: [
-                                  tt("applicability.specificVarieties"),
-                                  tt("applicability.specificVarietiesHelp"),
-                                ],
-                              }}
-                              onChange={(scope) => {
-                                field.onChange(scope);
-                                if (scope === "all") {
-                                  setValue("crop_variety_ids", [], {
-                                    shouldDirty: true,
-                                  });
-                                  clearErrors("crop_variety_ids");
-                                }
-                              }}
-                            />
-                          )}
-                        />
-                        <p
-                          id="recommendation-variety-scope-error"
-                          role="alert"
-                          className={errorClass}
-                        >
-                          {errors.variety_scope?.message}
-                        </p>
-                        {values.variety_scope === "specific" && (
-                          <Controller
-                            name="crop_variety_ids"
-                            control={control}
-                            rules={{
-                              validate: (ids) =>
-                                getValues("variety_scope") === "all" ||
-                                (ids.length > 0 &&
-                                  new Set(ids).size === ids.length) ||
-                                tt("validation.varieties"),
-                            }}
-                            render={({ field }) => (
-                              <CropActivityTemplateMultiSelect
-                                key={`varieties-${values.crop_id}`}
-                                kind="variety"
-                                id="recommendation-varieties"
-                                label={tt("fields.varieties")}
-                                placeholder={tt("placeholders.varieties")}
-                                value={field.value}
-                                onChange={field.onChange}
-                                cropId={
-                                  values.crop_id ? Number(values.crop_id) : null
-                                }
-                                initialPage={
-                                  sameCrop ? choices.variety : undefined
-                                }
-                                initialSelected={
-                                  sameCrop ? multiSelections.varieties : []
-                                }
-                                required
-                                disabled={busy || !canManage || !values.crop_id}
-                                error={errors.crop_variety_ids?.message}
-                                inputRef={field.ref}
-                                onBlur={field.onBlur}
-                              />
-                            )}
-                          />
-                        )}
-                      </div>
-                      <div
-                        role="group"
-                        aria-describedby="recommendation-season-scope-error"
-                        className="space-y-3 border-t border-gray-100 pt-5 dark:border-gray-800"
-                      >
-                        <Controller
-                          name="season_scope"
-                          control={control}
-                          rules={{
-                            validate: (value) =>
-                              configuration.season_scopes.some(
-                                (option) => option.value === value,
-                              ) || t("validation.selection"),
-                          }}
-                          render={({ field }) => (
-                            <ScopeCards
-                              name={field.name}
-                              legend={tt("fields.seasonApplicability")}
-                              value={field.value}
-                              scopes={configuration.season_scopes
-                                .map((option) => option.value)
-                                .filter(
-                                  (value): value is "all" | "specific" =>
-                                    value === "all" || value === "specific",
-                                )}
-                              labels={{
-                                all: [
-                                  tt("applicability.allSeasons"),
-                                  tt("applicability.allSeasonsHelp"),
-                                ],
-                                specific: [
-                                  tt("applicability.specificSeasons"),
-                                  tt("applicability.specificSeasonsHelp"),
-                                ],
-                              }}
-                              onChange={(scope) => {
-                                field.onChange(scope);
-                                if (scope === "all") {
-                                  setValue("season_ids", [], {
-                                    shouldDirty: true,
-                                  });
-                                  clearErrors("season_ids");
-                                }
-                              }}
-                            />
-                          )}
-                        />
-                        <p
-                          id="recommendation-season-scope-error"
-                          role="alert"
-                          className={errorClass}
-                        >
-                          {errors.season_scope?.message}
-                        </p>
-                        {values.season_scope === "specific" && (
-                          <Controller
-                            name="season_ids"
-                            control={control}
-                            rules={{
-                              validate: (ids) =>
-                                getValues("season_scope") === "all" ||
-                                (ids.length > 0 &&
-                                  new Set(ids).size === ids.length) ||
-                                tt("validation.seasons"),
-                            }}
-                            render={({ field }) => (
-                              <CropActivityTemplateMultiSelect
-                                kind="season"
-                                id="recommendation-seasons"
-                                label={tt("fields.seasons")}
-                                placeholder={tt("placeholders.seasons")}
-                                value={field.value}
-                                onChange={field.onChange}
-                                initialPage={choices.season}
-                                initialSelected={multiSelections.seasons}
-                                required
-                                disabled={busy || !canManage}
-                                error={errors.season_ids?.message}
-                                inputRef={field.ref}
-                                onBlur={field.onBlur}
-                              />
-                            )}
-                          />
-                        )}
-                      </div>
-                    </fieldset>
-                  </DisclosurePanel>
-                </Disclosure>
-              </div>
-              <div className="min-w-0">
-                <Controller
-                  name="region_ids"
-                  control={control}
-                  rules={{
-                    validate: (ids) =>
-                      getValues("region_scope") === "all" ||
-                      validDistrictSelection(
-                        ids,
-                        states,
-                        recommendation?.region_ids ?? [],
-                      ) ||
-                      t("validation.districts"),
-                  }}
-                  render={({ field }) => (
-                    <RegionScopeSelector
-                      scope={values.region_scope ?? "all"}
-                      scopeInput={register("region_scope", {
-                        required: t("validation.required"),
-                        onChange: (event) => {
-                          if (event.target.value === "all") {
-                            setValue("region_ids", [], { shouldDirty: true });
-                            clearErrors("region_ids");
-                          }
-                        },
-                      })}
-                      states={states}
-                      selectedIds={field.value}
-                      onChange={field.onChange}
-                      districtRef={field.ref}
-                      busy={busy || !canManage}
-                      scopeError={errors.region_scope?.message}
-                      districtError={errors.region_ids?.message}
-                    />
-                  )}
-                />
-              </div>
-            </div>
-          </ComponentCard>
-          <NutrientRecommendations
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-3">
+        <div className="min-w-0 space-y-5 xl:col-span-2">
+          <RecommendationBasics
             form={form}
-            configuration={configuration}
-            groups={groups}
-            busy={busy || !canManage}
+            crops={crops}
+            irrigationConditions={options.irrigation_conditions}
+            busy={busy}
+            onCropChange={changeCrop}
           />
-          <ComponentCard
-            title={
-              <span className="flex items-center gap-3">
-                <SettingsIcon
-                  aria-hidden="true"
-                  className="text-brand-500 size-6"
-                />
-                {t("form.publication")}
-              </span>
-            }
-            className={card}
-          >
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <Controller
-                  name="is_verified"
-                  control={control}
-                  render={({ field }) => (
-                    <Switch
-                      label={t("verified")}
-                      checked={field.value}
-                      disabled
-                    />
-                  )}
-                />
-                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                  {t("form.verifiedHelp")}
-                </p>
-                <p role="alert" className={errorClass}>
-                  {errors.is_verified?.message}
-                </p>
-              </div>
-              <div>
-                <Controller
-                  name="is_active"
-                  control={control}
-                  render={({ field }) => (
-                    <Switch
-                      label={t("active")}
-                      checked={field.value}
-                      disabled
-                    />
-                  )}
-                />
-                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                  {t(
-                    values.is_verified ? "form.activeHelp" : "form.verifyFirst",
-                  )}
-                </p>
-                <p role="alert" className={errorClass}>
-                  {errors.is_active?.message}
-                </p>
-              </div>
-            </div>
-            <p className="text-xs leading-5 text-gray-500 dark:text-gray-400">
-              {t("form.publicationHelp")} {t("form.reverification")}
-            </p>
-          </ComponentCard>
+          <RecommendationApplicability
+            form={form}
+            options={options}
+            varieties={varieties}
+            seasons={seasons}
+            states={states}
+            varietyLoad={varietyLoad}
+            onRetryVarieties={() => void loadVarieties(values.crop_id)}
+            busy={busy}
+          />
+          <NutrientRecommendations form={form} options={options} busy={busy} />
+          <RecommendationPublication
+            verified={saved?.is_verified ?? false}
+            active={saved?.is_active ?? false}
+            willReset={willReset}
+          />
+          <div className="flex flex-wrap justify-end gap-3">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                isDirty ? leaveDialog.openModal() : router.push(LIST)
+              }
+              className="h-11 rounded-lg border border-gray-300 bg-white px-5 text-sm font-medium text-gray-700 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+            >
+              {t("cancel")}
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="bg-brand-500 hover:bg-brand-600 inline-flex h-11 items-center gap-2 rounded-lg px-5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              <CheckLineIcon aria-hidden="true" className="size-5" />
+              {t(busy ? "form.saving" : "form.save")}
+            </button>
+          </div>
         </div>
         <aside className="min-w-0 xl:sticky xl:top-24">
           <RecommendationSummary
-            control={control}
-            getValues={getValues}
-            configuration={configuration}
-            groups={groups}
-            crop={crop}
+            values={values}
+            options={options}
+            crops={crops}
+            varieties={varieties}
+            seasons={seasons}
+            states={states}
           />
         </aside>
       </div>
-      <div className="flex flex-wrap justify-end gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            if (!saving.current && !leaving)
-              router.push("/admin/fertilizer-recommendations");
+      {leaveDialog.isOpen && (
+        <ProductConfirmDialog
+          title={t("form.leaveTitle")}
+          description={t("form.leave")}
+          confirmLabel={t("form.leaveAction")}
+          destructive
+          onClose={leaveDialog.closeModal}
+          onConfirm={() => {
+            leaveDialog.closeModal();
+            setLeaving(true);
+            router.push(LIST);
           }}
-          disabled={busy}
-          className="h-10 rounded-lg border border-gray-300 bg-white px-5 text-sm font-medium text-gray-700 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
-        >
-          {t("cancel")}
-        </button>
-        <button
-          type="submit"
-          disabled={busy || !canManage}
-          className="bg-brand-500 hover:bg-brand-600 inline-flex h-10 items-center gap-2 rounded-lg px-5 text-sm font-semibold text-white disabled:opacity-50"
-        >
-          <CheckLineIcon aria-hidden="true" className="size-5" />
-          {t(busy ? "form.saving" : "form.save")}
-        </button>
-      </div>
+        />
+      )}
     </form>
   );
 }

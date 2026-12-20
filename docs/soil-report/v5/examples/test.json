@@ -1,0 +1,332 @@
+{
+    "status": true,
+    "data": {
+        "context": {
+            "crop_cycle_id": 2,
+            "crop": "Wheat",
+            "variety": "HD 2967",
+            "season": "Rabi",
+            "farm": "perspiciatis autem",
+            "place": "Test village, Jaipur, Rajasthan",
+            "area": "1",
+            "area_unit": "hectare",
+            "area_unit_label": "Hectare",
+            "area_hectares": "1",
+            "area_reason": null
+        },
+        "basis": {
+            "code": "test",
+            "label": "Soil test only",
+            "sentence": "This report is based on your soil lab test. The field assessment is not filled in yet."
+        },
+        "evidence": {
+            "assessment": {
+                "done": false,
+                "id": null,
+                "date": null,
+                "label": null,
+                "date_source": null
+            },
+            "soil_test": {
+                "done": true,
+                "id": 2,
+                "date": "2026-12-10",
+                "label": "10 Dec 2026",
+                "date_source": "test_date"
+            }
+        },
+        "todo": [
+            {
+                "code": "assessment",
+                "title": "Tell us about the field",
+                "subtitle": "Then we can find soil problems"
+            },
+            {
+                "code": "no_recommendation",
+                "title": "Ask an expert for fertilizer amounts",
+                "subtitle": "Not set for this crop yet"
+            }
+        ],
+        "assessment": null,
+        "soil_test": {
+            "id": 2,
+            "test_date": "2026-12-10",
+            "date_label": "10 Dec 2026",
+            "laboratory_name": null,
+            "origin": "current_crop",
+            "parameters": [
+                {
+                    "code": "soil_ph",
+                    "label": "Soil pH",
+                    "short_label": "pH",
+                    "value": "7.5",
+                    "unit_code": "unitless",
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "rated",
+                    "state_label": "Rated",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": {
+                        "code": "neutral",
+                        "label": "Neutral",
+                        "light": "green",
+                        "range_label": "≤ 8.5"
+                    },
+                    "standard_code": "soil_ph_in"
+                },
+                {
+                    "code": "electrical_conductivity",
+                    "label": "Electrical Conductivity (EC)",
+                    "short_label": "EC",
+                    "value": "0.6",
+                    "unit_code": "ds_m",
+                    "unit_label": "dS/m",
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "rated",
+                    "state_label": "Rated",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": {
+                        "code": "non_saline",
+                        "label": "Non-saline",
+                        "light": "green",
+                        "range_label": "< 2"
+                    },
+                    "standard_code": "electrical_conductivity_in"
+                },
+                {
+                    "code": "organic_carbon",
+                    "label": "Organic Carbon (OC)",
+                    "short_label": "Organic Carbon",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "nitrogen",
+                    "label": "Nitrogen (N)",
+                    "short_label": "Nitrogen (N)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "phosphorus",
+                    "label": "Phosphorus (P)",
+                    "short_label": "Phosphorus (P)",
+                    "value": "8",
+                    "unit_code": "kg_ha",
+                    "unit_label": "kg/ha",
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "rated",
+                    "state_label": "Rated",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": {
+                        "code": "low",
+                        "label": "Low",
+                        "light": "red",
+                        "range_label": "< 10"
+                    },
+                    "standard_code": "phosphorus_in"
+                },
+                {
+                    "code": "potassium",
+                    "label": "Potassium (K)",
+                    "short_label": "Potassium (K)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "sulphur",
+                    "label": "Sulphur (S)",
+                    "short_label": "Sulphur (S)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "zinc",
+                    "label": "Zinc (Zn)",
+                    "short_label": "Zinc (Zn)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "iron",
+                    "label": "Iron (Fe)",
+                    "short_label": "Iron (Fe)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "copper",
+                    "label": "Copper (Cu)",
+                    "short_label": "Copper (Cu)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "manganese",
+                    "label": "Manganese (Mn)",
+                    "short_label": "Manganese (Mn)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                },
+                {
+                    "code": "boron",
+                    "label": "Boron (B)",
+                    "short_label": "Boron (B)",
+                    "value": null,
+                    "unit_code": null,
+                    "unit_label": null,
+                    "reporting_basis": null,
+                    "test_method": null,
+                    "state": "not_tested",
+                    "state_label": "Not tested",
+                    "reason": null,
+                    "reason_label": null,
+                    "level": null,
+                    "standard_code": null
+                }
+            ]
+        },
+        "problems": [
+            {
+                "id": 4,
+                "name": "Low phosphorus",
+                "priority": "medium",
+                "sort_order": 0,
+                "from": null,
+                "evidence": [
+                    "confirmed_by_test"
+                ],
+                "evidence_labels": [
+                    "Confirmed by test"
+                ],
+                "ruled_out": false,
+                "reason": "Your soil test shows Phosphorus (P): Low.",
+                "treatments": []
+            }
+        ],
+        "fertilizer": {
+            "status": "no_recommendation",
+            "message": "No fertilizer amount is set for this crop yet. Ask an agriculture expert.",
+            "recommendation_id": null,
+            "area_reason": null,
+            "area_reason_label": null,
+            "nutrients": []
+        },
+        "technical": [
+            {
+                "code": "soil_ph",
+                "label": "Soil pH",
+                "value": "7.5",
+                "unit_label": null,
+                "method": null,
+                "standard_code": "soil_ph_in",
+                "level": "neutral",
+                "quantity_basis": []
+            },
+            {
+                "code": "electrical_conductivity",
+                "label": "Electrical Conductivity (EC)",
+                "value": "0.6",
+                "unit_label": "dS/m",
+                "method": null,
+                "standard_code": "electrical_conductivity_in",
+                "level": "non_saline",
+                "quantity_basis": []
+            },
+            {
+                "code": "phosphorus",
+                "label": "Phosphorus (P)",
+                "value": "8",
+                "unit_label": "kg/ha",
+                "method": null,
+                "standard_code": "phosphorus_in",
+                "level": "low",
+                "quantity_basis": []
+            }
+        ],
+        "updated_at": {
+            "date": "2026-12-19",
+            "label": "19 Dec 2026"
+        }
+    },
+    "pagination": null,
+    "message": "Soil report retrieved successfully."
+}

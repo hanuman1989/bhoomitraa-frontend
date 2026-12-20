@@ -15,13 +15,7 @@ import {
   cropControl,
   cropPrimary,
 } from "../../../crops/_components/CropUi";
-import type { SoilTestOcrSettings } from "@/types/account/cropTimeline";
-import {
-  canBeRead,
-  fileSize,
-  type UploadItem,
-  type UploadLimits,
-} from "./soilTestFiles";
+import { fileSize, type UploadItem, type UploadLimits } from "./soilTestFiles";
 
 export interface UploadDetails {
   testDate: string;
@@ -78,14 +72,11 @@ function PickerButton({
  * file (a photo or a PDF); choosing again replaces it. The file shows its
  * preview, size and state.
  * The test date and lab name are optional and folded away; attaching to an
- * existing report has no details. While reading is on (`ocr`), the info notice
- * says the values will be read, and a note says early when these files will
- * not be read; saving is never blocked for it.
+ * existing report has no details.
  */
 export default function SoilTestUploadForm({
   items,
   limits,
-  ocr,
   attach,
   shared,
   details,
@@ -99,7 +90,6 @@ export default function SoilTestUploadForm({
 }: {
   items: UploadItem[];
   limits: UploadLimits;
-  ocr?: SoilTestOcrSettings;
   attach: boolean;
   shared: boolean;
   details: UploadDetails;
@@ -117,14 +107,6 @@ export default function SoilTestUploadForm({
     ...limits.extensions.map((extension) => `.${extension}`),
   ].join(",");
   const today = new Date().toLocaleDateString("en-CA");
-  const autoRead = ocr?.enabled === true && !attach;
-  const manualOnly =
-    autoRead &&
-    items.length > 0 &&
-    !canBeRead(
-      items.map((item) => item.file),
-      ocr,
-    );
   return (
     <div className="space-y-4">
       {shared && <CropNotice>{t("sharedNotice")}</CropNotice>}
@@ -162,8 +144,6 @@ export default function SoilTestUploadForm({
       </section>
 
       {problem && <CropNotice error>{problem}</CropNotice>}
-      {manualOnly && <CropNotice>{t("upload.manualOnlyNote")}</CropNotice>}
-
       {items.length > 0 && (
         <section aria-labelledby="soil-test-pages" className="space-y-2">
           <h3
@@ -241,16 +221,15 @@ export default function SoilTestUploadForm({
           <span className="block text-gray-600 dark:text-gray-300">
             {t("uploadInfoOther")}
           </span>
-          {autoRead && (
-            <>
-              <span className="mt-2 block text-gray-950 dark:text-white">
-                {t("upload.autoReadNotice")}
-              </span>
-              <span className="block text-gray-600 dark:text-gray-300">
-                {t("upload.autoReadNoticeOther")}
-              </span>
-            </>
-          )}
+        </span>
+      </p>
+      {/* How to take a photo the backend can read. */}
+      <p className="-mt-2 px-3 text-xs">
+        <span className="block text-gray-700 dark:text-gray-200">
+          {t("photoTip")}
+        </span>
+        <span className="block text-gray-500 dark:text-gray-400">
+          {t("photoTipOther")}
         </span>
       </p>
 

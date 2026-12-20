@@ -17,6 +17,7 @@ import {
   rescheduleActivity,
   updateActivityStatus,
 } from "@/actions/account/farm-crop-timeline";
+import LogoScanLoader from "@/components/common/LogoScanLoader";
 import type { ActionResult } from "@/types/api";
 import type {
   ActivityMutationData,
@@ -51,13 +52,13 @@ import TimelineToolbar, {
 import TimelineRail, { type VisibleSection } from "./TimelineRail";
 import TimelineCalendarList from "./TimelineCalendarList";
 import TimelineEmptyState from "./TimelineEmptyState";
-import TimelineGeneratingLoader from "./TimelineGeneratingLoader";
 import AddNoteDialog from "./AddNoteDialog";
 import AddExpenseDialog from "./activity-configuration/AddExpenseDialog";
 import AddLabourDialog from "./activity-configuration/AddLabourDialog";
 import RescheduleDialog from "./RescheduleDialog";
 import AddPhotoDialog from "./activity-configuration/AddPhotoDialog";
 import SmartActionDialog from "./smart-actions/SmartActionDialog";
+import { SOIL_REPORT_KEY } from "./smart-actions/smartActionDialogs";
 import TimelineScrollButtons from "./TimelineScrollButtons";
 import useScrollbarCursor from "./useScrollbarCursor";
 import { scrollBehavior, scrollParent } from "./timelineScroll";
@@ -88,10 +89,12 @@ type DialogState =
       kind: "smart";
       activity: TimelineActivity;
       action: TimelineSmartAction;
-      /** Soil Assessment: opens on a soil report or the history. */
+      /** Soil Assessment: opens on the history. */
       view?: SoilAssessmentStartView;
       /** The action that opened this one; it opens again after this one saves. */
       returnTo?: { activity: TimelineActivity; action: TimelineSmartAction };
+      /** Opened from the Soil Report: closing goes back to it (and reloads it). */
+      back?: { activity: TimelineActivity; action: TimelineSmartAction };
     };
 
 const noFilters: TimelineFilters = {
@@ -109,17 +112,6 @@ function timelineEntries(sections: TimelineSection[]): TimelineEntry[] {
   return sections.flatMap((section) =>
     section.activities.map((activity) => ({ section, activity })),
   );
-}
-
-/** The Soil Assessment that shows the crop's soil report: the first in the timeline. */
-function soilReportAction(sections: TimelineSection[]) {
-  for (const { activity } of timelineEntries(sections)) {
-    const action = activity.smart_actions.find(
-      (item) => item.key === "soil_assessment",
-    );
-    if (action) return { activity, action };
-  }
-  return null;
 }
 
 /** The farmer's current work: the earliest In progress activity, else the first due one. */
@@ -534,28 +526,6 @@ export default function CropTimeline({
     return next;
   };
 
-  /**
-   * The crop's current soil report, always from the crop route: shown in the
-   * crop's first Soil Assessment, else on its own over this activity's Soil
-   * Test (no Soil Assessment to show it in).
-   */
-  function openSoilReport(
-    activity: TimelineActivity,
-    cropCycleId?: number | null,
-  ) {
-    const view = {
-      screen: "current" as const,
-      ...(cropCycleId ? { cropCycleId } : {}),
-    };
-    const host = soilReportAction(data.sections);
-    if (host) return setDialog({ kind: "smart", ...host, view });
-    const soilTest = activity.smart_actions.find(
-      (item) => item.key === "soil_test",
-    );
-    if (soilTest)
-      setDialog({ kind: "smart", activity, action: soilTest, view });
-  }
-
   const actions: TimelineActionsValue = {
     editable: data.editable,
     busyId,
@@ -587,7 +557,6 @@ export default function CropTimeline({
     askDeletePhoto: (activity, photo, onDeleted) =>
       setDialog({ kind: "deletePhoto", activity, photo, onDeleted }),
     reschedule: (activity) => setDialog({ kind: "reschedule", activity }),
-    soilReport: openSoilReport,
     smartAction: (activity, action, view) =>
       setDialog({ kind: "smart", activity, action, view }),
   };
@@ -605,7 +574,6 @@ export default function CropTimeline({
     () => currentEntry(timelineEntries(data.sections)),
     [data.sections],
   );
-  const soilReport = soilReportAction(data.sections);
 
   /** Shows the current activity: clears filters that hide it, opens it, scrolls and highlights it. */
   function goToCurrent() {
@@ -910,16 +878,10 @@ export default function CropTimeline({
           activity={dialog.activity}
           timeline={data}
           initialView={dialog.view}
-          onClose={() => setDialog(null)}
-          onRefresh={() => void reloadTimeline()}
-          onViewSoilReport={
-            soilReport ||
-            dialog.activity.smart_actions.some(
-              (item) => item.key === "soil_test",
-            )
-              ? () => openSoilReport(dialog.activity)
-              : undefined
+          onClose={() =>
+            setDialog(dialog.back ? { kind: "smart", ...dialog.back } : null)
           }
+          onRefresh={() => void reloadTimeline()}
           onEditCrop={() => {
             setDialog(null);
             setEditingCrop(true);
@@ -937,13 +899,14 @@ export default function CropTimeline({
             const action = target?.smart_actions.find(
               (item) => item.key === key,
             );
-            if (target && action)
-              setDialog({
-                kind: "smart",
-                activity: target,
-                action,
-                returnTo: { activity: dialog.activity, action: dialog.action },
-              });
+            if (!target || !action) return;
+            const opener = { activity: dialog.activity, action: dialog.action };
+            // From the Soil Report, its own after-save steps stay; only closing returns.
+            setDialog(
+              dialog.action.key === SOIL_REPORT_KEY
+                ? { kind: "smart", activity: target, action, back: opener }
+                : { kind: "smart", activity: target, action, returnTo: opener },
+            );
           }}
         />
       )}
@@ -959,7 +922,12 @@ export default function CropTimeline({
           }}
         />
       )}
-      {generating && <TimelineGeneratingLoader />}
+      {generating && (
+        <LogoScanLoader
+          title={t("generating.title")}
+          description={t("generating.description")}
+        />
+      )}
     </TimelineActionsContext.Provider>
   );
 }

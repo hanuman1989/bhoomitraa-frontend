@@ -746,8 +746,7 @@ test("stage list keeps backend sequence order and exactly the seven approved col
   assert.equal(
     findAll(
       tree,
-      (element) =>
-        element.type === "badge" && element.props.children === "Wheat",
+      (element) => element.type === "td" && element.props.children === "Wheat",
     ).length,
     2,
   );

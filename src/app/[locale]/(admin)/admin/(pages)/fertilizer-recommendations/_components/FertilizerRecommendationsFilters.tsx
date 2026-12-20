@@ -1,66 +1,44 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { useTransition } from "react";
+import { useForm } from "react-hook-form";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
-import Input from "@/components/admin/form/input/InputField";
-import Label from "@/components/admin/form/Label";
 import FilterSelect from "@/components/admin/common/FilterSelect";
-import TimelineRelationSelect from "@/app/[locale]/(admin)/admin/(pages)/crop-stage-timelines/_components/TimelineRelationSelect";
 import { RefreshIcon } from "@/icons";
 import type {
   FertilizerRecommendationFilters,
-  FertilizerRecommendationConfiguration,
+  NamedRecord,
 } from "@/types/admin/fertilizerRecommendation";
-import type {
-  TimelineChoices,
-  TimelineSelections,
-} from "@/types/admin/cropStageTimeline";
+
+const EMPTY: FertilizerRecommendationFilters = {
+  crop_id: "",
+  is_verified: "",
+  is_active: "",
+  coverage: "",
+};
 
 export default function FertilizerRecommendationsFilters({
   initialFilters,
-  configuration,
-  choices,
-  selections,
+  crops,
 }: {
   initialFilters: FertilizerRecommendationFilters;
-  configuration: FertilizerRecommendationConfiguration;
-  choices: TimelineChoices;
-  selections: TimelineSelections;
+  crops: NamedRecord[];
 }) {
   const t = useTranslations("fertilizerRecommendations"),
     router = useRouter(),
     params = useSearchParams();
   const [pending, startTransition] = useTransition();
-  const { register, control, getValues, reset, handleSubmit } =
+  const { register, getValues, reset } =
     useForm<FertilizerRecommendationFilters>({ defaultValues: initialFilters });
-  const keyword = useWatch({ control, name: "keyword" });
-  useEffect(() => {
-    if (keyword.trim() === initialFilters.keyword) return;
-    const timer = setTimeout(() => {
-      const query = new URLSearchParams(params.toString());
-      query.delete("page");
-      query.delete("recommendation_type");
-      if (keyword.trim()) query.set("keyword", keyword.trim());
-      else query.delete("keyword");
-      startTransition(() =>
-        router.replace(
-          `/admin/fertilizer-recommendations${query.size ? `?${query}` : ""}`,
-          { scroll: false },
-        ),
-      );
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [keyword, initialFilters.keyword, params, router]);
+
+  /** Filters live in the URL; any change goes back to page 1. */
   function apply(values: FertilizerRecommendationFilters) {
     const query = new URLSearchParams(params.toString());
     query.delete("page");
-    query.delete("recommendation_type");
     for (const [key, value] of Object.entries(values)) {
-      if (value !== "" && !(key === "coverage" && value === "all"))
-        query.set(key, value.trim());
+      if (value) query.set(key, value);
       else query.delete(key);
     }
     startTransition(() =>
@@ -70,108 +48,65 @@ export default function FertilizerRecommendationsFilters({
       ),
     );
   }
+  const onChange = { onChange: () => apply(getValues()) };
+
   return (
     <form
-      onSubmit={handleSubmit(apply)}
+      onSubmit={(event) => event.preventDefault()}
       aria-label={t("filters.label")}
       aria-busy={pending}
       className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
     >
       <fieldset
         disabled={pending}
-        className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-7"
+        className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-5"
       >
         <legend className="sr-only">{t("filters.label")}</legend>
-        <div>
-          <Label htmlFor="recommendations-search">{t("filters.keyword")}</Label>
-          <Input
-            {...register("keyword")}
-            id="recommendations-search"
-            type="search"
-            maxLength={150}
-            placeholder={t("filters.placeholder")}
-          />
-        </div>
-        <Controller
-          name="crop_id"
-          control={control}
-          render={({ field }) => (
-            <TimelineRelationSelect
-              kind="crop"
-              id="recommendations-crop"
-              label={t("fields.crop_id")}
-              value={field.value}
-              onChange={(value) => {
-                field.onChange(value);
-                apply({ ...getValues(), crop_id: value });
-              }}
-              initialPage={choices.crop}
-              initialSelection={selections.crop}
-              disabled={pending}
-              emptyLabel={t("filters.allCrops")}
-              placeholder={t("filters.allCrops")}
-            />
-          )}
-        />
         <FilterSelect
-          {...register("coverage", {
-            onChange: () => apply(getValues()),
-          })}
-          id="recommendations-coverage"
-          label={t("fields.coverage")}
+          {...register("crop_id", onChange)}
+          id="recommendations-crop"
+          label={t("filters.crop")}
         >
-          {configuration.coverage_options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
+          <option value="">{t("filters.allCrops")}</option>
+          {crops.map((crop) => (
+            <option key={crop.id} value={String(crop.id)}>
+              {crop.name ?? `#${crop.id}`}
             </option>
           ))}
         </FilterSelect>
         <FilterSelect
-          {...register("irrigation_condition", {
-            onChange: () => apply(getValues()),
-          })}
-          id="recommendations-irrigation"
-          label={t("fields.irrigation_condition")}
+          {...register("is_verified", onChange)}
+          id="recommendations-verified"
+          label={t("filters.verified")}
         >
-          <option value="">{t("filters.allIrrigation")}</option>
-          {configuration.irrigation_conditions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </FilterSelect>
-        <FilterSelect
-          {...register("is_verified", { onChange: () => apply(getValues()) })}
-          id="recommendations-verification"
-          label={t("fields.is_verified")}
-        >
-          <option value="">{t("filters.allVerification")}</option>
+          <option value="">{t("filters.all")}</option>
           <option value="1">{t("verified")}</option>
-          <option value="0">{t("pending")}</option>
+          <option value="0">{t("unverified")}</option>
         </FilterSelect>
         <FilterSelect
-          {...register("is_active", { onChange: () => apply(getValues()) })}
-          id="recommendations-status"
-          label={t("fields.status")}
+          {...register("is_active", onChange)}
+          id="recommendations-active"
+          label={t("filters.active")}
         >
-          <option value="">{t("filters.allStatuses")}</option>
+          <option value="">{t("filters.all")}</option>
           <option value="1">{t("active")}</option>
           <option value="0">{t("inactive")}</option>
+        </FilterSelect>
+        <FilterSelect
+          {...register("coverage", onChange)}
+          id="recommendations-coverage"
+          label={t("filters.coverage")}
+        >
+          <option value="">{t("filters.all")}</option>
+          <option value="with_levels">{t("filters.withLevels")}</option>
+          <option value="general_only">{t("filters.generalOnly")}</option>
         </FilterSelect>
         <div className="flex self-start pt-6">
           <button
             type="button"
             onClick={() => {
-              const empty: FertilizerRecommendationFilters = {
-                keyword: "",
-                crop_id: "",
-                coverage: "all",
-                irrigation_condition: "",
-                is_verified: "",
-                is_active: "",
-              };
-              reset(empty);
-              apply(empty);
+              reset(EMPTY);
+              apply(EMPTY);
             }}
             className="flex h-9 items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300"
           >

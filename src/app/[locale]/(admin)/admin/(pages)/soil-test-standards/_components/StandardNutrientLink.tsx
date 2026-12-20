@@ -2,68 +2,18 @@
 
 import { useState } from "react";
 import { Controller, useWatch, type UseFormReturn } from "react-hook-form";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import Input from "@/components/admin/form/input/InputField";
 import Label from "@/components/admin/form/Label";
 import type {
-  SoilTestParameterOption,
   SoilTestStandardFormValues,
   SoilTestStandardOptions,
 } from "@/types/admin/soilTestStandard";
 import StandardCard from "./StandardCard";
-import { statusName } from "./standardForm";
 
 const note = "rounded-lg p-3 text-sm";
 const warning = `${note} bg-warning-50 text-warning-700 dark:bg-warning-950 dark:text-warning-300`;
 const info = `${note} bg-brand-25 text-gray-600 dark:bg-brand-500/10 dark:text-gray-300`;
-
-/** The Fertilizer Recommendation columns a linked nutrient gets. */
-function ColumnsPreview({
-  code,
-  parameter,
-  options,
-}: {
-  code: string;
-  parameter: SoilTestParameterOption;
-  options: SoilTestStandardOptions;
-}) {
-  const t = useTranslations("soilTestStandards.nutrients"),
-    locale = useLocale();
-  const cell =
-    "border border-gray-200 px-2 py-1.5 text-start whitespace-nowrap dark:border-gray-700";
-  return (
-    <div>
-      <p className="mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-300">
-        {t("columnsFor", { code })}
-      </p>
-      <div className="custom-scrollbar overflow-x-auto">
-        <table className="text-xs text-gray-600 dark:text-gray-300">
-          <thead className="bg-gray-50 dark:bg-gray-800/40">
-            <tr>
-              <th scope="col" className={`${cell} font-medium`}>
-                {t("general")}
-              </th>
-              {parameter.statuses.map((status) => (
-                <th key={status} scope="col" className={`${cell} font-medium`}>
-                  {statusName(status, options.statuses, locale)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              {["general", ...parameter.statuses].map((status) => (
-                <td key={status} className={cell}>
-                  {t("quantity")}
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
 
 export default function StandardNutrientLink({
   form,
@@ -112,14 +62,6 @@ export default function StandardNutrientLink({
               <p className="text-sm text-gray-600 dark:text-gray-300">
                 {t("explain")}
               </p>
-              {linked.map((code) => (
-                <ColumnsPreview
-                  key={code}
-                  code={code}
-                  parameter={parameter}
-                  options={options}
-                />
-              ))}
               {!linked.length && <p className={warning}>{t("noneLinked")}</p>}
               {mismatched.map((code) => (
                 <p key={code} className={warning}>

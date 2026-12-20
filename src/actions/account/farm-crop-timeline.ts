@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/userAuth/dal";
 import { handleActionError } from "@/lib/api/handleActionError";
 import { accountCropTimelineAPI } from "@/lib/apis/account/farm-crop-timeline";
 import type { FarmCropPhoto } from "@/types/account/farmCropPhoto";
+import type { SoilReport } from "@/types/account/soilReport";
 import type { ActionResult, ApiResponse, PaginatedResponse } from "@/types/api";
 import type {
   FarmCropLabour,
@@ -29,18 +30,15 @@ import type {
   SoilAssessmentStepInput,
   SoilAssessmentTarget,
   SoilField,
-  SoilHealthReportTarget,
   SoilHistoryPage,
   SoilQuestionHistoryRow,
-  SoilReport,
   SoilTestCreateInput,
-  SoilTestExtractionConfirmData,
-  SoilTestExtractionConfirmRequest,
-  SoilTestExtractionStart,
-  SoilTestExtractionState,
+  SoilTestDeleteData,
+  SoilTestDiscardData,
   SoilTestHistoryFilter,
+  SoilTestHistoryItem,
+  SoilTestOptions,
   SoilTestReportDetail,
-  SoilTestReportSummary,
   SoilTestResultsInput,
   SoilTestSaveData,
   SoilTestSmartAction,
@@ -64,9 +62,6 @@ type FallbackKey =
   | "smartActions.cropDetails.loadFailed"
   | "smartActions.soilAssessment.loadFailed"
   | "smartActions.soilAssessment.saveFailed"
-  | "smartActions.soilReport.loadFailed"
-  | "smartActions.soilReport.createFailed"
-  | "smartActions.soilReport.updateFailed"
   | "smartActions.sowingMethod.loadFailed"
   | "smartActions.sowingMethod.saveFailed"
   | "smartActions.fieldLayout.loadFailed"
@@ -74,6 +69,8 @@ type FallbackKey =
   | "smartActions.fieldLayout.saveFailed"
   | "smartActions.soilTest.loadFailed"
   | "smartActions.soilTest.saveFailed"
+  | "smartActions.soilTest.deleteFailed"
+  | "smartActions.soilReport.loadFailed"
   | "expenseDialog.categoriesLoadFailed"
   | "expenseDialog.saveFailed"
   | "expenseDialog.deleteFailed"
@@ -390,6 +387,32 @@ export async function getCropDetailsSmartAction(
     activityId,
     () => accountCropTimelineAPI.cropDetails(activityId),
     "smartActions.cropDetails.loadFailed",
+  );
+}
+
+/**
+ * The crop's Soil Report for a timeline activity. A 404 (the activity has no
+ * soil smart action, or is not the farmer's) comes back with
+ * `errors.report: ["not_found"]`, so the dialog closes instead of retrying.
+ */
+export async function getSoilReport(
+  activityId: number,
+): Promise<ActionResult<SoilReport>> {
+  return run(
+    activityId,
+    async () => {
+      try {
+        return await accountCropTimelineAPI.soilReport(activityId);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404)
+          throw new ApiError(error.message, 404, {
+            ...error.errors,
+            report: ["not_found"],
+          });
+        throw error;
+      }
+    },
+    "smartActions.soilReport.loadFailed",
   );
 }
 
@@ -744,127 +767,6 @@ export async function getSoilAssessmentHistoryItem(
   );
 }
 
-/**
- * The soil report of a saved assessment, for an activity or a whole farm.
- * `missing`: the assessment has no report yet (404), so the screen offers
- * Create report instead of Retry.
- */
-export async function getSoilReport(
-  target: SoilAssessmentTarget,
-  assessmentId: number,
-): Promise<ActionResult<SoilReport> & { missing?: boolean }> {
-  const fallback = "smartActions.soilReport.loadFailed";
-  if (!validId(assessmentId)) return rejected(fallback);
-  let missing = false;
-  const result = await soilRun(
-    target,
-    async () => {
-      try {
-        return await accountCropTimelineAPI.soilReport(target, assessmentId);
-      } catch (error) {
-        missing = error instanceof ApiError && error.status === 404;
-        throw error;
-      }
-    },
-    fallback,
-  );
-  return missing ? { ...result, missing } : result;
-}
-
-/**
- * Creates the missing report of a saved assessment (Create report, Try
- * again). The backend returns the existing report when there already is one.
- */
-export async function generateSoilReport(
-  target: SoilAssessmentTarget,
-  assessmentId: number,
-): Promise<ActionResult<SoilReport>> {
-  const fallback = "smartActions.soilReport.createFailed";
-  if (!validId(assessmentId)) return rejected(fallback);
-  return soilRun(
-    target,
-    () => accountCropTimelineAPI.generateSoilReport(target, assessmentId),
-    fallback,
-  );
-}
-
-/**
- * Sends an Update report request through `send`. The message says whether
- * the report changed. Too many updates (429) get their own message: wait a
- * minute and try again.
- */
-async function updateReport(
-  send: (
-    request: () => Promise<ApiResponse<SoilReport>>,
-  ) => Promise<ActionResult<SoilReport>>,
-  request: () => Promise<ApiResponse<SoilReport>>,
-): Promise<ActionResult<SoilReport>> {
-  let throttled = false;
-  const result = await send(async () => {
-    try {
-      return await request();
-    } catch (error) {
-      throttled = error instanceof ApiError && error.status === 429;
-      throw error;
-    }
-  });
-  if (!throttled) return result;
-  const t = await getTranslations("farmerCropTimeline");
-  return {
-    success: false,
-    message: t("smartActions.soilReport.updateThrottled"),
-  };
-}
-
-/** Update report: rebuilds a saved assessment's report from the same answers. */
-export async function regenerateSoilReport(
-  target: SoilAssessmentTarget,
-  assessmentId: number,
-): Promise<ActionResult<SoilReport>> {
-  const fallback = "smartActions.soilReport.updateFailed";
-  if (!validId(assessmentId)) return rejected(fallback);
-  return updateReport(
-    (request) => soilRun(target, request, fallback),
-    () => accountCropTimelineAPI.regenerateSoilReport(target, assessmentId),
-  );
-}
-
-/** Runs a soil health report request once the target is a crop or a farm with a valid id. */
-function healthRun<T>(
-  target: SoilHealthReportTarget,
-  request: () => Promise<ApiResponse<T>>,
-  fallbackKey: FallbackKey,
-): Promise<ActionResult<T>> {
-  if (target?.type !== "crop" && target?.type !== "farm")
-    return rejected(fallbackKey);
-  return run(target.id, request, fallbackKey);
-}
-
-/**
- * A crop's or farm's current soil health report: saved (its own latest
- * assessment's) or built now from the latest information (`live`).
- */
-export async function getSoilHealthReport(
-  target: SoilHealthReportTarget,
-): Promise<ActionResult<SoilReport>> {
-  return healthRun(
-    target,
-    () => accountCropTimelineAPI.soilHealthReport(target),
-    "smartActions.soilReport.loadFailed",
-  );
-}
-
-/** Update report on a crop's or farm's current report (a saved one; a live one never changes). */
-export async function updateSoilHealthReport(
-  target: SoilHealthReportTarget,
-): Promise<ActionResult<SoilReport>> {
-  const fallback = "smartActions.soilReport.updateFailed";
-  return updateReport(
-    (request) => healthRun(target, request, fallback),
-    () => accountCropTimelineAPI.updateSoilHealthReport(target),
-  );
-}
-
 export async function deleteActivityNote(
   noteId: number,
 ): Promise<ActionResult<ActivityMutationData>> {
@@ -893,14 +795,36 @@ function soilTestFiles(form: FormData): FormData {
   return data;
 }
 
-export async function getSoilTestSmartAction(
+/**
+ * What the Soil Test dialog needs: its payload and the parameter options of the
+ * farm's state. `parts` says which to load; the other is null. One action loads
+ * both, because Next.js runs actions called from the browser one after another.
+ */
+export async function loadSoilTest(
   activityId: number,
-): Promise<ActionResult<SoilTestSmartAction>> {
-  return run(
-    activityId,
-    () => accountCropTimelineAPI.soilTest(activityId),
-    soilTestLoad,
-  );
+  stateId: number | null,
+  parts: { payload: boolean; options: boolean },
+): Promise<{
+  payload: ActionResult<SoilTestSmartAction> | null;
+  options: ActionResult<SoilTestOptions> | null;
+}> {
+  const [payload, options] = await Promise.all([
+    parts.payload
+      ? run(
+          activityId,
+          () => accountCropTimelineAPI.soilTest(activityId),
+          soilTestLoad,
+        )
+      : null,
+    parts.options
+      ? run(
+          activityId,
+          () => accountCropTimelineAPI.soilTestOptions(stateId),
+          soilTestLoad,
+        )
+      : null,
+  ]);
+  return { payload, options };
 }
 
 /**
@@ -975,62 +899,11 @@ export async function addSoilTestFiles(
   );
 }
 
-/** The reading of a report, for the loader's polling and for resuming. It never starts a reading. */
-export async function getSoilTestExtraction(
-  activityId: number,
-  reportId: number,
-): Promise<ActionResult<SoilTestExtractionState>> {
-  if (!validId(reportId)) return rejected(soilTestLoad);
-  return run(
-    activityId,
-    () => accountCropTimelineAPI.soilTestExtraction(activityId, reportId),
-    soilTestLoad,
-  );
-}
-
-/** Reads a saved report on the farmer's request, or tries again after a failure. */
-export async function startSoilTestExtraction(
-  activityId: number,
-  reportId: number,
-): Promise<ActionResult<SoilTestExtractionStart>> {
-  if (!validId(reportId)) return rejected(soilTestSave);
-  return run(
-    activityId,
-    () => accountCropTimelineAPI.startSoilTestExtraction(activityId, reportId),
-    soilTestSave,
-  );
-}
-
-/** Verify & Save: the values the farmer checked become the report's results. */
-export async function confirmSoilTestExtraction(
-  activityId: number,
-  reportId: number,
-  input: SoilTestExtractionConfirmRequest,
-): Promise<ActionResult<SoilTestExtractionConfirmData>> {
-  const codes = Object.keys(input.results);
-  if (
-    !validId(reportId) ||
-    !photoIdPattern.test(input.attempt_id) ||
-    !codes.every((code) => parameterCode.test(code))
-  )
-    return rejected(soilTestSave);
-  return run(
-    activityId,
-    () =>
-      accountCropTimelineAPI.confirmSoilTestExtraction(
-        activityId,
-        reportId,
-        input,
-      ),
-    soilTestSave,
-  );
-}
-
 export async function getSoilTestHistory(
   activityId: number,
   filter: SoilTestHistoryFilter,
   page: number,
-): Promise<ActionResult<SoilHistoryPage<SoilTestReportSummary>>> {
+): Promise<ActionResult<SoilHistoryPage<SoilTestHistoryItem>>> {
   if (!validId(page) || !["all", "farm", "crop"].includes(filter))
     return rejected(soilTestLoad);
   return run(
@@ -1055,6 +928,50 @@ export async function getSoilTestHistory(
   );
 }
 
+/**
+ * Deletes a report completely. `expected_updated_at` is the history item's
+ * `updated_at`; `filter` is the history list shown, whose page 1 comes back.
+ * A 404 carries `errors.report: ["not_found"]`, so the dialog reloads the list.
+ */
+export async function deleteSoilTestReport(
+  activityId: number,
+  reportId: number,
+  input: { expected_updated_at: string; filter: SoilTestHistoryFilter },
+): Promise<ActionResult<SoilTestDeleteData>> {
+  const deleteFailed = "smartActions.soilTest.deleteFailed";
+  if (
+    !validId(reportId) ||
+    typeof input.expected_updated_at !== "string" ||
+    input.expected_updated_at === "" ||
+    input.expected_updated_at.length > 64 ||
+    !["all", "farm", "crop"].includes(input.filter)
+  )
+    return rejected(deleteFailed);
+  return run(
+    activityId,
+    async () => {
+      try {
+        return await accountCropTimelineAPI.deleteSoilTest(
+          activityId,
+          reportId,
+          {
+            expected_updated_at: input.expected_updated_at,
+            filter: input.filter,
+          },
+        );
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404)
+          throw new ApiError(error.message, 404, {
+            ...error.errors,
+            report: ["not_found"],
+          });
+        throw error;
+      }
+    },
+    deleteFailed,
+  );
+}
+
 export async function getSoilTestReport(
   activityId: number,
   reportId: number,
@@ -1065,4 +982,44 @@ export async function getSoilTestReport(
     () => accountCropTimelineAPI.soilTestReport(activityId, reportId),
     soilTestLoad,
   );
+}
+
+/**
+ * Reads the values from a saved report's file. The report comes back with its
+ * `extraction`: candidates to check, or why the reading failed. Nothing is saved.
+ * When the reading shows a just-saved upload is not a clear soil test report,
+ * the backend deletes it (422 with `data.deleted`): that state comes back as
+ * `discarded`, so the timeline and the dialog can redraw.
+ */
+export async function readSoilTestReport(
+  activityId: number,
+  reportId: number,
+): Promise<
+  ActionResult<SoilTestReportDetail> & { discarded?: SoilTestDiscardData }
+> {
+  if (!validId(reportId)) return rejected(soilTestSave);
+  let discarded: SoilTestDiscardData | undefined;
+  const result = await run(
+    activityId,
+    async () => {
+      try {
+        return await accountCropTimelineAPI.readSoilTestReport(
+          activityId,
+          reportId,
+        );
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          error.status === 422 &&
+          typeof error.data === "object" &&
+          error.data !== null &&
+          (error.data as { deleted?: unknown }).deleted === true
+        )
+          discarded = error.data as SoilTestDiscardData;
+        throw error;
+      }
+    },
+    soilTestSave,
+  );
+  return discarded ? { ...result, discarded } : result;
 }

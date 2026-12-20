@@ -122,7 +122,7 @@ export default function UpdatePassword({ user, onClose }: UpdatePasswordProps) {
                     {...register("password", {
                       required: t("validation.passwordRequired"),
                       minLength: {
-                        value: 8,
+                        value: 12,
                         message: t("validation.passwordMin"),
                       },
                       maxLength: {

@@ -14,7 +14,7 @@ const featurePath = base + "irrigation/_components/";
 const cn = (...values) => twMerge(clsx(values));
 
 function load(file, dependencies) {
-  const module = { exports: {} };
+  const loaded = { exports: {} };
   vm.runInNewContext(
     ts.transpileModule(fs.readFileSync(file, "utf8"), {
       compilerOptions: {
@@ -25,8 +25,8 @@ function load(file, dependencies) {
       },
     }).outputText,
     {
-      module,
-      exports: module.exports,
+      module: loaded,
+      exports: loaded.exports,
       require(name) {
         if (name === "react/jsx-runtime") return jsx;
         if (Object.hasOwn(dependencies, name)) return dependencies[name];
@@ -34,7 +34,7 @@ function load(file, dependencies) {
       },
     },
   );
-  return module.exports;
+  return loaded.exports;
 }
 const sourceTypes = [
   "borewell",

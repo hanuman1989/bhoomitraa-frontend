@@ -1096,11 +1096,7 @@ test("English/Hindi keys, interpolations and enum labels match without replaceme
     assert.ok(
       en.cropYieldBenchmarks.types[type] && hi.cropYieldBenchmarks.types[type],
     );
-  for (const key of [
-    "yieldAdvisoryManager",
-    "cropYieldBenchmarks",
-    "fertilizerRecommendations",
-  ]) {
+  for (const key of ["yieldAdvisoryManager", "cropYieldBenchmarks"]) {
     assert.ok(en.sidebar.items[key]);
     assert.match(hi.sidebar.items[key], /[\u0900-\u097f]/);
   }

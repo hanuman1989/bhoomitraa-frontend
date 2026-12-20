@@ -129,16 +129,6 @@ const translator = (key, params) =>
   params ? `${key}:${JSON.stringify(params)}` : key;
 const translate = () => translator;
 const icons = new Proxy({}, { get: (_, name) => name });
-/** Soil Report texts in English, as useReportText gives them for `en`. */
-const reportText = {
-  main: (text) => text?.en ?? "",
-  other: (text) => text?.hi ?? "",
-};
-/** The report screen's key, as useSoilReport builds it. */
-const soilReportKey = (source) =>
-  source.kind === "current"
-    ? `current:${source.target.type}:${source.target.id}`
-    : `${source.target.type}:${source.target.id}:${source.assessmentId}`;
 
 // What the API sends: the registry's six questions with 14/12/7/7/8/16
 // choices (the backend's config/soil_assessment.php).
@@ -641,11 +631,7 @@ function dialog(
     },
     "./SoilAssessmentContent": "SoilAssessmentContent",
     "./SoilAssessmentHistory": "SoilAssessmentHistory",
-    "./SoilAssessmentReportScreen": "SoilAssessmentReportScreen",
     "./SoilAssessmentSkeleton": "SoilAssessmentSkeleton",
-    "../soil-report/SoilReportSummaryCard": "SoilReportSummaryCard",
-    "../soil-report/soilReportText": { useReportText: () => reportText },
-    "../soil-report/useSoilReport": { soilReportKey },
     "./soilAssessmentWizard": wizard,
     "./useSoilAssessment": hook,
     "../../../crop-timeline/_components/TimelineDialogShell":
@@ -1232,28 +1218,15 @@ test("the history panel loads its first page, appends Load more, and retries a f
   assert.equal(closed, 1);
 });
 
-test("every assessment's history section has its report count and View report or Create report, reloaded in place after a new report", async () => {
+test("every assessment's history rows have no soil report, the newest is Latest, and nothing opens over it", async () => {
   const runtime = hooks();
   const calls = [];
-  const withReport = (id, report) => ({ ...record(id), report });
-  const pages = [
-    // Page 1 and 2, then both again after a report was created.
-    [withReport(31, reportSummary()), withReport(25, missingReport(25))],
-    [withReport(20, missingReport(20))],
-    [
-      withReport(31, reportSummary()),
-      withReport(25, reportSummary({ assessment_id: 25 })),
-    ],
-    [withReport(20, missingReport(20))],
-  ].map((items, index) => ({
-    success: true,
-    data: {
-      items,
-      current_page: index % 2 ? 2 : 1,
-      last_page: 2,
-      total: 3,
-    },
-  }));
+  const pages = [[record(31), record(25)], [record(20)]].map(
+    (items, index) => ({
+      success: true,
+      data: { items, current_page: index + 1, last_page: 2, total: 3 },
+    }),
+  );
   const History = load(shared + "SoilAssessmentHistory.tsx", {
     react: runtime.react,
     "next/image": "Image",
@@ -1274,21 +1247,15 @@ test("every assessment's history section has its report count and View report or
     "./SoilAssessmentImage": "SoilAssessmentImage",
     "./soilAssessmentImages": { soilPhotoUrl: () => "/photo" },
     "./soilAssessmentWizard": wizardModule(),
-    "../soil-report/SoilReportSummaryCard": "SoilReportSummaryCard",
   }).default;
-  const opened = [];
   const props = {
     target: activityTarget,
     field: null,
     questions: questions(),
     referenceId: null,
-    refreshKey: 0,
-    onOpenReport: (...args) => opened.push(args),
     onClose() {},
-    children: "SoilAssessmentReportScreen",
   };
-  const render = (extra = {}) =>
-    runtime.render(History, { ...props, ...extra });
+  const render = () => runtime.render(History, props);
   render();
   await settle();
   let tree = render();
@@ -1298,57 +1265,26 @@ test("every assessment's history section has its report count and View report or
   render();
   await settle();
   tree = render();
-  // A screen opened over the history is rendered inside it.
-  assert.ok(
-    [tree.props.children].flat().includes("SoilAssessmentReportScreen"),
-  );
-  const footers = nodes(tree).filter(
-    (node) => node.type === "SoilReportSummaryCard",
-  );
-  assert.deepEqual(
-    footers.map((footer) => [
-      footer.props.variant,
-      footer.props.summary.status,
-    ]),
-    [
-      ["compact", "ready"],
-      ["compact", "missing"],
-      ["compact", "missing"],
-    ],
-  );
-  // The counts are in each row's report card, not in its header.
+  // One request per page; no page loads twice.
+  assert.deepEqual(clone(calls), [
+    [null, 1],
+    [null, 2],
+  ]);
+  // Nothing opens over the history: no slot for another screen.
   assert.equal(
-    nodes(tree).filter((node) => node.type === "SummaryCountChip").length,
+    fs
+      .readFileSync(shared + "SoilAssessmentHistory.tsx", "utf8")
+      .includes("children"),
+    false,
+  );
+  assert.equal(
+    nodes(tree).filter((node) => node.type === "SoilReportSummaryCard").length,
     0,
   );
-  // "Latest" is on the first (newest) assessment only.
   const sources = nodes(tree).filter((node) => node.type?.name === "Source");
   assert.deepEqual(
     sources.map((source) => source.props.latest),
     [true, false, false],
-  );
-  footers[0].props.onView();
-  footers[1].props.onCreate();
-  assert.deepEqual(opened, [
-    [31, false],
-    [25, true],
-  ]);
-
-  // A report was created: both pages load again in place.
-  render({ refreshKey: 1 });
-  await settle();
-  tree = render({ refreshKey: 1 });
-  assert.deepEqual(clone(calls), [
-    [null, 1],
-    [null, 2],
-    [null, 1],
-    [null, 2],
-  ]);
-  assert.deepEqual(
-    nodes(tree)
-      .filter((node) => node.type === "SoilReportSummaryCard")
-      .map((footer) => footer.props.summary.status),
-    ["ready", "ready", "missing"],
   );
 });
 
@@ -1380,359 +1316,81 @@ test("a completed crop shows only its summary and history, with no New Assessmen
   );
 });
 
-/** A soil report summary as history rows, the dialog and finalize send it (v4). */
-function reportSummary(overrides = {}) {
-  return {
-    ...JSON.parse(
-      fs.readFileSync(
-        "docs/soil-report/v4/examples/summary-assessment.json",
-        "utf8",
-      ),
-    ),
-    newer_evidence_available: null,
-    assessment_id: 31,
-    report_id: 7,
-    ...overrides,
-  };
-}
-const missingReport = (assessmentId = 31) =>
-  reportSummary({
-    assessment_id: assessmentId,
-    report_id: null,
-    status: "missing",
-    basis: null,
-    basis_line: null,
-    counts: null,
-    top_problems: [],
-    version_label: null,
-    can_create: true,
-  });
-const savedPayload = (latest) =>
+const savedPayload = () =>
   payload({
     state: "saved",
     saved: record(31),
     history: { available: true, count: 2 },
-    latest_report: latest,
   });
-const screenOf = (tree) => find(tree, "SoilAssessmentReportScreen");
 
-test("the saved summary shows its soil report banner and View report; Back returns to the summary", async () => {
+test("the saved summary has History, New Assessment and Close, and no soil report", async () => {
   const view = dialog({
-    getSoilAssessmentSmartAction: [ok(savedPayload(reportSummary()))],
+    getSoilAssessmentSmartAction: [ok(savedPayload())],
   });
   let tree = await opened(view);
-  const banner = content(tree).props.reportBanner;
-  assert.equal(banner.type, "SoilReportSummaryCard");
-  assert.equal(banner.props.variant, "compact");
-  assert.equal(banner.props.summary.assessment_id, 31);
-  // Footer: History · New Assessment · View report (primary) · Close.
+  assert.equal("reportBanner" in content(tree).props, false);
   const labels = nodes(tree.props.footer)
     .filter((node) => node.type === "button")
     .map((node) => textOf(node));
-  assert.deepEqual(labels, ["history", "newAssessment", "viewReport", "close"]);
-  assert.match(footerButton(tree, "viewReport").props.className, /^primary/);
-  assert.match(footerButton(tree, "close").props.className, /^button/);
-
-  footerButton(tree, "viewReport").props.onClick();
-  tree = view.render();
-  const screen = screenOf(tree);
-  assert.deepEqual(clone(screen.props.source), {
-    kind: "assessment",
-    target: activityTarget,
-    assessmentId: 31,
-  });
-  assert.deepEqual(clone(screen.props.start), { mode: "load" });
-  screen.props.onBack();
-  tree = view.render();
-  assert.equal(screenOf(tree), undefined);
-  assert.equal(content(tree).props.wizard.view, "summary");
-  assert.equal(view.closed(), 0);
-
-  // Saved before reports existed: the banner offers Create report; no View report.
-  const older = dialog({
-    getSoilAssessmentSmartAction: [ok(savedPayload(missingReport()))],
-  });
-  tree = await opened(older);
-  assert.equal(footerButton(tree, "viewReport"), undefined);
+  assert.deepEqual(labels, ["history", "newAssessment", "close"]);
   assert.match(footerButton(tree, "close").props.className, /^primary/);
-  content(tree).props.reportBanner.props.onCreate();
-  assert.deepEqual(clone(screenOf(older.render()).props.start), {
-    mode: "create",
-  });
+
+  // History opens over the summary; closing it returns there.
+  footerButton(tree, "history").props.onClick();
+  tree = view.render();
+  const history = find(tree, "SoilAssessmentHistory");
+  assert.equal(history.props.field, null);
+  history.props.onClose();
+  tree = view.render();
+  assert.equal(find(tree, "SoilAssessmentHistory"), undefined);
+  assert.equal(content(tree).props.wizard.view, "summary");
+  footerButton(tree, "close").props.onClick();
+  assert.equal(view.closed(), 1);
 });
 
-test("Save opens the new report, or the failure with Try again while the assessment stays saved", async () => {
+test("Save applies the timeline change and shows the saved summary; no report opens", async () => {
   const review = draft(
     { revision: 8, current_step: 7, can_review: true, can_finalize: true },
     settled(),
   );
-  const saveWith = async (report) => {
-    const view = dialog({
-      getSoilAssessmentSmartAction: [
-        ok(payload({ state: "draft", draft: review })),
-        ok(savedPayload(report.summary)),
-      ],
-      finalizeSoilAssessment: [
-        ok(
-          {
-            activity: { id: 8, status: "in_progress", tools_remaining: 0 },
-            stats: {},
-            current_stage_id: null,
-            section: { key: "before_sowing:8", done_count: 1, total_count: 1 },
-            soil_assessment: record(31),
-            report,
-          },
-          "Soil assessment saved.",
-        ),
-      ],
-    });
-    footerButton(await opened(view), "save").props.onClick();
-    await settle();
-    return view;
-  };
-
-  const ready = await saveWith({
-    status: "ready",
-    id: 7,
-    message: null,
-    summary: reportSummary(),
+  const view = dialog({
+    getSoilAssessmentSmartAction: [
+      ok(payload({ state: "draft", draft: review })),
+      ok(savedPayload()),
+    ],
+    finalizeSoilAssessment: [
+      ok(
+        {
+          activity: { id: 8, status: "in_progress", tools_remaining: 0 },
+          stats: {},
+          current_stage_id: null,
+          section: { key: "before_sowing:8", done_count: 1, total_count: 1 },
+          soil_assessment: record(31),
+        },
+        "Soil assessment saved.",
+      ),
+    ],
   });
-  let tree = ready.render();
-  // The timeline is updated exactly as before, then the report opens.
-  assert.equal(ready.saved.length, 1);
-  assert.equal(content(tree).props.wizard.view, "summary");
-  assert.equal(screenOf(tree).props.source.assessmentId, 31);
-  assert.deepEqual(clone(screenOf(tree).props.start), { mode: "load" });
-
-  const failed = await saveWith({
-    status: "failed",
-    id: null,
-    message: {
-      en: "We could not prepare the soil report.",
-      hi: "हम मिट्टी की रिपोर्ट तैयार नहीं कर सके।",
-    },
-    summary: missingReport(),
-  });
-  tree = failed.render();
-  assert.equal(failed.saved.length, 1);
-  assert.deepEqual(clone(screenOf(tree).props.start), {
-    mode: "failed",
-    message: "We could not prepare the soil report.",
-  });
-  assert.deepEqual(failed.toasts, [["success", "Soil assessment saved."]]);
-});
-
-test("reports open over the history; All assessments & reports goes back to it and Done closes everything", async () => {
-  let created = 0;
-  const view = dialog(
-    {
-      getSoilAssessmentSmartAction: [
-        ok(savedPayload(reportSummary())),
-        ok(savedPayload(reportSummary())),
-      ],
-    },
-    undefined,
-    activityTarget,
-    { onReportCreated: () => (created += 1) },
-  );
-  let tree = await opened(view);
-  footerButton(tree, "history").props.onClick();
-  tree = view.render();
-  let history = find(tree, "SoilAssessmentHistory");
-  assert.equal(history.props.field, null);
-  assert.equal(history.props.refreshKey, 0);
-
-  // Create report for an older assessment, stacked over the history.
-  history.props.onOpenReport(20, true);
-  tree = view.render();
-  history = find(tree, "SoilAssessmentHistory");
-  assert.equal(history.props.children.type, "SoilAssessmentReportScreen");
-  assert.equal(screenOf(tree).props.source.assessmentId, 20);
-  assert.deepEqual(clone(screenOf(tree).props.start), { mode: "create" });
-
-  // A created report reloads the history rows, the summary and the timeline.
-  screenOf(tree).props.onCreated();
+  footerButton(await opened(view), "save").props.onClick();
   await settle();
-  tree = view.render();
-  assert.equal(find(tree, "SoilAssessmentHistory").props.refreshKey, 1);
-  assert.equal(created, 1);
-  assert.equal(
-    names(view.calls).filter((name) => name === "getSoilAssessmentSmartAction")
-      .length,
-    2,
-  );
-
-  // All assessments & reports returns to the history below, not a second one.
-  screenOf(tree).props.onHistory();
-  tree = view.render();
-  assert.equal(screenOf(tree), undefined);
-  assert.equal(
-    nodes(tree).filter((node) => node.type === "SoilAssessmentHistory").length,
-    1,
-  );
-
-  // Done from a report closes the whole dialog.
-  find(tree, "SoilAssessmentHistory").props.onOpenReport(31, false);
-  tree = view.render();
-  screenOf(tree).props.onClose();
-  tree = view.render();
-  assert.equal(screenOf(tree), undefined);
+  const tree = view.render();
+  assert.equal(view.saved.length, 1);
+  assert.equal(view.saved[0].activity.id, 8);
+  assert.equal(content(tree).props.wizard.view, "summary");
   assert.equal(find(tree, "SoilAssessmentHistory"), undefined);
-  assert.equal(view.closed(), 1);
+  assert.deepEqual(view.toasts, [["success", "Soil assessment saved."]]);
 });
 
-test("from the timeline's report panel the dialog opens straight on the report or the history", async () => {
-  const report = dialog({}, savedPayload(reportSummary()), activityTarget, {
-    initialView: { screen: "report", assessmentId: 31, create: false },
-    renderSoilTest: (onClose) => ({ type: "SoilTest", props: { onClose } }),
-  });
-  let tree = await opened(report);
-  // No wizard below: the report is the first screen, without Back.
-  assert.equal(tree.type, "SoilAssessmentReportScreen");
-  assert.equal(tree.props.onBack, undefined);
-  assert.equal(tree.props.subtitle, payload().subtitle);
-  // Add / Review soil test stacks the Soil Test over the report; closing it returns there.
-  assert.equal(tree.props.children, null);
-  tree.props.onOpenSoilTest();
-  tree = report.render();
-  assert.equal(tree.type, "SoilAssessmentReportScreen");
-  assert.equal(tree.props.children.type, "SoilTest");
-  tree.props.children.props.onClose();
-  tree = report.render();
-  assert.equal(tree.type, "SoilAssessmentReportScreen");
-  assert.equal(tree.props.children, null);
-  assert.equal(report.closed(), 0);
-  tree.props.onHistory();
-  tree = report.render();
-  const history = find(tree, "SoilAssessmentHistory");
-  assert.equal(history.props.questions.length, 6);
-  // Closing the history returns to the report.
-  history.props.onClose();
-  tree = report.render();
-  assert.equal(find(tree, "SoilAssessmentHistory"), undefined);
-  tree.props.onClose();
-  assert.equal(report.closed(), 1);
-
-  const list = dialog({}, savedPayload(reportSummary()), activityTarget, {
+test("opened on the history there is no wizard below, and closing the history closes the dialog", async () => {
+  const list = dialog({}, savedPayload(), activityTarget, {
     initialView: { screen: "history" },
   });
-  tree = await opened(list);
+  const tree = await opened(list);
   assert.equal(tree.type, "SoilAssessmentHistory");
-  tree.props.onOpenReport(31, false);
-  tree = list.render();
-  // A report opened from that history has Back; closing the history closes all.
-  screenOf(tree).props.onBack();
-  tree = list.render();
-  assert.equal(screenOf(tree), undefined);
+  assert.equal(tree.props.field, null);
+  assert.equal(tree.props.questions.length, 6);
   tree.props.onClose();
   assert.equal(list.closed(), 1);
-  // Without a Soil Test to open, the report has no soil test button.
-  list.render().props.onOpenReport(31, false);
-  assert.equal(screenOf(list.render()).props.onOpenSoilTest, undefined);
-});
-
-test("a report over the wizard opens the Soil Test on top, and Back from it keeps the wizard and report", async () => {
-  const view = dialog(
-    { getSoilAssessmentSmartAction: [ok(savedPayload(reportSummary()))] },
-    savedPayload(reportSummary()),
-    activityTarget,
-    { renderSoilTest: (onClose) => ({ type: "SoilTest", props: { onClose } }) },
-  );
-  let tree = await opened(view);
-  footerButton(tree, "viewReport").props.onClick();
-  tree = view.render();
-  const before = screenOf(tree).key;
-  screenOf(tree).props.onOpenSoilTest();
-  tree = view.render();
-  assert.equal(tree.type, "TimelineDialogShell");
-  assert.equal(screenOf(tree).props.children.type, "SoilTest");
-  screenOf(tree).props.children.props.onClose();
-  tree = view.render();
-  assert.equal(screenOf(tree).props.source.assessmentId, 31);
-  assert.equal(screenOf(tree).props.children, null);
-  // Nothing was saved: the report below is the same screen.
-  assert.equal(screenOf(tree).key, before);
-  assert.equal(view.closed(), 0);
-});
-
-test("a soil test saved over a report reloads the report below on return; it never creates it again", async () => {
-  const view = dialog({}, savedPayload(missingReport()), activityTarget, {
-    renderSoilTest: (onClose, onSaved) => ({
-      type: "SoilTest",
-      props: { onClose, onSaved },
-    }),
-  });
-  let tree = await opened(view);
-  content(tree).props.reportBanner.props.onCreate();
-  tree = view.render();
-  assert.deepEqual(clone(screenOf(tree).props.start), { mode: "create" });
-  const before = screenOf(tree).key;
-  screenOf(tree).props.onOpenSoilTest();
-  tree = view.render();
-  const soilTest = screenOf(tree).props.children;
-  soilTest.props.onSaved();
-  // Still open after the save: the report below waits for the return.
-  tree = view.render();
-  assert.equal(screenOf(tree).key, before);
-  soilTest.props.onClose();
-  tree = view.render();
-  // A new key remounts the report, which reads it again.
-  assert.notEqual(screenOf(tree).key, before);
-  assert.deepEqual(clone(screenOf(tree).props.start), { mode: "load" });
-  assert.equal(screenOf(tree).props.children, null);
-});
-
-test("the timeline's See what to do opens the crop's current report; New assessment leaves it for the wizard", async () => {
-  const cropReport = { type: "crop", id: 5 };
-  const view = dialog(
-    { getSoilAssessmentSmartAction: [ok(savedPayload(reportSummary()))] },
-    savedPayload(reportSummary()),
-    activityTarget,
-    { initialView: { screen: "current" }, currentReport: cropReport },
-  );
-  let tree = await opened(view);
-  // No wizard below: the current report is the first screen, without Back.
-  assert.equal(tree.type, "SoilAssessmentReportScreen");
-  assert.equal(tree.props.onBack, undefined);
-  assert.deepEqual(clone(tree.props.source), {
-    kind: "current",
-    target: cropReport,
-  });
-  assert.deepEqual(clone(tree.props.start), { mode: "load" });
-  // The crop has saved assessments, so the report offers All assessments & reports.
-  assert.equal(typeof tree.props.onHistory, "function");
-
-  // New assessment shows the wizard and starts a new assessment from its summary.
-  tree.props.onAssessment();
-  await settle();
-  tree = view.render();
-  assert.equal(tree.type, "TimelineDialogShell");
-  assert.equal(screenOf(tree), undefined);
-  assert.notEqual(content(tree).props.wizard.view, "summary");
-  assert.equal(view.closed(), 0);
-
-  // Without a crop to read, "current" opens nothing over the wizard.
-  const farm = dialog({}, savedPayload(reportSummary()), activityTarget, {
-    initialView: { screen: "current" },
-  });
-  tree = await opened(farm);
-  assert.equal(screenOf(tree), undefined);
-
-  // No assessment yet: the crop's report still opens (soil test only or
-  // limited), without All assessments & reports, since there is no history.
-  const fresh = dialog(
-    { getSoilAssessmentSmartAction: [ok(payload())] },
-    payload(),
-    activityTarget,
-    { initialView: { screen: "current" }, currentReport: cropReport },
-  );
-  tree = await opened(fresh);
-  assert.equal(tree.type, "SoilAssessmentReportScreen");
-  assert.deepEqual(clone(tree.props.source), {
-    kind: "current",
-    target: cropReport,
-  });
-  assert.equal(tree.props.onHistory, undefined);
 });
 
 test("the question screen renders every option from the API: 14/12/7/7/8/16 cards, radios or checkboxes", () => {
@@ -1956,11 +1614,9 @@ test("the Crop Timeline opens the shared dialog for its activity and applies onl
     "../../../../_components/smart-actions/soil-assessment/SoilAssessmentDialog":
       "SoilAssessmentDialog",
     "../../CategoryIcon": { IconTile: "IconTile" },
-    "../SmartActionDialog": "SmartActionDialog",
   }).default;
   const applied = [];
-  const opened = [];
-  let refreshed = 0;
+  let closed = 0;
   const props = {
     action: {
       key: "soil_assessment",
@@ -1971,64 +1627,32 @@ test("the Crop Timeline opens the shared dialog for its activity and applies onl
     activity: {
       id: 8,
       title: "Soil and Field Assessment",
-      smart_actions: [{ key: "soil_assessment" }],
+      smart_actions: [{ key: "soil_assessment" }, { key: "soil_test" }],
     },
     timeline: { id: 5, crop: { name: "Wheat", farm: "Mall" } },
-    onClose() {},
+    onClose: () => (closed += 1),
     onEditCrop() {},
     onSaved: (result) => applied.push(result.activity.id),
-    onOpenAction: (...args) => opened.push(args),
-    onRefresh: () => (refreshed += 1),
+    onOpenAction() {},
   };
   const tree = Wrapper(props);
   assert.equal(tree.type, "SoilAssessmentDialog");
   assert.deepEqual(clone(tree.props.target), { type: "activity", id: 8 });
-  // See what to do reads the current report of this crop cycle.
-  assert.deepEqual(clone(tree.props.currentReport), { type: "crop", id: 5 });
   assert.equal(tree.props.title, "Soil Assessment");
   assert.equal(tree.props.icon.type, "IconTile");
+  assert.equal(tree.props.initialView, undefined);
   tree.props.onSaved({ activity: { id: 8 }, soil_assessment: record() });
   tree.props.onSaved({ soil_assessment: record() });
   assert.deepEqual(applied, [8]);
-  // Without a Soil Test on the activity, Upload soil test report is hidden.
-  assert.equal(tree.props.initialView, undefined);
-  assert.equal(tree.props.renderSoilTest, undefined);
-  // A report created in the dialog reloads the timeline.
-  tree.props.onReportCreated();
-  assert.equal(refreshed, 1);
+  tree.props.onClose();
+  assert.equal(closed, 1);
+  // No report wiring is left: no current report, no Soil Test drawn over one.
+  for (const removed of ["currentReport", "onReportCreated", "renderSoilTest"])
+    assert.equal(removed in tree.props, false, removed);
 
-  // From the timeline's report panel: straight on the report, and Upload
-  // soil test report draws this activity's Soil Test over it.
-  const soilTest = { key: "soil_test", label: "Soil Test" };
-  const fromPanel = Wrapper({
-    ...props,
-    activity: {
-      ...props.activity,
-      smart_actions: [{ key: "soil_assessment" }, soilTest],
-    },
-    initialView: { screen: "report", assessmentId: 31, create: false },
-  });
-  assert.deepEqual(clone(fromPanel.props.initialView), {
-    screen: "report",
-    assessmentId: 31,
-    create: false,
-  });
-  const back = () => {};
-  let testSaved = 0;
-  const drawn = fromPanel.props.renderSoilTest(back, () => (testSaved += 1));
-  assert.equal(drawn.type, "SmartActionDialog");
-  assert.equal(drawn.props.action, soilTest);
-  assert.equal(drawn.props.activity.id, 8);
-  // Closing it returns to the report; it never opens on a Soil Assessment view.
-  assert.equal(drawn.props.onClose, back);
-  assert.equal(drawn.props.initialView, undefined);
-  // View updated report also returns to the report below, which reads it again.
-  assert.equal(drawn.props.onViewSoilReport, back);
-  // Its saves still update the timeline and tell the report; it switches no dialog.
-  drawn.props.onSaved({ activity: { id: 9 } });
-  assert.deepEqual(applied, [8, 9]);
-  assert.equal(testSaved, 1);
-  assert.deepEqual(opened, []);
+  // Opened on the history, the view passes straight through.
+  const history = Wrapper({ ...props, initialView: { screen: "history" } });
+  assert.deepEqual(clone(history.props.initialView), { screen: "history" });
 });
 
 test("the Farm Manager opens the same dialog for the whole farm, with no timeline update", () => {

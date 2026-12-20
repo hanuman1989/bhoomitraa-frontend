@@ -1,4 +1,5 @@
 import { getLocale, getTranslations } from "next-intl/server";
+import { unstable_rethrow } from "next/navigation";
 import { redirect } from "@/i18n/navigation";
 import { requireAdmin } from "@/lib/auth/dal";
 import { fertilizersAPI } from "@/lib/apis/admin/fertilizers";
@@ -9,6 +10,7 @@ import {
   fertilizerForms,
   fertilizerVerificationStatuses,
   type FertilizerFilters,
+  type FertilizerNutrientOptions,
   type FertilizersResponse,
 } from "@/types/admin/fertilizer";
 import type { PageProps } from "@/types/api";
@@ -35,18 +37,27 @@ export default async function FertilizersContent({ searchParams }: PageProps) {
       value("is_active") === "0" ? "0" : value("is_active") === "1" ? "1" : "",
   };
   let result: FertilizersResponse | undefined,
+    contentUnits: FertilizerNutrientOptions["content_units"] = [],
     failure = "",
     canReview = false;
   try {
     canReview = (await requireAdmin()).is_super_user;
-    const response = await fertilizersAPI.list({
-      ...filters,
-      page:
-        Number.isSafeInteger(Number(value("page"))) && Number(value("page")) > 0
-          ? Number(value("page"))
-          : 1,
-      per_page: 10,
-    });
+    const [response, options] = await Promise.all([
+      fertilizersAPI.list({
+        ...filters,
+        page:
+          Number.isSafeInteger(Number(value("page"))) &&
+          Number(value("page")) > 0
+            ? Number(value("page"))
+            : 1,
+        per_page: 10,
+      }),
+      // Only the unit labels depend on the options, so their failure keeps the list.
+      fertilizersAPI.nutrientOptions().catch((error: unknown) => {
+        unstable_rethrow(error);
+        return null;
+      }),
+    ]);
     if (
       !response.status ||
       !Array.isArray(response.data) ||
@@ -54,6 +65,8 @@ export default async function FertilizersContent({ searchParams }: PageProps) {
     )
       throw new ApiError(t("feedback.loadFailed"), 502);
     result = response;
+    if (options?.status && Array.isArray(options.data?.content_units))
+      contentUnits = options.data.content_units;
     if (result.pagination.current_page > result.pagination.last_page)
       redirect({
         href: {
@@ -82,6 +95,7 @@ export default async function FertilizersContent({ searchParams }: PageProps) {
       ) : result ? (
         <FertilizersList
           result={result}
+          contentUnits={contentUnits}
           filtered={Object.values(filters).some((value) => value !== "")}
           canReview={canReview}
         />

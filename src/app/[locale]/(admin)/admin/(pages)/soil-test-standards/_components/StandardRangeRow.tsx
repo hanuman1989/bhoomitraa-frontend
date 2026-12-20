@@ -9,7 +9,7 @@ import type {
   SoilTestStandardOptions,
 } from "@/types/admin/soilTestStandard";
 import type { RangeRowError } from "./standardRanges";
-import { statusName } from "./standardForm";
+import { defaultLight, statusName } from "./standardForm";
 
 const control =
   "h-9 w-full rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-800 aria-invalid:border-error-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90";
@@ -40,10 +40,10 @@ export default function StandardRangeRow({
   const apiErrors = form.formState.errors.ranges?.[index];
   const row = t("row", { row: index + 1 });
   const errorId = `standard-range-${index}-errors`;
-  const defaultLight =
-    options.statuses.find(
-      (status) => status.code === getValues(`ranges.${index}.status_code`),
-    )?.light ?? "grey";
+  const levelLight = defaultLight(
+    getValues(`ranges.${index}.status_code`),
+    options.statuses,
+  );
   const messages = [
     ...previewErrors.map((code) => t(`errors.${code}`)),
     ...[
@@ -137,7 +137,7 @@ export default function StandardRangeRow({
             className={control}
           >
             <option value="">
-              {t("defaultLight", { light: tl(defaultLight) })}
+              {t("defaultLight", { light: tl(levelLight) })}
             </option>
             {options.lights.map((light) => (
               <option key={light} value={light}>

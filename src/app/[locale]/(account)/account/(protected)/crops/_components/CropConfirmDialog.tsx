@@ -6,6 +6,7 @@ import {
   DialogTitle,
   Description,
 } from "@headlessui/react";
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { cropButton, cropDanger, cropPrimary } from "./CropUi";
 export default function CropConfirmDialog({
@@ -20,6 +21,7 @@ export default function CropConfirmDialog({
   cancelLabel,
   busyLabel,
   danger = false,
+  children,
 }: {
   title: string;
   description: string;
@@ -34,6 +36,8 @@ export default function CropConfirmDialog({
   busyLabel?: string;
   /** Red confirm button for permanent deletions. */
   danger?: boolean;
+  /** More content below the description, such as what will be removed. */
+  children?: ReactNode;
 }) {
   const t = useTranslations("farmerCrops");
   return (
@@ -54,6 +58,7 @@ export default function CropConfirmDialog({
           <Description className="mt-3 text-sm text-gray-600 dark:text-gray-300">
             {description}
           </Description>
+          {children}
           <div className="mt-6 flex flex-wrap justify-end gap-3">
             <button
               type="button"

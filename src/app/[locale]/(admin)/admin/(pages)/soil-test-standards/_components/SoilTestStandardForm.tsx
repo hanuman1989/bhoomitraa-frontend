@@ -29,7 +29,6 @@ import {
   scientificChange,
   toPayload,
 } from "./standardForm";
-import { loadImpact, type ImpactState } from "./StandardImpactSummary";
 
 const LIST = "/admin/soil-test-standards";
 
@@ -74,10 +73,8 @@ export default function SoilTestStandardForm({
   const [leaving, setLeaving] = useState(false);
   const [saving, setSaving] = useState(false);
   /** A scientific save of a verified or active standard waits for this confirm. */
-  const [confirming, setConfirming] = useState<{
-    values: SoilTestStandardFormValues;
-    impact: ImpactState;
-  } | null>(null);
+  const [confirming, setConfirming] =
+    useState<SoilTestStandardFormValues | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const busy = isSubmitting || saving || leaving;
   const guard = useLeaveGuard(isDirty && !busy);
@@ -105,19 +102,14 @@ export default function SoilTestStandardForm({
     scrollToFirstError(formRef.current);
   }
 
-  /** Saving resets Verified and Active, so ask first; the impact loads meanwhile. */
+  /** Saving resets Verified and Active, so ask first. */
   function submit(values: SoilTestStandardFormValues) {
     if (
       saved &&
       (saved.is_verified || saved.is_active) &&
-      scientificChange(dirtyFields)
+      scientificChange(dirtyFields, options.scientific_fields)
     ) {
-      setConfirming({ values, impact: { status: "loading" } });
-      void loadImpact(saved.id).then((impact) =>
-        setConfirming((current) =>
-          current?.values === values ? { values, impact } : current,
-        ),
-      );
+      setConfirming(values);
       return;
     }
     return save(values);
@@ -243,36 +235,12 @@ export default function SoilTestStandardForm({
           description={t("form.scientificReset")}
           confirmLabel={t("form.save")}
           busy={busy}
-          confirmDisabled={confirming.impact.status === "loading"}
           onClose={() => setConfirming(null)}
           onConfirm={() => {
-            if (confirming.impact.status === "loading") return;
             setConfirming(null);
-            void save(confirming.values);
+            void save(confirming);
           }}
-        >
-          {confirming.impact.status === "loading" ? (
-            <p
-              role="status"
-              className="text-sm text-gray-600 dark:text-gray-400"
-            >
-              {t("impact.loading")}
-            </p>
-          ) : confirming.impact.status === "failed" ? (
-            <p
-              role="alert"
-              className="text-warning-700 dark:text-warning-300 text-sm"
-            >
-              {t("impact.failed")}
-            </p>
-          ) : confirming.impact.impact.recommendations > 0 ? (
-            <p className="text-sm leading-6 text-gray-600 dark:text-gray-400">
-              {t("form.scientificImpact", {
-                count: confirming.impact.impact.recommendations,
-              })}
-            </p>
-          ) : null}
-        </ProductConfirmDialog>
+        />
       )}
       {guard.confirming && (
         <ProductConfirmDialog

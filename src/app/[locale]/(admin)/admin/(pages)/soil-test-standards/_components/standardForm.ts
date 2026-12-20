@@ -5,6 +5,7 @@ import type {
   SoilTestRangeFormRow,
   SoilTestStandard,
   SoilTestStandardFormValues,
+  SoilTestStandardOptions,
   SoilTestStandardPayload,
   SoilTestStatusOption,
 } from "@/types/admin/soilTestStandard";
@@ -160,16 +161,17 @@ export function formErrorPath(key: string): FormErrorPath | null {
   return `ranges.${Number(range[1])}.${rangeField}`;
 }
 
+/** A level's own light, before any override. */
+export function defaultLight(code: string, statuses: SoilTestStatusOption[]) {
+  return statuses.find((status) => status.code === code)?.light ?? "grey";
+}
+
 /** The light a row shows: its override, else its level's default. */
 export function rowLight(
   range: SoilTestRangeFormRow,
   statuses: SoilTestStatusOption[],
 ) {
-  return (
-    range.light_override ||
-    statuses.find((status) => status.code === range.status_code)?.light ||
-    "grey"
-  );
+  return range.light_override || defaultLight(range.status_code, statuses);
 }
 
 /**
@@ -227,17 +229,6 @@ export function formatBound(value: number) {
   return value === -Infinity ? "−∞" : String(value);
 }
 
-/** Fields whose change makes Laravel reset Verified and Active. Notes and source do not. */
-const SCIENTIFIC_FIELDS = [
-  "ranges",
-  "test_method",
-  "unit_code",
-  "reporting_basis",
-  "region_scope",
-  "region_ids",
-  "nutrient_codes",
-] as const;
-
 /** True when any leaf of react-hook-form's dirtyFields is marked; a removed row counts. */
 function anyDirty(value: unknown): boolean {
   if (value === true) return true;
@@ -247,9 +238,10 @@ function anyDirty(value: unknown): boolean {
   return false;
 }
 
-/** Whether the form changed a scientific field (every range field, light included). */
+/** Whether the form changed one of the API's `scientific_fields` (every range field, light included). */
 export function scientificChange(
   dirtyFields: Partial<Record<keyof SoilTestStandardFormValues, unknown>>,
+  scientificFields: SoilTestStandardOptions["scientific_fields"],
 ) {
-  return SCIENTIFIC_FIELDS.some((field) => anyDirty(dirtyFields[field]));
+  return scientificFields.some((field) => anyDirty(dirtyFields[field]));
 }

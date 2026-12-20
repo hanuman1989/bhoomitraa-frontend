@@ -29,16 +29,35 @@ export interface SmartActionDialogProps {
   onOpenAction: (activityId: number, key: SmartActionKey) => void;
   /**
    * Where a dialog with several screens opens, e.g. Soil Assessment straight
-   * on a soil report or its history (from the timeline's report panel).
+   * on its history.
    */
   initialView?: SoilAssessmentStartView;
   /** Reloads the timeline after a change that onSaved does not carry. */
   onRefresh?: () => void;
-  /**
-   * Opens the crop's current soil report (View updated report after a soil
-   * test is saved), in the crop's first Soil Assessment or on its own.
-   */
-  onViewSoilReport?: () => void;
+}
+
+/**
+ * The crop's Soil Report opens like a smart action, from the soil report card
+ * under an activity's Smart Actions. The API does not list it; the timeline
+ * builds its action with `soilReportAction`.
+ */
+export const SOIL_REPORT_KEY = "soil_report";
+
+/** A smart action key, or the Soil Report. */
+export type SmartActionDialogKey = SmartActionKey | typeof SOIL_REPORT_KEY;
+
+/** The Soil Report's action: its title (a local text) and the report icon. */
+export function soilReportAction(label: string): TimelineSmartAction {
+  return {
+    key: SOIL_REPORT_KEY,
+    label,
+    description: "",
+    icon: "ClipboardCheckIcon",
+    tone: "green",
+    required: false,
+    used: false,
+    used_at_label: null,
+  };
 }
 
 /**
@@ -48,7 +67,7 @@ export interface SmartActionDialogProps {
  */
 export const smartActionDialogs: Partial<
   Record<
-    SmartActionKey,
+    SmartActionDialogKey,
     LazyExoticComponent<ComponentType<SmartActionDialogProps>>
   >
 > = {
@@ -65,17 +84,12 @@ export const smartActionDialogs: Partial<
     () => import("./soil-assessment/SoilAssessmentSmartActionDialog"),
   ),
   soil_test: lazy(() => import("./soil-test/SoilTestSmartActionDialog")),
+  [SOIL_REPORT_KEY]: lazy(
+    () => import("./soil-report/SoilReportSmartActionDialog"),
+  ),
 };
 
-/**
- * The crop's current soil report on its own: a Soil Test opened on the
- * report (`initialView` "current") when the crop has no Soil Assessment.
- */
-export const soilReportDialog = lazy(
-  () => import("./soil-report/SoilReportSmartActionDialog"),
-);
-
 /** The API sends keys as strings; only listed keys have a dialog. */
-export function hasSmartActionDialog(key: string): key is SmartActionKey {
+export function hasSmartActionDialog(key: string): key is SmartActionDialogKey {
   return Object.hasOwn(smartActionDialogs, key);
 }

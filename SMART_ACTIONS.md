@@ -27,6 +27,8 @@ Read this together with [AGENTS.md](AGENTS.md). The backend side (configuration,
 
 ## File structure
 
+Report reading files in this tree (`SoilTestExtractionProgress`, `…ExtractionFailed`, `SoilTestCandidateHint`, `…ReviewIntro`, `…ReviewDetails`, mode "review"): Removed on 15 Dec 2026; kept as reference for the rebuild.
+
 ```text
 src/
 ├── types/account/cropTimeline.ts            # SmartActionKey, TimelineSmartAction and one
@@ -148,6 +150,7 @@ src/app/[locale]/(admin)/admin/(pages)/
 
 - The default export receives `SmartActionDialogProps`: `action`, `activity`, `timeline`, `onClose`, `onEditCrop`, `onSaved` and `onOpenAction`.
 - `onOpenAction(activityId, key)` opens another action of the same timeline. `CropTimeline` remembers the asking action as `returnTo` and opens it again once the other action saves. Field Layout & Spacing uses it to send the farmer to Sowing / Planting Method (`sowing_method_activity_id` from the API) and back.
+- Soil report screens (the next three points): Removed on 15 Dec 2026; kept as reference for the rebuild.
 - To open another action over a screen and come back to that screen when it closes, stack it instead: Soil Assessment's wrapper passes `renderSoilTest`, which draws this activity's Soil Test through `SmartActionDialog` as the top screen over a soil report. Closing it shows the report again, as it was.
 - `onViewSoilReport()` opens the crop's current soil report: `CropTimeline` opens the timeline's first Soil Assessment on `{ screen: "current" }`, and leaves the prop out when the timeline has none. Soil Test offers it as View updated report after saved values; over a report, Soil Assessment's wrapper passes its `close`, so the report below reads the new values. A saved report then shows the API's newer-evidence notice with Update report; nothing is regenerated without the farmer.
 - The soil report is always reachable from the timeline: the report card under Soil Assessment shows the latest assessment's summary, or View soil report before the first one. The crop's current report works with an assessment, a soil test, both or neither (`sections.basis`). All assessments & reports shows whenever the crop has history (`history.available`), for saved and live reports alike.
@@ -257,7 +260,8 @@ Soil Test rules:
 - **Results:** keyed by parameter code. One **Confirm & Save** sends the whole reviewed form: every filled value with its unit and, when chosen, its reporting basis and test method (`reviewedResults`). A blank value is never sent, and never as 0. "Not written on report" sends no basis or method. A correction also sends `{ remove: true }` for a cleared saved value (confirmed first), with `expected_updated_at` and, for a shared report, `confirm_shared_correction`. The backend confirms exactly the values sent. 422 errors `results.<code>.*` show under their field.
 - **Details from the report:** each parameter has a "More details from your report" expander for the reporting basis (only with `basis_options`) and the test method (`method_options`, or the lab's own text, up to 150 characters). The labels come from the API.
 - **Files:** never linked from storage. The signed-in route passes images and PDFs only; photos show in the dialog, a PDF opens in a new tab.
-- **Data:** parameters, units, labels, dates, areas and the banner come from the API. No ratings and no unit conversion in the browser.
+- **Data:** labels, dates, areas and the banner come from the dialog payload. The parameters, with their units, bases and methods, come from `GET /account/soil-test/options`, with the farm's state (`timeline.crop.state_id`) when known. One server action (`loadSoilTest`) loads both in parallel when the dialog opens, and the parameters stay while it is open. Options show in the order received; a new entry starts with `default_unit`, and no basis or method. No ratings and no unit conversion in the browser.
+- **Report reading, resuming, polling and review** (this point and the next three, and the reading banners under Summary): Removed on 15 Dec 2026; kept as reference for the rebuild.
 - **Report reading** (backend: `bhoomitraa-backend/SMART_ACTIONS.md`, `ocr` in the payload):
   - **Flow:** Saving an eligible report starts local OCR on the backend after the upload commits (no consent field or browser-side start). If the saved report's `extraction.status` is `pending` or `processing`, the loader opens. It then shows the same results form in `mode="review"`, filled only with the values read (`draftsFromReading`).
   - **Saving:** Confirm & Save sends every filled value with its details, keyed by code, with `attempt_id` and `report_revision`. It updates the timeline through `onSaved` once.

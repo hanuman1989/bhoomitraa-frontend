@@ -38,6 +38,8 @@ export interface ApiRequestOptions {
   data?: unknown;
   params?: ApiParams;
   audience?: ApiAudience;
+  /** How long to wait for the backend, in ms; 30 s when left out. */
+  timeoutMs?: number;
 }
 
 /** Serialisable result returned by a mutation Server Action. */
