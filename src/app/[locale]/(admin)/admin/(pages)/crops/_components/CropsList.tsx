@@ -15,6 +15,7 @@ import type { PaginationMeta } from "@/types/api";
 import type { Crop } from "@/types/admin/crop";
 import type { CropCategory } from "@/types/admin/cropCategory";
 import CropRowActions from "./CropRowActions";
+import CropSeasonBadges from "./CropSeasonBadges";
 
 const cell = "px-4 py-3 text-start text-sm text-gray-700 dark:text-gray-300";
 
@@ -45,6 +46,7 @@ export default function CropsList({
                 "name",
                 "color",
                 "category",
+                "seasons",
                 "scientificName",
                 "slug",
                 "status",
@@ -91,6 +93,9 @@ export default function CropsList({
                   <Badge color="primary">
                     {crop.category_name ?? t("notAvailable")}
                   </Badge>
+                </TableCell>
+                <TableCell className={`${cell} min-w-40`}>
+                  <CropSeasonBadges seasons={crop.seasons} />
                 </TableCell>
                 <TableCell className={`${cell} min-w-40 italic`}>
                   {crop.scientific_name || t("notAvailable")}

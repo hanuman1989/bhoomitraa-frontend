@@ -73,6 +73,11 @@ const navItems: NavItem[] = [
     path: "/admin/knowledge-sources",
   },
   {
+    icon: <CalenderIcon />,
+    key: "seasons",
+    subItems: [{ key: "seasonManager", path: "/admin/seasons" }],
+  },
+  {
     icon: <LeafIcon />,
     key: "cropManager",
     subItems: [
@@ -122,11 +127,7 @@ const navItems: NavItem[] = [
     key: "seedsManager",
     subItems: [{ key: "seeds", path: "/admin/seeds" }],
   },
-  {
-    icon: <CalenderIcon />,
-    key: "seasons",
-    subItems: [{ key: "seasonManager", path: "/admin/seasons" }],
-  },
+
   {
     icon: <FlaskConicalIcon />,
     key: "fertilizersManager",

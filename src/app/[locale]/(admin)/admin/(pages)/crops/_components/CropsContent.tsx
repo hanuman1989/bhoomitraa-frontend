@@ -4,9 +4,14 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { cropsAPI } from "@/lib/apis/admin/crops";
 import { handleActionError } from "@/lib/api/handleActionError";
 import type { PageProps } from "@/types/api";
-import type { CropsFilterValues, CropsListResponse } from "@/types/admin/crop";
+import type {
+  CropSeason,
+  CropsFilterValues,
+  CropsListResponse,
+} from "@/types/admin/crop";
 import type { CropCategory } from "@/types/admin/cropCategory";
 import loadCropCategories from "./loadCropCategories";
+import loadSeasonOptions from "./loadSeasonOptions";
 import CropsFilters from "./CropsFilters";
 import CropsList from "./CropsList";
 
@@ -19,6 +24,7 @@ export default async function CropsContent({ searchParams }: PageProps) {
   };
   const status = value("status");
   const categoryId = Number(value("category_id"));
+  const seasonId = Number(value("season_id"));
   const requestedPage = Number(value("page"));
   const filters: CropsFilterValues = {
     keyword: value("keyword").trim().slice(0, 150),
@@ -26,18 +32,22 @@ export default async function CropsContent({ searchParams }: PageProps) {
       Number.isSafeInteger(categoryId) && categoryId > 0
         ? String(categoryId)
         : "",
+    season_id:
+      Number.isSafeInteger(seasonId) && seasonId > 0 ? String(seasonId) : "",
     status: status === "1" || status === "0" ? status : "",
   };
   let categories: CropCategory[] = [];
+  let seasons: CropSeason[] = [];
   let result: CropsListResponse | undefined;
   let failure = "";
   try {
     await requireAdmin();
-    const [options, response] = await Promise.all([
+    const [options, response, seasonOptions] = await Promise.all([
       loadCropCategories(false),
       cropsAPI.list({
         keyword: filters.keyword || undefined,
         category_id: filters.category_id || undefined,
+        season_id: filters.season_id || undefined,
         is_active: filters.status === "" ? undefined : filters.status,
         page:
           Number.isSafeInteger(requestedPage) && requestedPage > 0
@@ -45,8 +55,12 @@ export default async function CropsContent({ searchParams }: PageProps) {
             : 1,
         per_page: 15,
       }),
+      // Inactive seasons too, so admins can find crops still mapped to them.
+      // The listing still works if the filter options fail.
+      loadSeasonOptions(false).catch(() => []),
     ]);
     categories = options;
+    seasons = seasonOptions;
     if (
       !response.status ||
       !Array.isArray(response.data) ||
@@ -71,6 +85,7 @@ export default async function CropsContent({ searchParams }: PageProps) {
         key={JSON.stringify(filters)}
         initialFilters={filters}
         categories={categories}
+        seasons={seasons}
       />
       {failure ? (
         <p

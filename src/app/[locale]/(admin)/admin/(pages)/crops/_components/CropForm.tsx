@@ -10,12 +10,19 @@ import ComponentCard from "@/components/admin/common/ComponentCard";
 import ImageUpload from "@/components/admin/common/ImageUpload";
 import { CheckLineIcon, InfoIcon } from "@/icons";
 import { saveCrop } from "@/actions/admin/crops";
-import type { Crop, CropFormValues } from "@/types/admin/crop";
+import type { Crop, CropFormValues, CropSeason } from "@/types/admin/crop";
 import type { CropCategory } from "@/types/admin/cropCategory";
 import CropBasicFields from "./CropBasicFields";
 import CropTranslationFields from "./CropTranslationFields";
 import CropPublicationSettings from "./CropPublicationSettings";
 import CropConfirmDialog from "./CropConfirmDialog";
+import CropSeasonFields from "./CropSeasonFields";
+import {
+  mergeSeasonOptions,
+  missingActiveSeason,
+  seasonErrorMessages,
+  seasonIdsToSend,
+} from "./cropSeasons";
 
 const emptyValues: CropFormValues = {
   image: [],
@@ -27,6 +34,7 @@ const emptyValues: CropFormValues = {
   is_active: false,
   is_recommendate: false,
   ai_diagnosis_enabled: false,
+  season_ids: [],
   translations: Object.fromEntries(
     languages.map(({ id }) => [id, { name: "", description: "" }]),
   ),
@@ -36,10 +44,13 @@ export default function CropForm({
   crop: initialCrop,
   categories,
   canManageAI,
+  seasonOptions,
 }: {
   crop: Crop | null;
   categories: CropCategory[];
   canManageAI: boolean;
+  /** Active seasons; null when they could not be loaded. */
+  seasonOptions: CropSeason[] | null;
 }) {
   const t = useTranslations("crops");
   const router = useRouter();
@@ -51,6 +62,10 @@ export default function CropForm({
   const [failure, setFailure] = useState("");
   const [removingImage, setRemovingImage] = useState(false);
   const [imageRemovalPending, setImageRemovalPending] = useState(false);
+  const [retryingSeasons, startSeasonRetry] = useTransition();
+  // The crop's mapped seasons (inactive ones included) stay visible beside the options.
+  const seasons = mergeSeasonOptions(seasonOptions ?? [], crop?.seasons ?? []);
+  const loadedSeasonIds = crop ? crop.season_ids : null;
   const form = useForm<CropFormValues>({
     defaultValues: {
       image: [],
@@ -62,6 +77,7 @@ export default function CropForm({
       is_active: initialCrop?.is_active ?? false,
       is_recommendate: initialCrop?.is_recommendate ?? false,
       ai_diagnosis_enabled: initialCrop?.ai_diagnosis_enabled ?? false,
+      season_ids: initialCrop?.season_ids ?? [],
       translations: Object.fromEntries(
         languages.map(({ id }) => [
           id,
@@ -105,6 +121,18 @@ export default function CropForm({
     return true;
   }
 
+  function validateSeasons(selected: number[]) {
+    return (
+      !missingActiveSeason({
+        active: form.getValues("is_active"),
+        selected,
+        seasons,
+        loaded: loadedSeasonIds,
+        wasActive: crop?.is_active ?? false,
+      }) || t("validation.activeSeason")
+    );
+  }
+
   function finishSave() {
     if (!initialCrop) {
       reset(emptyValues);
@@ -139,6 +167,7 @@ export default function CropForm({
             ...(canManageAI && {
               ai_diagnosis_enabled: values.ai_diagnosis_enabled,
             }),
+            season_ids: seasonIdsToSend(loadedSeasonIds, values.season_ids),
             translations: Object.fromEntries(
               languages.map(({ id }) => [
                 id,
@@ -153,6 +182,13 @@ export default function CropForm({
           imageData,
         );
         if (!result.success || !result.data) {
+          // Every season message (including dependency conflicts) shows in full.
+          const seasonMessages = seasonErrorMessages(result.errors);
+          if (seasonMessages.length > 0)
+            setError("season_ids", {
+              type: "server",
+              message: seasonMessages.join("\n"),
+            });
           for (const [field, messages] of Object.entries(result.errors ?? {})) {
             if (!messages[0]) continue;
             switch (field) {
@@ -191,6 +227,7 @@ export default function CropForm({
         reset({
           ...values,
           crop_color: result.data.crop_color ?? null,
+          season_ids: result.data.season_ids,
           image: [],
         });
         toast.success(result.message || t("feedback.saved"));
@@ -236,6 +273,16 @@ export default function CropForm({
               categories={categories}
               crop={initialCrop}
               busy={pending}
+              seasons={
+                <CropSeasonFields
+                  form={form}
+                  seasons={seasons}
+                  loadFailed={seasonOptions === null}
+                  busy={pending || retryingSeasons}
+                  validate={validateSeasons}
+                  onRetry={() => startSeasonRetry(() => router.refresh())}
+                />
+              }
             />
             <CropTranslationFields form={form} />
           </ComponentCard>
@@ -298,6 +345,7 @@ export default function CropForm({
                 <li>{t("form.guidelineCategory")}</li>
                 <li>{t("form.guidelineSlug")}</li>
                 <li>{t("form.guidelineNames")}</li>
+                <li>{t("form.guidelineSeasons")}</li>
                 <li>{t("form.guidelineOptional")}</li>
                 <li>{t("form.guidelineImage")}</li>
                 <li>{t("form.guidelinePublication")}</li>

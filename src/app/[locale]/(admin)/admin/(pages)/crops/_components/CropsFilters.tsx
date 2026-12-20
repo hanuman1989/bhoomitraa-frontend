@@ -13,14 +13,16 @@ import Input from "@/components/admin/form/input/InputField";
 import Label from "@/components/admin/form/Label";
 import { SearchIcon } from "@/icons";
 import type { CropCategory } from "@/types/admin/cropCategory";
-import type { CropsFilterValues } from "@/types/admin/crop";
+import type { CropSeason, CropsFilterValues } from "@/types/admin/crop";
 
 export default function CropsFilters({
   initialFilters,
   categories,
+  seasons,
 }: {
   initialFilters: CropsFilterValues;
   categories: CropCategory[];
+  seasons: CropSeason[];
 }) {
   const t = useTranslations("crops");
   const router = useRouter();
@@ -32,6 +34,7 @@ export default function CropsFilters({
     const params = new URLSearchParams();
     if (filters.keyword.trim()) params.set("keyword", filters.keyword.trim());
     if (filters.category_id) params.set("category_id", filters.category_id);
+    if (filters.season_id) params.set("season_id", filters.season_id);
     if (filters.status !== "") params.set("status", filters.status);
     const query = params.toString();
     startTransition(() =>
@@ -43,7 +46,7 @@ export default function CropsFilters({
       onSubmit={submit}
       aria-label={t("filters.label")}
       aria-busy={pending}
-      className="shadow-theme-xs mb-5 grid items-end gap-4 rounded-xl border border-gray-200 bg-white p-5 sm:grid-cols-2 2xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] dark:border-gray-800 dark:bg-gray-900"
+      className="shadow-theme-xs mb-5 grid items-end gap-4 rounded-xl border border-gray-200 bg-white p-5 sm:grid-cols-2 2xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] dark:border-gray-800 dark:bg-gray-900"
     >
       <div>
         <Label htmlFor="crop-search" className="sr-only">
@@ -91,6 +94,31 @@ export default function CropsFilters({
         ))}
       </FilterSelect>
       <FilterSelect
+        id="crop-season-filter"
+        label={t("filters.season")}
+        value={filters.season_id}
+        onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+          setFilters({ ...filters, season_id: event.target.value })
+        }
+      >
+        <option value="">{t("filters.allSeasons")}</option>
+        {filters.season_id &&
+          !seasons.some(
+            (season) => String(season.id) === filters.season_id,
+          ) && (
+            <option value={filters.season_id}>
+              {t("seasonUnavailable", { id: filters.season_id })}
+            </option>
+          )}
+        {seasons.map((season) => (
+          <option key={season.id} value={season.id}>
+            {season.is_active
+              ? (season.name ?? season.slug)
+              : t("seasonInactive", { name: season.name ?? season.slug })}
+          </option>
+        ))}
+      </FilterSelect>
+      <FilterSelect
         id="crop-status-filter"
         label={t("fields.status")}
         value={filters.status}
@@ -117,7 +145,12 @@ export default function CropsFilters({
           type="button"
           disabled={pending}
           onClick={() => {
-            setFilters({ keyword: "", category_id: "", status: "" });
+            setFilters({
+              keyword: "",
+              category_id: "",
+              season_id: "",
+              status: "",
+            });
             startTransition(() => router.push(pathname));
           }}
           className="focus-visible:outline-brand-500 h-9 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus-visible:outline-2 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"

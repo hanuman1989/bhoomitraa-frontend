@@ -40,7 +40,10 @@ export async function saveCrop(
           typeof values.translations?.[locale]?.name !== "string",
       ) ||
       (values.ai_diagnosis_enabled !== undefined &&
-        typeof values.ai_diagnosis_enabled !== "boolean")
+        typeof values.ai_diagnosis_enabled !== "boolean") ||
+      (values.season_ids !== undefined &&
+        (!Array.isArray(values.season_ids) ||
+          !values.season_ids.every(validId)))
     )
       return { success: false, message: t("invalidInput") };
     if (values.ai_diagnosis_enabled !== undefined && !admin.is_super_user)
@@ -76,6 +79,10 @@ export async function saveCrop(
       ...(values.ai_diagnosis_enabled !== undefined && {
         ai_diagnosis_enabled: values.ai_diagnosis_enabled,
       }),
+      // Omitted keeps the crop's seasons; an empty list clears them.
+      ...(values.season_ids !== undefined && {
+        season_ids: [...values.season_ids],
+      }),
       translations: Object.fromEntries(
         languages.map(({ id: locale }) => [
           locale,
@@ -97,15 +104,17 @@ export async function saveCrop(
       if (payload.crop_color !== undefined)
         data.append("crop_color", payload.crop_color ?? "");
       data.append("is_active", payload.is_active ? "1" : "0");
-      data.append(
-        "is_recommendate",
-        payload.is_recommendate ? "1" : "0",
-      );
+      data.append("is_recommendate", payload.is_recommendate ? "1" : "0");
       if (payload.ai_diagnosis_enabled !== undefined)
         data.append(
           "ai_diagnosis_enabled",
           payload.ai_diagnosis_enabled ? "1" : "0",
         );
+      // Multipart cannot carry an empty array: Laravel reads one empty
+      // `season_ids` value as "clear"; `season_ids[]=` would be an invalid ID.
+      if (payload.season_ids?.length === 0) data.append("season_ids", "");
+      for (const seasonId of payload.season_ids ?? [])
+        data.append("season_ids[]", String(seasonId));
       for (const [locale, translation] of Object.entries(
         payload.translations,
       )) {

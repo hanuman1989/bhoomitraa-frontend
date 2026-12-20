@@ -34,6 +34,8 @@ export default function CropPublicationSettings({
           name="is_active"
           control={control}
           rules={{
+            // Turning Active on or off changes whether a season is required.
+            deps: ["season_ids"],
             validate: (value) =>
               !value ||
               categories.some(
