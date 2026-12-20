@@ -223,6 +223,15 @@ export default function SoilTestUploadForm({
           </span>
         </span>
       </p>
+      {/* How to take a photo the backend can read. */}
+      <p className="-mt-2 px-3 text-xs">
+        <span className="block text-gray-700 dark:text-gray-200">
+          {t("photoTip")}
+        </span>
+        <span className="block text-gray-500 dark:text-gray-400">
+          {t("photoTipOther")}
+        </span>
+      </p>
 
       {!attach && (
         <section className="rounded-2xl border border-gray-200 dark:border-gray-700">

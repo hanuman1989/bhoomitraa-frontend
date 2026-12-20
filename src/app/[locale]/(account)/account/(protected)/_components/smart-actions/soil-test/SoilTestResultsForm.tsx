@@ -4,11 +4,15 @@ import { InfoIcon, PlusIcon } from "@/icons";
 import type { SoilTestParameter } from "@/types/account/cropTimeline";
 import { CropNotice, cropButton } from "../../../crops/_components/CropUi";
 import SoilTestParameterField from "./SoilTestParameterField";
+import SoilTestReadAlert from "./SoilTestReadAlert";
 import type { ResultDraft, ResultDrafts } from "./soilTestForm";
 
-/** A note at the top: values were read from the report (`read`), or why they were not (`info`). */
+/**
+ * A note at the top: values were read from the report (`read`), or the red
+ * alert saying why the report could not be read (`error`).
+ */
 export interface ResultsBanner {
-  tone: "read" | "info";
+  tone: "read" | "error";
   text: string;
   otherText?: string;
 }
@@ -59,8 +63,14 @@ export default function SoilTestResultsForm({
   );
   return (
     <div className="space-y-4">
-      {banner && (
-        <CropNotice warning={banner.tone === "read"}>
+      {banner?.tone === "error" && (
+        <SoilTestReadAlert
+          message={banner.text}
+          otherMessage={banner.otherText}
+        />
+      )}
+      {banner?.tone === "read" && (
+        <CropNotice warning>
           <span className="block font-semibold">{banner.text}</span>
           {banner.otherText && (
             <span className="block">{banner.otherText}</span>

@@ -4430,7 +4430,8 @@
       "title": "स्मार्ट कार्य",
       "tools": "{count, plural, one {# टूल} other {# टूल}}",
       "remaining": "{count, plural, one {# टूल बाकी} other {# टूल बाकी}}",
-      "used": "उपयोग किया · {date}",
+      "used": "सहेजा · {date}",
+      "usedUndated": "सहेजा",
       "dialogSubtitle": "{activity} · {crop} · {farm} के लिए",
       "loading": "लोड हो रहा है…",
       "cropDetails": {
@@ -4741,6 +4742,8 @@
         "selectFileOther": "Select File",
         "uploadInfo": "अपनी रिपोर्ट की एक फोटो या एक PDF अपलोड करें।",
         "uploadInfoOther": "Upload one photo or one PDF of your report.",
+        "photoTip": "सही पढ़ने के लिए: पन्ना सीधा और समतल रखें, अच्छी रोशनी में पास से फ़ोटो लें। WhatsApp से भेजी फ़ोटो अक्सर धुंधली होती है।",
+        "photoTipOther": "For best reading: keep the page flat and straight, use good light, and take the photo close up. Photos forwarded on WhatsApp are often too blurry.",
         "selectedFiles": "चुनी गई फाइल",
         "fileStatus": {
           "waiting": "प्रतीक्षा में",
@@ -4845,7 +4848,22 @@
         "readBanner": "रिपोर्ट से पढ़े गए मान: {count}। सहेजने से पहले हर मान अपनी रिपोर्ट से मिलाएँ।",
         "readBannerOther": "Values read from your report: {count}. Check each one with your report before saving.",
         "readFailed": "रिपोर्ट नहीं पढ़ी जा सकी।",
-        "readFailedOther": "We could not read the report."
+        "readFailedOther": "We could not read the report.",
+        "readAlertTitle": "यह रिपोर्ट पढ़ी नहीं जा सकी",
+        "readAlertTitleOther": "We could not read this report",
+        "readAlertManual": "मान खुद भरें",
+        "readAlertManualOther": "Add Test Results",
+        "readAlertUpload": "साफ़ फ़ोटो लगाएँ",
+        "readAlertUploadOther": "Upload a clearer photo",
+        "delete": "हटाएँ",
+        "deleteOther": "Delete",
+        "deleteTitle": "यह रिपोर्ट हटाएँ?",
+        "deleteTitleOther": "Delete this report?",
+        "deleteText": "रिपोर्ट, उसकी फ़ाइलें और सभी मान हमेशा के लिए हट जाएँगे। यह वापस नहीं होगा।",
+        "deleteTextOther": "The report, its files and all its values will be removed permanently. This cannot be undone.",
+        "deleteFailed": "रिपोर्ट हटाई नहीं जा सकी। इंटरनेट जांचें और फिर से कोशिश करें।",
+        "deleteFailedOther": "We could not delete the report. Check your connection and try again.",
+        "deleting": "हटाया जा रहा है…"
       }
     },
     "footer": {

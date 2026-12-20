@@ -11,6 +11,7 @@ import {
 } from "@/icons";
 import type {
   SoilTestFile,
+  SoilTestHistoryItem,
   SoilTestReportDetail,
   SoilTestReportSummary as ReportSummary,
 } from "@/types/account/cropTimeline";
@@ -20,9 +21,12 @@ import {
   cropButton,
   cropPrimary,
 } from "../../../../crops/_components/CropUi";
+import SoilTestDeleteButton from "../../../../_components/smart-actions/soil-test/SoilTestDeleteButton";
+import SoilTestDeleteConfirm from "../../../../_components/smart-actions/soil-test/SoilTestDeleteConfirm";
 import SoilTestEntryOptions from "../../../../_components/smart-actions/soil-test/SoilTestEntryOptions";
 import SoilTestHistory from "../../../../_components/smart-actions/soil-test/SoilTestHistory";
 import SoilTestNoReport from "../../../../_components/smart-actions/soil-test/SoilTestNoReport";
+import SoilTestReadAlert from "../../../../_components/smart-actions/soil-test/SoilTestReadAlert";
 import SoilTestReportCard from "../../../../_components/smart-actions/soil-test/SoilTestReportCard";
 import SoilTestReportPreview from "../../../../_components/smart-actions/soil-test/SoilTestReportPreview";
 import SoilTestReportSummary from "../../../../_components/smart-actions/soil-test/SoilTestReportSummary";
@@ -60,6 +64,9 @@ type SoilTestView =
       files: SoilTestFile[];
       index: number;
     };
+
+/** Not read for these reasons, the farmer has nothing to act on: no alert. */
+const quietReasons = ["disabled", "already_read"];
 
 /** Footer buttons share a phone row equally and size to their label from `sm`. */
 const footerButton = "min-h-11 flex-1 sm:flex-none";
@@ -122,13 +129,20 @@ export default function SoilTestSmartActionDialog({
   // What to do after the farmer agrees to discard unsaved input.
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  // Why a saved report was not read (from the API), shown once on the summary.
-  const [summaryNotice, setSummaryNotice] = useState("");
+  // The history item the farmer chose to delete, until they confirm or cancel.
+  const [confirmDelete, setConfirmDelete] =
+    useState<SoilTestHistoryItem | null>(null);
+  // A report just saved that could not be read: the API's reason, shown once
+  // on the summary with what to do next. Any other screen clears it.
+  const [readAlert, setReadAlert] = useState<{
+    message: string;
+    reportId: number;
+  } | null>(null);
   // Confirm & Save met values read from an older version of the report (409).
   const [staleReading, setStaleReading] = useState(false);
 
   const open = (next: SoilTestView) => {
-    setSummaryNotice("");
+    setReadAlert(null);
     setViews((stack) => [...stack, next]);
   };
   const back = () =>
@@ -136,6 +150,23 @@ export default function SoilTestSmartActionDialog({
   const home = () => setViews([{ name: "summary" }]);
   const replaceView = (next: SoilTestView) =>
     setViews((stack) => [...stack.slice(0, -1), next]);
+
+  /**
+   * Report details open from a history item; it says whether this crop can
+   * delete the report (the full report does not).
+   */
+  const historyItem =
+    view.name === "report-details"
+      ? (soil.history.items.find((item) => item.id === view.reportId) ?? null)
+      : null;
+
+  /** Deletes the confirmed report; from its details, Back returns to the history. */
+  async function deleteConfirmed(item: SoilTestHistoryItem) {
+    const deleted = await soil.deleteReport(item);
+    setConfirmDelete(null);
+    if (deleted && view.name === "report-details" && view.reportId === item.id)
+      back();
+  }
 
   /** A report's summary from what is loaded: the full report, or the one shown on the summary. */
   function summaryOf(
@@ -215,9 +246,12 @@ export default function SoilTestSmartActionDialog({
    * Add or Update Results: filled in with the values read, or empty with why
    * it could not be read. Back from the form returns to the summary.
    */
-  async function readSavedReport(saved: SoilTestReportDetail) {
+  async function readSavedReport(
+    saved: SoilTestReportDetail,
+    announce?: string,
+  ) {
     if (!parameters) return;
-    const outcome = await soil.readReport(saved.id);
+    const outcome = await soil.readReport(saved.id, announce);
     const detail = outcome.kind === "report" ? outcome.report : null;
     // A finished reading with nothing to check (already confirmed): as without reading.
     const nothingToCheck =
@@ -232,21 +266,24 @@ export default function SoilTestSmartActionDialog({
     ) {
       home();
       if (outcome.kind === "readOnly") soil.reload();
-      if (outcome.kind === "notRead") setSummaryNotice(outcome.message);
+      // Not read at all (422): as when reading was not available.
+      if (outcome.kind === "notRead")
+        setReadAlert({ message: outcome.message, reportId: saved.id });
       return;
     }
     setViews([
       { name: "summary" },
       { name: "manual-results", reportId: saved.id },
     ]);
-    // Read: filled in. Not read: the same form, empty, with the API's reason (ours without an answer).
+    // Read: filled in. Read but failed: the same form, empty, under the red
+    // alert with the API's reason (ours for a network error or timeout).
     const message = detail?.extraction.error_message;
     startFrom(
       detail ?? saved,
       message
-        ? { tone: "info", text: message }
+        ? { tone: "error", text: message }
         : {
-            tone: "info",
+            tone: "error",
             text: t("readFailed"),
             otherText: t("readFailedOther"),
           },
@@ -288,11 +325,18 @@ export default function SoilTestSmartActionDialog({
     upload.reset(null);
     const extraction = outcome.report?.extraction;
     if (outcome.report && extraction?.available)
-      return readSavedReport(outcome.report);
+      return readSavedReport(outcome.report, outcome.announce);
     home();
-    // Why it was not read, unless reading is simply turned off.
-    if (extraction?.reason && extraction.reason !== "disabled")
-      setSummaryNotice(extraction.reason_label ?? "");
+    // Why it could not be read, unless reading is off or already done.
+    if (
+      outcome.report &&
+      extraction?.reason &&
+      !quietReasons.includes(extraction.reason)
+    )
+      setReadAlert({
+        message: extraction.reason_label ?? t("readFailed"),
+        reportId: outcome.report.id,
+      });
   }
 
   async function saveResults() {
@@ -376,6 +420,29 @@ export default function SoilTestSmartActionDialog({
     return <SoilTestSkeleton />;
   }
 
+  /** The red alert on the summary: fill in the values, or upload a clearer photo. */
+  const summaryAlert = readAlert && (
+    <SoilTestReadAlert message={readAlert.message}>
+      <TwoLineButton
+        icon={<PlusIcon aria-hidden="true" className="size-4" />}
+        label={t("readAlertManual")}
+        otherLabel={t("readAlertManualOther")}
+        onClick={() => void startResults(readAlert.reportId)}
+      />
+      <TwoLineButton
+        icon={
+          <ArrowRightIcon
+            aria-hidden="true"
+            className="size-4 rtl:rotate-180"
+          />
+        }
+        label={t("readAlertUpload")}
+        otherLabel={t("readAlertUploadOther")}
+        onClick={() => startUpload()}
+      />
+    </SoilTestReadAlert>
+  );
+
   function body(): ReactNode {
     if (!data || !parameters)
       return soil.loadError ? (
@@ -398,7 +465,7 @@ export default function SoilTestSmartActionDialog({
         if (!shown)
           return (
             <>
-              {summaryNotice && <CropNotice>{summaryNotice}</CropNotice>}
+              {summaryAlert}
               <SoilTestNoReport
                 permissions={data.permissions}
                 onUpload={() => startUpload()}
@@ -411,7 +478,7 @@ export default function SoilTestSmartActionDialog({
             {data.permissions.read_only_reason && (
               <CropNotice>{data.permissions.read_only_reason}</CropNotice>
             )}
-            {summaryNotice && <CropNotice>{summaryNotice}</CropNotice>}
+            {summaryAlert}
             <SoilTestReportSummary
               data={data}
               parameters={parameters}
@@ -502,7 +569,7 @@ export default function SoilTestSmartActionDialog({
             items={soil.history.items}
             loading={soil.history.loading}
             error={soil.history.error}
-            hasMore={soil.history.page < soil.history.lastPage}
+            hasMore={soil.history.items.length < soil.history.total}
             onFilter={(filter) => void soil.loadHistory(filter)}
             onLoadMore={() =>
               void soil.loadHistory(soil.history.filter, soil.history.page + 1)
@@ -511,6 +578,7 @@ export default function SoilTestSmartActionDialog({
               void soil.loadHistory(soil.history.filter, soil.history.page)
             }
             onOpen={(item) => showReport("report-details", item.id)}
+            onDelete={setConfirmDelete}
           />
         );
       case "report-preview":
@@ -718,6 +786,12 @@ export default function SoilTestSmartActionDialog({
                   {t("updateResults")}
                 </button>
               )}
+              {historyItem?.can_delete && (
+                <SoilTestDeleteButton
+                  className={footerButton}
+                  onClick={() => setConfirmDelete(historyItem)}
+                />
+              )}
             </div>
           </div>
         );
@@ -771,7 +845,7 @@ export default function SoilTestSmartActionDialog({
         />
       }
       size={compact ? "lg" : "xl"}
-      busy={saving || reading}
+      busy={saving || reading || soil.deleting}
       focusKey={view.name}
       onClose={() => leaveForm(onClose)}
       footer={
@@ -840,6 +914,14 @@ export default function SoilTestSmartActionDialog({
             await saveResults();
             setConfirmRemove(false);
           }}
+        />
+      )}
+      {confirmDelete && (
+        <SoilTestDeleteConfirm
+          report={confirmDelete}
+          busy={soil.deleting}
+          onClose={() => setConfirmDelete(null)}
+          onConfirm={() => void deleteConfirmed(confirmDelete)}
         />
       )}
     </TimelineDialogShell>

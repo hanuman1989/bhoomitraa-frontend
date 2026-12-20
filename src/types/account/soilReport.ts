@@ -45,9 +45,12 @@ export interface SoilReportSummaryCounts {
   test_values: number | null;
 }
 
-/** The timeline card: on every activity with Soil Assessment or Soil Test. */
+/**
+ * The timeline card, on an activity with Soil Assessment or Soil Test. Sent
+ * only with a completed assessment or confirmed test results: never `none`.
+ */
 export interface SoilReportSummary {
-  basis: SoilReportBasisCode;
+  basis: Exclude<SoilReportBasisCode, "none">;
   basis_label: string;
   sentence: string;
   evidence: SoilReportEvidence;

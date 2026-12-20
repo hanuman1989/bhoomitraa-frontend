@@ -362,6 +362,7 @@ test("the results form shows the banner at the top and passes each warning to it
     "@/icons": icons,
     "../../../crops/_components/CropUi": cropUi,
     "./SoilTestParameterField": "Field",
+    "./SoilTestReadAlert": "SoilTestReadAlert",
   }).default;
   const drafts = clone(formModule().blankDrafts(parameters));
   const props = {
@@ -394,20 +395,26 @@ test("the results form shows the banner at the top and passes each warning to it
       ["boron", undefined],
     ],
   );
-  // A failed reading's reason is an info note, not an error.
-  const failed = find(
-    Form({ ...props, banner: { tone: "info", text: "Could not read" } }),
-    "CropNotice",
-  )[0];
-  assert.deepEqual(
-    [failed.props.warning, failed.props.error],
-    [false, undefined],
+  // A failed reading: the red alert at the top, with the reason; no buttons.
+  const failedTree = Form({
+    ...props,
+    banner: { tone: "error", text: "Could not read", otherText: "नहीं पढ़ी" },
+  });
+  const [alert] = find(failedTree, "SoilTestReadAlert");
+  assert.deepEqual(clone(alert.props), {
+    message: "Could not read",
+    otherMessage: "नहीं पढ़ी",
+  });
+  assert.equal(find(failedTree, "CropNotice").length, 0);
+  assert.equal(
+    failedTree.props.children.filter(Boolean)[0].type,
+    "SoilTestReadAlert",
   );
   // Manual entry is unchanged: no banner.
   assert.equal(find(Form(props), "CropNotice").length, 0);
 });
 
-function soilTestHook(responses) {
+function soilTestHook(responses, toasts = []) {
   const runtime = hooks();
   const calls = [];
   const action =
@@ -421,7 +428,7 @@ function soilTestHook(responses) {
   const { useSoilTest } = load(timeline + "useSoilTest.ts", {
     react: runtime.react,
     "next-intl": intl,
-    "react-hot-toast": { success() {} },
+    "react-hot-toast": { success: (message) => toasts.push(message) },
     "@/actions/account/farm-crop-timeline": Object.fromEntries(
       [
         "loadSoilTest",
@@ -500,6 +507,63 @@ test("reading a report: the loader flag is on during the call, and each answer b
   );
 });
 
+test("the save toast shows right after Save Report, or as soon as the reading loader closes", async () => {
+  const savedWith = (extraction) => ({
+    success: true,
+    data: { report: report(extraction), soil_test: { permissions: {} } },
+  });
+  const item = () => ({
+    id: "u1",
+    key: "k1",
+    status: "waiting",
+    file: new File(["x"], "card.jpg", { type: "image/jpeg" }),
+  });
+  const options = { reportId: null, details: {}, shared: false };
+
+  // Not readable: the toast at once.
+  let toasts = [];
+  let view = soilTestHook(
+    {
+      loadSoilTest: [loaded()],
+      createSoilTestReport: [
+        savedWith(notRead({ available: false, reason: "image_too_small" })),
+      ],
+    },
+    toasts,
+  );
+  view.render();
+  await settle();
+  let outcome = await view.render().uploadFiles([item()], options, () => {});
+  assert.equal(outcome.saved, true);
+  assert.equal(outcome.announce, undefined);
+  assert.deepEqual(toasts, ["reportSaved"]);
+
+  // Readable: kept for after the read, then shown once, whatever the read gives.
+  for (const answer of [
+    { success: true, data: report(reading()) },
+    new Error("timeout"),
+  ]) {
+    toasts = [];
+    view = soilTestHook(
+      {
+        loadSoilTest: [loaded()],
+        createSoilTestReport: [savedWith(notRead())],
+        readSoilTestReport: [answer],
+      },
+      toasts,
+    );
+    view.render();
+    await settle();
+    outcome = await view.render().uploadFiles([item()], options, () => {});
+    assert.equal(outcome.announce, "reportSaved");
+    assert.deepEqual(toasts, []);
+    const pending = view.render().readReport(7, outcome.announce);
+    assert.deepEqual(toasts, []);
+    await pending;
+    assert.deepEqual(toasts, ["reportSaved"]);
+  }
+});
+
 test("409 extraction_busy: the report GET is used once instead of reading again", async () => {
   const stored = report(reading());
   const view = soilTestHook({
@@ -560,8 +624,17 @@ function soilTestDialog({ saved, readOutcome, opened } = {}) {
     },
     parameters,
     report: null,
+    history: {
+      filter: "all",
+      items: [],
+      page: 1,
+      total: 0,
+      loading: false,
+      error: "",
+    },
     saving: false,
     reading: false,
+    deleting: false,
     problem: null,
     loadError: "",
     reportError: "",
@@ -570,10 +643,16 @@ function soilTestDialog({ saved, readOutcome, opened } = {}) {
     reload: () => calls.push(["reload"]),
     async uploadFiles() {
       calls.push(["uploadFiles"]);
-      return { saved: true, reportId: 7, report: saved };
+      return {
+        saved: true,
+        reportId: 7,
+        report: saved,
+        ...(saved?.extraction.available ? { announce: "reportSaved" } : {}),
+      };
     },
-    readReport(id) {
+    readReport(id, announce) {
       calls.push(["readReport", id]);
+      soil.announced = announce;
       soil.reading = true;
       return new Promise((resolve) => {
         finishRead = () => {
@@ -624,9 +703,12 @@ function soilTestDialog({ saved, readOutcome, opened } = {}) {
     "../../../../crops/_components/CropUi": cropUi,
     ...Object.fromEntries(
       [
+        "SoilTestDeleteButton",
+        "SoilTestDeleteConfirm",
         "SoilTestEntryOptions",
         "SoilTestHistory",
         "SoilTestNoReport",
+        "SoilTestReadAlert",
         "SoilTestReportCard",
         "SoilTestReportPreview",
         "SoilTestReportSummary",
@@ -691,6 +773,8 @@ test("Save Report with available: true reads at once behind the loader, then ope
   save.props.onClick();
   await settle();
   assert.deepEqual(clone(view.calls), [["uploadFiles"], ["readReport", 7]]);
+  // The save's toast waits for the read, so the loader does not hide it.
+  assert.equal(view.soil.announced, "reportSaved");
   let tree = view.render();
   // The full-screen loader with the reading text; the dialog cannot close.
   const loader = find(tree, "Loader")[0];
@@ -742,15 +826,23 @@ test("Save Report with available: true reads at once behind the loader, then ope
   assert.equal(view.render().props.title, "titles.summary");
 });
 
-test("Save Report with available: false never reads; a reason other than disabled shows once on the summary", async () => {
-  for (const [reason, notice] of [
-    ["unsupported_file", "Only a JPG or PNG photo or a PDF can be read."],
-    ["disabled", null],
-  ]) {
+/** The red alert on the summary, its text and its two buttons. */
+function summaryAlert(tree) {
+  const [alert] = find(tree, "SoilTestReadAlert");
+  if (!alert) return null;
+  const buttons = nodes(alert.props.children).filter(
+    (node) => node.props?.label,
+  );
+  return { alert, buttons };
+}
+
+test("Save Report with available: false never reads; image_too_small and unsupported_file show the red alert with both buttons, once", async () => {
+  for (const reason of ["image_too_small", "unsupported_file"]) {
     const view = soilTestDialog({
       saved: report(
         notRead({ available: false, reason, reason_label: `${reason} label` }),
       ),
+      opened: report(notRead({ available: false, reason })),
     });
     const save = await view.saveReport();
     save.props.onClick();
@@ -758,40 +850,111 @@ test("Save Report with available: false never reads; a reason other than disable
     let tree = view.render();
     assert.deepEqual(clone(view.calls), [["uploadFiles"]], reason);
     assert.equal(tree.props.title, "titles.summary");
-    const notices = find(tree, "CropNotice").map(textOf);
-    assert.deepEqual(notices, notice ? [`${reason} label`] : [], reason);
-    // Once: after leaving the summary and coming back, it is gone.
-    if (notice) {
-      nodes(tree.props.footer)
-        .find((node) => node.props?.label === "addNew")
-        .props.onClick();
-      footerButton(view.render(), "cancel").props.onClick();
-      tree = view.render();
-      assert.equal(tree.props.title, "titles.summary");
-      assert.deepEqual(find(tree, "CropNotice").map(textOf), []);
-    }
+    // The red alert above the summary replaces the old info notice.
+    const { alert, buttons } = summaryAlert(tree);
+    assert.equal(alert.props.message, `${reason} label`);
+    assert.equal(find(tree, "CropNotice").length, 0, reason);
+    const body = [tree.props.children].flat(3).filter(Boolean);
+    const summary = nodes(body).find(
+      (node) => node.type === "SoilTestReportSummary",
+    );
+    assert.ok(summary, reason);
+    assert.deepEqual(
+      clone(
+        buttons.map((button) => [button.props.label, button.props.otherLabel]),
+      ),
+      [
+        ["readAlertManual", "readAlertManualOther"],
+        ["readAlertUpload", "readAlertUploadOther"],
+      ],
+    );
+
+    // Add Test Results: the saved report's results form, empty.
+    buttons[0].props.onClick();
+    await settle();
+    tree = view.render();
+    assert.equal(tree.props.title, "titles.update", reason);
+    assert.deepEqual(clone(view.calls.at(-1)), ["openReport", 7]);
+    const form = formIn(tree);
+    assert.equal(
+      Object.values(form.props.drafts).every((draft) => draft.value === ""),
+      true,
+    );
+    assert.equal(form.props.banner, null);
+    // Back on the summary: the alert was shown once and is gone.
+    footerButton(tree, "back").props.onClick();
+    tree = view.render();
+    assert.equal(tree.props.title, "titles.summary");
+    assert.equal(summaryAlert(tree), null);
+  }
+
+  // Upload a clearer photo: the upload screen.
+  const view = soilTestDialog({
+    saved: report(
+      notRead({
+        available: false,
+        reason: "image_too_small",
+        reason_label: "Too small",
+      }),
+    ),
+  });
+  (await view.saveReport()).props.onClick();
+  await settle();
+  summaryAlert(view.render()).buttons[1].props.onClick();
+  assert.equal(view.render().props.title, "titles.upload");
+  assert.equal(summaryAlert(view.render()), null);
+});
+
+test("Save Report with available: false for disabled or already_read shows no alert", async () => {
+  for (const reason of ["disabled", "already_read"]) {
+    const view = soilTestDialog({
+      saved: report(
+        notRead({ available: false, reason, reason_label: `${reason} label` }),
+      ),
+    });
+    (await view.saveReport()).props.onClick();
+    await settle();
+    const tree = view.render();
+    assert.equal(tree.props.title, "titles.summary", reason);
+    assert.equal(summaryAlert(tree), null, reason);
+    assert.equal(find(tree, "CropNotice").length, 0, reason);
+    // No read follows, so the hook showed the toast at once (no announce).
+    assert.equal(view.soil.announced, undefined);
   }
 });
 
-test("a failed reading, a network error or a timeout opens the same form empty with the right banner; the report stays saved", async () => {
+test("a read that fails (failed, low_quality, network error, timeout) opens the empty form under the red alert, without buttons", async () => {
   const saved = report(notRead());
   const failed = report(failedReading());
+  const blurry = report({
+    ...failedReading(),
+    error: "low_quality",
+    error_message: "The photo is too blurry to read. Take a sharper photo.",
+  });
   for (const [outcome, banner] of [
     [
       { kind: "report", report: failed, busy: false },
       {
-        tone: "info",
+        tone: "error",
         text: "We could not read the values. Enter them from the report yourself.",
       },
     ],
     [
+      { kind: "report", report: blurry, busy: false },
+      {
+        tone: "error",
+        text: "The photo is too blurry to read. Take a sharper photo.",
+      },
+    ],
+    // A network error or a timeout: our own message.
+    [
       { kind: "failed" },
-      { tone: "info", text: "readFailed", otherText: "readFailedOther" },
+      { tone: "error", text: "readFailed", otherText: "readFailedOther" },
     ],
     // Busy, and the stored report has nothing to check: treated as failed.
     [
       { kind: "report", report: report(notRead()), busy: true },
-      { tone: "info", text: "readFailed", otherText: "readFailedOther" },
+      { tone: "error", text: "readFailed", otherText: "readFailedOther" },
     ],
   ]) {
     const view = soilTestDialog({ saved, readOutcome: outcome });
@@ -809,12 +972,47 @@ test("a failed reading, a network error or a timeout opens the same form empty w
       true,
     );
     assert.deepEqual(clone(form.props.warnings), {});
+    // The alert is the form's own (no buttons); none on the dialog itself.
+    assert.equal(find(tree, "SoilTestReadAlert").length, 0);
+    // The save's toast still shows once the loader closes.
+    assert.equal(view.soil.announced, "reportSaved");
     // Only the upload saved; nothing was undone.
     assert.deepEqual(clone(view.calls.map(([name]) => name)), [
       "uploadFiles",
       "readReport",
     ]);
   }
+});
+
+test("a 422 from the read call (not read at all) shows the red alert on the summary", async () => {
+  const view = soilTestDialog({
+    saved: report(notRead()),
+    readOutcome: {
+      kind: "notRead",
+      message: "Only a JPG or PNG photo or a PDF can be read.",
+    },
+  });
+  (await view.saveReport()).props.onClick();
+  await settle();
+  view.finishRead();
+  await settle();
+  const tree = view.render();
+  assert.equal(tree.props.title, "titles.summary");
+  const { alert, buttons } = summaryAlert(tree);
+  assert.equal(
+    alert.props.message,
+    "Only a JPG or PNG photo or a PDF can be read.",
+  );
+  assert.equal(buttons.length, 2);
+});
+
+test("the alert shows only after that save: reopening the dialog shows none", () => {
+  // A fresh dialog (opened again later) starts on the summary with no alert.
+  const view = soilTestDialog({ saved: report(notRead()) });
+  const tree = view.render();
+  assert.equal(tree.props.title, "titles.summary");
+  assert.equal(summaryAlert(tree), null);
+  assert.equal(find(tree, "CropNotice").length, 0);
 });
 
 test("409 read_only on reading: back to the summary and the payload reloads with the read-only message", async () => {

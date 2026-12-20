@@ -134,7 +134,13 @@ test("the card shows the title, update date, sentence, four counts, the first st
   const tree = renderCard(summary, () => opened++);
   const text = textOf(tree);
   assert.match(text, /^title/);
-  assert.match(text, /updated:\{"date":"19 Dec 2026"\}/);
+  // The example's update date is when it was generated: read it, then check its shape.
+  assert.match(summary.updated_at.label, /^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
+  assert.ok(
+    text.includes(
+      `updated:${JSON.stringify({ date: summary.updated_at.label })}`,
+    ),
+  );
   assert.match(text, /Built from your soil test and field assessment\./);
   // Four counts in order, each with its word.
   const counts = byType(tree, "ul")
@@ -206,7 +212,7 @@ test("evidence chips: done green with a tick, pending muted with a dashed ring, 
 test("null counts show a dash and a missing first step or update date hides it", () => {
   const tree = renderCard({
     ...summaryExample(),
-    basis: "none",
+    basis: "test",
     counts: { problems: null, treatments: 0, nutrients: 3, test_values: null },
     first_action: null,
     updated_at: null,

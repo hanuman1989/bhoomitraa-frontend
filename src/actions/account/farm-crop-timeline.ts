@@ -33,10 +33,11 @@ import type {
   SoilHistoryPage,
   SoilQuestionHistoryRow,
   SoilTestCreateInput,
+  SoilTestDeleteData,
   SoilTestHistoryFilter,
+  SoilTestHistoryItem,
   SoilTestOptions,
   SoilTestReportDetail,
-  SoilTestReportSummary,
   SoilTestResultsInput,
   SoilTestSaveData,
   SoilTestSmartAction,
@@ -67,6 +68,7 @@ type FallbackKey =
   | "smartActions.fieldLayout.saveFailed"
   | "smartActions.soilTest.loadFailed"
   | "smartActions.soilTest.saveFailed"
+  | "smartActions.soilTest.deleteFailed"
   | "smartActions.soilReport.loadFailed"
   | "expenseDialog.categoriesLoadFailed"
   | "expenseDialog.saveFailed"
@@ -900,7 +902,7 @@ export async function getSoilTestHistory(
   activityId: number,
   filter: SoilTestHistoryFilter,
   page: number,
-): Promise<ActionResult<SoilHistoryPage<SoilTestReportSummary>>> {
+): Promise<ActionResult<SoilHistoryPage<SoilTestHistoryItem>>> {
   if (!validId(page) || !["all", "farm", "crop"].includes(filter))
     return rejected(soilTestLoad);
   return run(
@@ -922,6 +924,50 @@ export async function getSoilTestHistory(
       };
     },
     soilTestLoad,
+  );
+}
+
+/**
+ * Deletes a report completely. `expected_updated_at` is the history item's
+ * `updated_at`; `filter` is the history list shown, whose page 1 comes back.
+ * A 404 carries `errors.report: ["not_found"]`, so the dialog reloads the list.
+ */
+export async function deleteSoilTestReport(
+  activityId: number,
+  reportId: number,
+  input: { expected_updated_at: string; filter: SoilTestHistoryFilter },
+): Promise<ActionResult<SoilTestDeleteData>> {
+  const deleteFailed = "smartActions.soilTest.deleteFailed";
+  if (
+    !validId(reportId) ||
+    typeof input.expected_updated_at !== "string" ||
+    input.expected_updated_at === "" ||
+    input.expected_updated_at.length > 64 ||
+    !["all", "farm", "crop"].includes(input.filter)
+  )
+    return rejected(deleteFailed);
+  return run(
+    activityId,
+    async () => {
+      try {
+        return await accountCropTimelineAPI.deleteSoilTest(
+          activityId,
+          reportId,
+          {
+            expected_updated_at: input.expected_updated_at,
+            filter: input.filter,
+          },
+        );
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404)
+          throw new ApiError(error.message, 404, {
+            ...error.errors,
+            report: ["not_found"],
+          });
+        throw error;
+      }
+    },
+    deleteFailed,
   );
 }
 

@@ -32,10 +32,11 @@ import type {
   SoilAssessmentTarget,
   SoilField,
   SoilQuestionHistoryRow,
+  SoilTestDeleteData,
   SoilTestHistoryFilter,
+  SoilTestHistoryItem,
   SoilTestOptions,
   SoilTestReportDetail,
-  SoilTestReportSummary,
   SoilTestResultsInput,
   SoilTestSaveData,
   SoilTestSmartAction,
@@ -305,9 +306,22 @@ export const accountCropTimelineAPI = {
     activityId: number,
     params: { filter: SoilTestHistoryFilter; page: number },
   ) =>
-    apiRequest<PaginatedResponse<SoilTestReportSummary>>(
+    apiRequest<PaginatedResponse<SoilTestHistoryItem>>(
       `${soilTest(activityId)}/history`,
       { audience: "web", params },
+    ),
+  /**
+   * Deletes a report completely. A DELETE carries no body, so the version and
+   * the history filter go in the query; page 1 of that filter comes back.
+   */
+  deleteSoilTest: (
+    activityId: number,
+    reportId: number,
+    params: { expected_updated_at: string; filter: SoilTestHistoryFilter },
+  ) =>
+    apiRequest<ApiResponse<SoilTestDeleteData>>(
+      `${soilTest(activityId)}/reports/${reportId}`,
+      { audience: "web", method: "DELETE", params },
     ),
   soilTestReport: (activityId: number, reportId: number) =>
     apiRequest<ApiResponse<SoilTestReportDetail>>(

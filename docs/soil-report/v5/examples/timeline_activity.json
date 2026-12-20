@@ -9,7 +9,8 @@
             "icon": "ShovelIcon",
             "tone": "amber",
             "required": true,
-            "used_at_label": null
+            "used": true,
+            "used_at_label": "2 Dec"
         },
         {
             "key": "soil_test",
@@ -18,10 +19,11 @@
             "icon": "FlaskConicalIcon",
             "tone": "amber",
             "required": true,
-            "used_at_label": "19 Dec"
+            "used": true,
+            "used_at_label": "10 Dec"
         }
     ],
-    "tools_remaining": 1,
+    "tools_remaining": 0,
     "soil_report_summary": {
         "basis": "both",
         "basis_label": "Soil test and field assessment",
@@ -54,8 +56,8 @@
             "subtitle": "Waterlogging"
         },
         "updated_at": {
-            "date": "2026-12-19",
-            "label": "19 Dec 2026"
+            "date": "2026-12-20",
+            "label": "20 Dec 2026"
         },
         "report_route": "account.crop-activities.soil-report"
     }

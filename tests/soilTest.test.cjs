@@ -629,6 +629,8 @@ test("the upload screen has a camera and a file picker for one file, with its up
   const text = textOf(tree);
   assert.match(text, /fileStatus\.done/);
   assert.match(text, /fileStatus\.failed/);
+  // The photo tip comes right after the one-file note, in both languages.
+  assert.match(text, /uploadInfouploadInfoOtherphotoTipphotoTipOther/);
   // Only a page not saved yet can be removed; the optional details stay folded away.
   assert.equal(
     nodes(tree).filter((node) =>
@@ -705,6 +707,7 @@ test("manual entry shows 6 main fields, 6 more on request, blank with no example
     "@/icons": icons,
     "../../../crops/_components/CropUi": cropUi,
     "./SoilTestParameterField": "SoilTestParameterField",
+    "./SoilTestReadAlert": "SoilTestReadAlert",
   }).default;
   const { blankDrafts } = formModule();
   const props = {
@@ -1434,7 +1437,7 @@ test("saving pages or values returns to the summary; only a readable report is r
   const saveUpload = dialog.slice(dialog.indexOf("async function saveUpload("));
   assert.match(
     saveUpload,
-    /if \(outcome\.report && extraction\?\.available\)\s+return readSavedReport\(outcome\.report\);\s+home\(\);/,
+    /if \(outcome\.report && extraction\?\.available\)\s+return readSavedReport\(outcome\.report, outcome\.announce\);\s+home\(\);/,
   );
   // The old polling reading, its screens and the soil report link are gone.
   assert.doesNotMatch(

@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import {
   addSoilTestFiles,
   createSoilTestReport,
+  deleteSoilTestReport,
   getSoilTestHistory,
   getSoilTestReport,
   loadSoilTest,
@@ -12,11 +13,12 @@ import {
   saveSoilTestResults,
 } from "@/actions/account/farm-crop-timeline";
 import type {
+  ActivityMutationData,
   SoilTestCreateInput,
   SoilTestHistoryFilter,
+  SoilTestHistoryItem,
   SoilTestParameter,
   SoilTestReportDetail,
-  SoilTestReportSummary,
   SoilTestResultInput,
   SoilTestResultsInput,
   SoilTestSaveData,
@@ -45,14 +47,18 @@ export type SoilTestReadOutcome =
   | { kind: "readOnly" }
   | { kind: "notRead"; message: string };
 
+/** The history list: pages loaded so far of `total` reports. */
 export interface SoilTestHistoryState {
   filter: SoilTestHistoryFilter;
-  items: SoilTestReportSummary[];
+  items: SoilTestHistoryItem[];
   page: number;
-  lastPage: number;
+  total: number;
   loading: boolean;
   error: string;
 }
+
+// A 409 that refuses the delete for good: the list is reloaded to show why.
+const deleteBlockers = ["other_crop", "historical_crop", "read_only"];
 
 /** The outcome of a results save; `errors` are the 422 field errors for the form. */
 export interface ResultsOutcome {
@@ -63,14 +69,14 @@ export interface ResultsOutcome {
 /**
  * Every Soil Test server call for one activity: the payload, the parameters of
  * the farm's state (kept while the dialog is open), a report in full, history
- * pages, uploads and results. A successful write updates the timeline
+ * pages, uploads, results and deletes. A successful write updates the timeline
  * through `onSaved` and refreshes the payload. A failure keeps the farmer's
  * input and reports the problem; nothing is claimed as saved.
  */
 export function useSoilTest(
   activityId: number,
   stateId: number | null,
-  onSaved: (result: SoilTestSaveData) => void,
+  onSaved: (result: ActivityMutationData) => void,
 ) {
   const t = useTranslations("farmerCropTimeline.smartActions.soilTest");
   const [data, setData] = useState<SoilTestSmartAction | null>(null);
@@ -86,11 +92,12 @@ export function useSoilTest(
     filter: "all",
     items: [],
     page: 1,
-    lastPage: 1,
+    total: 0,
     loading: false,
     error: "",
   });
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   // Reading a report file: the full-screen loader shows and nothing can be closed.
   const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState<SoilTestProblem | null>(null);
@@ -179,7 +186,7 @@ export function useSoilTest(
         setHistory((current) => ({
           ...current,
           loading: false,
-          lastPage: pageData.last_page,
+          total: pageData.total,
           items:
             page === 1 ? pageData.items : [...current.items, ...pageData.items],
         }));
@@ -204,6 +211,56 @@ export function useSoilTest(
     onSaved(result);
     setData(result.soil_test);
     setReport(result.report);
+  }
+
+  /**
+   * Deletes a report from the history list. The response carries the activity
+   * change, the refreshed payload and page 1 of the list shown, so nothing is
+   * fetched again. A blocker or a 404 shows the API's message and reloads the
+   * list; a stale or busy report offers Reload beside the buttons. Returns
+   * whether the report was deleted.
+   */
+  async function deleteReport(item: SoilTestHistoryItem): Promise<boolean> {
+    const filter = history.filter;
+    setDeleting(true);
+    setProblem(null);
+    try {
+      const result = await deleteSoilTestReport(activityId, item.id, {
+        expected_updated_at: item.updated_at,
+        filter,
+      });
+      const deleted = result.data;
+      if (result.success && deleted) {
+        onSaved(deleted);
+        setData(deleted.soil_test);
+        setReport((current) => (current?.id === item.id ? null : current));
+        // A history page still loading is older than this answer.
+        historyRequest.current++;
+        setHistory({
+          filter,
+          items: deleted.history.items,
+          page: 1,
+          total: deleted.history.pagination.total,
+          loading: false,
+          error: "",
+        });
+        toast.success(result.message);
+        return true;
+      }
+      const reason = result.errors?.reload?.[0];
+      if (reason && !deleteBlockers.includes(reason)) {
+        showProblem(result);
+        return false;
+      }
+      toast.error(result.message || t("deleteFailed"));
+      if (reason || result.errors?.report?.includes("not_found"))
+        void loadHistory(filter);
+    } catch {
+      toast.error(`${t("deleteFailed")} ${t("deleteFailedOther")}`);
+    } finally {
+      setDeleting(false);
+    }
+    return false;
   }
 
   /**
@@ -245,6 +302,8 @@ export function useSoilTest(
     saved: boolean;
     reportId: number | null;
     report?: SoilTestReportDetail;
+    /** The success message, kept for after the read when one follows. */
+    announce?: string;
   }> {
     if (saving) return { saved: false, reportId: options.reportId };
     setSaving(true);
@@ -284,9 +343,14 @@ export function useSoilTest(
         report = result.data.report;
         applied(result.data);
       }
-      toast.success(
-        t(options.reportId === null ? "reportSaved" : "filesAdded"),
+      const message = t(
+        options.reportId === null ? "reportSaved" : "filesAdded",
       );
+      // A read follows behind the full-screen loader, which would hide the
+      // toast: readReport shows it once the loader closes.
+      if (report?.extraction?.available)
+        return { saved: true, reportId, report, announce: message };
+      toast.success(message);
       return { saved: true, reportId, report };
     } catch {
       if (current) onStatus(current.id, "failed");
@@ -300,9 +364,13 @@ export function useSoilTest(
   /**
    * Reads the values from a saved report's file. When another request is
    * already reading it (409 `extraction_busy`), the report is fetched once and
-   * its stored reading used. The report is already saved whatever happens.
+   * its stored reading used. The report is already saved whatever happens,
+   * so `announce` (the save's success message) shows once the read ends.
    */
-  async function readReport(reportId: number): Promise<SoilTestReadOutcome> {
+  async function readReport(
+    reportId: number,
+    announce?: string,
+  ): Promise<SoilTestReadOutcome> {
     setReading(true);
     setProblem(null);
     try {
@@ -324,6 +392,7 @@ export function useSoilTest(
       return { kind: "failed" };
     } finally {
       setReading(false);
+      if (announce) toast.success(announce);
     }
   }
 
@@ -376,6 +445,8 @@ export function useSoilTest(
     openReport,
     history,
     loadHistory,
+    deleting,
+    deleteReport,
     saving,
     reading,
     problem,

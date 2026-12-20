@@ -55,6 +55,7 @@ export function soilReportAction(label: string): TimelineSmartAction {
     icon: "ClipboardCheckIcon",
     tone: "green",
     required: false,
+    used: false,
     used_at_label: null,
   };
 }

@@ -12,7 +12,8 @@ export default function SmartActionCard({
   onClick: () => void;
 }) {
   const t = useTranslations("farmerCropTimeline.smartActions");
-  const used = action.used_at_label !== null;
+  // The API says whether the action's data is saved; the date shows only when known.
+  const used = action.used;
 
   return (
     <button
@@ -34,7 +35,9 @@ export default function SmartActionCard({
           className={`text-theme-xs block ${used ? "text-success-700 dark:text-success-300" : "text-gray-500 dark:text-gray-400"}`}
         >
           {used
-            ? t("used", { date: action.used_at_label ?? "" })
+            ? action.used_at_label
+              ? t("used", { date: action.used_at_label })
+              : t("usedUndated")
             : action.description}
         </span>
       </span>

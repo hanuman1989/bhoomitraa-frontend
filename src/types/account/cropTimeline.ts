@@ -104,6 +104,9 @@ export interface TimelineSmartAction {
   icon: string;
   tone: TimelineTone;
   required: boolean;
+  /** A record-saving action whose data exists for the crop; information-only actions never are. */
+  used: boolean;
+  /** When the saved data is dated; null when no date is known, even if used. */
   used_at_label: string | null;
 }
 
@@ -783,6 +786,19 @@ export interface SoilTestReportSummary {
   has_more_results: boolean;
 }
 
+/**
+ * A history item: a summary with whether this crop can delete it. When it
+ * cannot, `delete_blocker_label` says why; `delete_warning` names the other
+ * crops that show it. `updated_at` is sent back as `expected_updated_at`.
+ */
+export interface SoilTestHistoryItem extends SoilTestReportSummary {
+  updated_at: string;
+  can_delete: boolean;
+  delete_blocker: "read_only" | "other_crop" | "historical_crop" | null;
+  delete_blocker_label: string | null;
+  delete_warning: string | null;
+}
+
 /** One report in full, for All Results, report details and corrections. */
 export interface SoilTestReportDetail extends SoilTestReportSummary {
   report_number: string | null;
@@ -906,6 +922,12 @@ export interface SoilTestResultsInput {
 }
 
 export type SoilTestHistoryFilter = "all" | "farm" | "crop";
+
+/** A delete: the activity change, the refreshed payload and page 1 of the history list sent. */
+export interface SoilTestDeleteData extends ActivityMutationData {
+  soil_test: SoilTestSmartAction;
+  history: { items: SoilTestHistoryItem[]; pagination: { total: number } };
+}
 
 export interface RescheduleInput {
   start_date?: string;
