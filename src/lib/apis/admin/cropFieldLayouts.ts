@@ -22,7 +22,9 @@ export const cropFieldLayoutsAPI = {
     configuration: import("@/types/admin/cropFieldLayout").FieldLayoutConfiguration,
   ) =>
     apiRequest<
-      ApiResponse<import("@/types/account/cropTimeline").FieldLayoutCalculation>
+      ApiResponse<
+        import("@/types/admin/cropFieldLayout").FieldLayoutPreviewResult
+      >
     >(`${endpoint}/preview`, {
       method: "POST",
       data: { layout_type, configuration },

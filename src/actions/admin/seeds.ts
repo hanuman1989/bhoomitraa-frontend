@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { requireAdmin } from "@/lib/auth/dal";
+import { ApiError } from "@/lib/api/ApiError";
 import { handleActionError } from "@/lib/api/handleActionError";
 import { seedsAPI } from "@/lib/apis/admin/seeds";
 import { languages } from "@/i18n/languages";
@@ -33,7 +34,6 @@ export async function saveSeed(
     const fields = [
       "crop_id",
       "crop_variety_id",
-      "slug",
       "producer_name",
       "brand_name",
       "material_type",
@@ -73,8 +73,6 @@ export async function saveSeed(
     ] as const)
       for (const value of input[key] ?? [])
         data.append(key + "[]", String(value));
-    for (const [token, value] of Object.entries(input.alt_texts ?? {}))
-      data.set("alt_texts[" + token + "]", value ?? "");
     let count = 0;
     for (const [key, file] of uploads) {
       if (
@@ -138,6 +136,9 @@ export async function deleteSeed(id: number): Promise<ActionResult> {
     invalidate();
     return { success: true, message: response.message || t("deleted") };
   } catch (error) {
+    // Laravel refuses an active seed with a generic "Conflict." message.
+    if (error instanceof ApiError && error.status === 409)
+      return { success: false, message: t("deactivateFirst") };
     return handleActionError(error, t("failed"));
   }
 }

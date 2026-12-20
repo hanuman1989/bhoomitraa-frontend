@@ -48,6 +48,9 @@ function savedSections(
       configuration_version: layout.configuration_version,
       configuration: layout.configuration,
       reference_note: layout.reference_note,
+      calculator_ready: layout.calculator_ready,
+      calculator_issues: layout.calculator_issues,
+      calculator_issue_labels: layout.calculator_issue_labels,
       definition: layout.configuration_definition,
       fields:
         layout.configuration_definition &&

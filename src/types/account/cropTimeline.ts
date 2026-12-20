@@ -227,7 +227,6 @@ export interface ActivityMutationData {
  * `null` means the master data has no value (never estimated).
  */
 export interface CropDetailsSmartAction {
-  seed: import("@/types/account/farmCrop").CropSeed;
   activity: { id: number; title: string | null };
   crop: {
     name: string | null;

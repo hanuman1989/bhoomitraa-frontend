@@ -1,6 +1,7 @@
 ﻿import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { languages, getLanguage } from "@/i18n/languages";
+import CalculatorReadinessChip from "@/components/admin/common/CalculatorReadinessChip";
 import ComponentCard from "@/components/admin/common/ComponentCard";
 import ImagePreview from "@/components/common/ImagePreview";
 import type { Seed } from "@/types/admin/seed";
@@ -10,6 +11,12 @@ export default function SeedDetails({ seed }: { seed: Seed }) {
     cell = "text-gray-600 dark:text-gray-400";
   return (
     <div className="space-y-5">
+      <ComponentCard
+        title={t("calculator.title")}
+        desc={t("calculator.description")}
+      >
+        <CalculatorReadinessChip readiness={seed} showIssues />
+      </ComponentCard>
       <ComponentCard title={t("form.basic")}>
         <dl className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -19,10 +26,6 @@ export default function SeedDetails({ seed }: { seed: Seed }) {
           <div>
             <dt className={cell}>{t("fields.crop_variety_id")}</dt>
             <dd>{seed.crop_variety_name ?? t("form.anyVariety")}</dd>
-          </div>
-          <div>
-            <dt className={cell}>{t("fields.slug")}</dt>
-            <dd>{seed.slug}</dd>
           </div>
           <div>
             <dt className={cell}>{t("fields.material_type")}</dt>
@@ -95,7 +98,7 @@ export default function SeedDetails({ seed }: { seed: Seed }) {
             >
               <ImagePreview
                 src={image.image_url}
-                alt={image.alt_text ?? seed.name ?? ""}
+                alt={seed.name ?? ""}
                 fill
                 className="object-cover"
                 sizes="25vw"

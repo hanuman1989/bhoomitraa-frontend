@@ -1,5 +1,6 @@
 import type { PaginatedResponse } from "@/types/api";
 import type { ProductImage, ProductGalleryItem } from "@/types/admin/product";
+import type { CalculatorReadiness } from "@/types/admin/calculatorReadiness";
 export type MaterialType =
   | "seed"
   | "seedling"
@@ -41,14 +42,13 @@ export interface SeedMaterialOption extends SeedRegistryOption {
 export interface SeedOptions {
   material_types: SeedMaterialOption[];
   treatment_statuses: SeedRegistryOption[];
-  seed_sources: SeedRegistryOption[];
   quantity_units: (SeedRegistryOption & {
     quantity_basis: "weight" | "count";
   })[];
   supported_locales: Record<string, string>;
   default_locale: string;
 }
-export interface SeedListItem {
+export interface SeedListItem extends CalculatorReadiness {
   id: number;
   seed_id: number;
   crop_id: number;
@@ -57,7 +57,6 @@ export interface SeedListItem {
   crop_name: string | null;
   crop_color?: string | null;
   crop_variety_name: string | null;
-  slug: string;
   brand_name: string | null;
   producer_name: string | null;
   material_type: MaterialType;
@@ -84,7 +83,6 @@ export interface Seed extends SeedListItem {
 export interface SeedInput {
   crop_id: number;
   crop_variety_id: number | null;
-  slug: string;
   producer_name: string | null;
   brand_name: string | null;
   material_type: MaterialType;
@@ -98,12 +96,10 @@ export interface SeedInput {
   retain_image_ids: number[];
   remove_image_ids: number[];
   image_order: string[];
-  alt_texts: Record<string, string | null>;
 }
 export interface SeedFormValues {
   crop_id: string;
   crop_variety_id: string;
-  slug: string;
   producer_name: string;
   brand_name: string;
   material_type: MaterialType;

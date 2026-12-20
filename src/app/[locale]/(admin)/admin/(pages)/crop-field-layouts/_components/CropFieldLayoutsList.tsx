@@ -1,5 +1,6 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import CalculatorReadinessChip from "@/components/admin/common/CalculatorReadinessChip";
 import UrlPagination from "@/components/admin/common/UrlPagination";
 import Badge from "@/components/admin/ui/badge/Badge";
 import {
@@ -27,6 +28,7 @@ const columns = [
   "farmingType",
   "growingSystem",
   "status",
+  "calculator",
   "updatedOn",
   "actions",
 ] as const;
@@ -209,6 +211,9 @@ export default function CropFieldLayoutsList({
                             </Badge>
                           )}
                         </div>
+                      </TableCell>
+                      <TableCell className={`${cell} whitespace-nowrap`}>
+                        <CalculatorReadinessChip readiness={layout} />
                       </TableCell>
                       <TableCell className={`${cell} whitespace-nowrap`}>
                         {layout.updated_at ? (

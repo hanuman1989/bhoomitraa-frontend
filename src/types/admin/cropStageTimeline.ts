@@ -76,14 +76,7 @@ export interface StageTimelineFilters {
   status: "" | "1" | "0";
 }
 export type TimelineRelationKind =
-  | "crop"
-  | "stage"
-  | "variety"
-  | "season"
-  | "source"
-  | "category"
-  | "district"
-  | "seed";
+  "crop" | "stage" | "variety" | "season" | "source" | "category" | "district";
 export interface TimelineOption {
   id: number;
   label: string;
@@ -91,20 +84,6 @@ export interface TimelineOption {
   crop_id?: number;
   is_active: boolean;
   verified?: boolean;
-  seed?: Pick<
-    import("@/types/admin/seed").SeedListItem,
-    | "id"
-    | "name"
-    | "material_type"
-    | "is_active"
-    | "crop_id"
-    | "crop_name"
-    | "crop_color"
-    | "crop_variety_id"
-    | "crop_variety_name"
-    | "primary_image"
-    | "default_unit_code"
-  >;
 }
 export interface TimelineOptionPage {
   options: TimelineOption[];

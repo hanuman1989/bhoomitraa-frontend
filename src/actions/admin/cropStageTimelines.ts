@@ -140,7 +140,6 @@ export async function searchTimelineOptions(
         "source",
         "category",
         "district",
-        "seed",
       ].includes(kind) ||
       (cropId !== null && !validId(cropId)) ||
       typeof eligible !== "boolean" ||

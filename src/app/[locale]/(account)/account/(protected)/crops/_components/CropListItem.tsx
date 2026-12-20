@@ -1,5 +1,4 @@
 "use client";
-import CropDetailsSeed from "../../_components/smart-actions/crop-details/CropDetailsSeed";
 import { Menu, MenuButton, MenuItems, MenuItem } from "@headlessui/react";
 import { useTranslations, useLocale } from "next-intl";
 import Tooltip from "@/components/common/Tooltip";
@@ -217,14 +216,6 @@ export default function CropListItem({ crop }: { crop: CropCycle }) {
           </Menu>
         </div>
       </div>
-      {(crop.seed?.name ||
-        crop.seed?.source ||
-        crop.seed?.quantity ||
-        crop.seed?.notes) && (
-        <div className="mt-4">
-          <CropDetailsSeed seed={crop.seed} />
-        </div>
-      )}
     </article>
   );
 }

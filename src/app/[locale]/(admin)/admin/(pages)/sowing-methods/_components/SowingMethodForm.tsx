@@ -176,6 +176,36 @@ export default function SowingMethodForm({
     setStep(next);
   }
 
+  // Whether the current step holds edits that its save has not stored yet.
+  function stepChanged() {
+    if (!method) return false;
+    const input = form.getValues();
+    const saved = defaults(method);
+    if (step === 1) {
+      return basicFieldsChanged(basicInput(input), basicInput(saved));
+    }
+    if (step === 2) {
+      return writableLocales.some(({ id }) =>
+        translationFields.some(
+          (field) =>
+            input.translations[id][field] !== saved.translations[id][field],
+        ),
+      );
+    }
+    return step === 3 && imagesChanged;
+  }
+
+  // Step tabs and Previous save the current step's edits before moving on, so
+  // jumping ahead in edit mode never drops them.
+  function selectStep(next: Step) {
+    if (saving.current || next === step) return;
+    if (step === 4 || !stepChanged()) {
+      goTo(next);
+      return;
+    }
+    void submit(next);
+  }
+
   function closeWizard(saved: SowingMethod | null) {
     const nextMethod = initialMethod ? saved : null;
     form.reset(defaults(nextMethod));
@@ -219,7 +249,7 @@ export default function SowingMethodForm({
     }
   }
 
-  async function submit() {
+  async function submit(target?: Step) {
     if (saving.current) return;
     setFailure("");
     setServerErrors({});
@@ -451,7 +481,8 @@ export default function SowingMethodForm({
         }
       }
       setCompleted((previous) => Math.max(previous, step));
-      if (step < 4) setStep((step + 1) as Step);
+      if (target) setStep(target);
+      else if (step < 4) setStep((step + 1) as Step);
     } catch {
       setFailure(t("failed"));
       toast.error(t("failed"));
@@ -475,13 +506,13 @@ export default function SowingMethodForm({
         <ProductWizardSteps
           steps={steps}
           step={step}
-          maximumStep={step}
+          maximumStep={initialMethod ? steps.length : step}
           completedStep={completed}
           hasRecord={Boolean(method)}
           busy={busy}
           label={t("stepLabel")}
           stepLabel={(value) => t(`step${value}`)}
-          onSelect={goTo}
+          onSelect={selectStep}
         />
         {failure && (
           <div
@@ -551,7 +582,7 @@ export default function SowingMethodForm({
                 type="button"
                 disabled={busy}
                 className={outline}
-                onClick={() => goTo(steps[step - 2])}
+                onClick={() => selectStep(steps[step - 2])}
               >
                 <ArrowRightIcon
                   aria-hidden="true"

@@ -2,7 +2,8 @@
 export interface ProductImage {
   id: number;
   image_url: string;
-  alt_text: string | null;
+  /** Not every gallery has alt text (seeds do not). */
+  alt_text?: string | null;
   sort_order: number;
 }
 export type ProductGalleryItem =

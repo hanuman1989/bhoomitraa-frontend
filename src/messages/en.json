@@ -135,6 +135,7 @@
       "farmingType": "Farming Type",
       "growingSystem": "Growing System",
       "status": "Status",
+      "calculator": "Seed Calculator",
       "updatedOn": "Updated On",
       "actions": "Actions"
     },
@@ -230,7 +231,7 @@
       "title": "Seed Density",
       "new": "New",
       "optional": "Optional",
-      "ready": "Seed Calculator: Ready",
+      "calculator": "Seed Calculator",
       "unavailable": "Not available",
       "check": "Calculation check",
       "howCalculated": "How farmers’ quantity is calculated",
@@ -241,10 +242,12 @@
       "plants": "Plants per acre",
       "gross": "Per-acre/hectare values use gross area, before usable-area reductions and extras.",
       "poleHint": "Plants per support is entered in Layout Configuration above.",
+      "unitsPerMetreBedHelp": "Used only when plant spacing is empty (continuous rows)",
       "updating": "Updating calculation…",
       "failed": "Unable to load the calculation.",
       "retry": "Retry"
-    }
+    },
+    "calculatorReadiness": "Seed Calculator"
   },
   "sowingMethods": {
     "title": "Sowing / Planting Methods",
@@ -1761,6 +1764,12 @@
       "previous": "Previous",
       "next": "Next",
       "page": "Page {page} of {total}"
+    },
+    "calculatorReadiness": {
+      "ready": "Ready",
+      "notReady": "Not ready",
+      "warnings": "Warnings",
+      "issues": "Issues"
     }
   },
   "home": {
@@ -3769,13 +3778,13 @@
     "fields": {
       "crop_id": "Crop",
       "crop_variety_id": "Crop Variety",
-      "slug": "Slug",
       "producer_name": "Producer / Manufacturer",
       "brand_name": "Brand Name",
       "material_type": "Material Type",
       "treatment_status": "Treatment Status",
       "default_unit_code": "Default Unit",
       "is_active": "Status",
+      "calculator": "Seed Calculator",
       "brandProducer": "Brand / Producer",
       "actions": "Actions",
       "images": "Images",
@@ -3783,6 +3792,10 @@
       "sort_order": "Sort Order",
       "updated_at": "Updated",
       "thousand_unit_weight_g": "Weight of 1,000 units (g)"
+    },
+    "calculator": {
+      "title": "Seed Calculator",
+      "description": "Whether farmers can get a seed quantity for this seed, as checked by the server."
     },
     "filters": {
       "label": "Filter seeds",
@@ -3824,13 +3837,13 @@
       "deleted": "Seed deleted successfully.",
       "loadFailed": "Unable to load seed data. Please try again.",
       "invalidImage": "Use a nonempty JPG, JPEG, PNG or WebP image no larger than 5 MB.",
-      "imageCount": "A seed can have no more than 8 images."
+      "imageCount": "A seed can have no more than 8 images.",
+      "deactivateFirst": "Deactivate the seed before deleting it."
     },
     "validation": {
       "required": "This field is required.",
       "selection": "Select a valid option.",
       "max": "Use no more than {count} characters.",
-      "slug": "Use lowercase letters, numbers and single hyphens between words.",
       "unit": "Select a unit compatible with this material type.",
       "name": "Enter the seed name in {language}."
     },
@@ -3848,9 +3861,9 @@
       "imageTitle": "Remove this saved image?",
       "image": "Mark this image for removal when the form saves.",
       "remove": "Mark for removal",
-      "delete": "Delete “{name}”? Deactivate it first. Historical crop references remain available.",
+      "delete": "Delete “{name}”? This permanently deletes the seed, its translations and its images. This cannot be undone.",
       "activate": "Activate “{name}”?",
-      "deactivate": "Deactivate “{name}”? The saved seed and its history will remain available."
+      "deactivate": "Deactivate “{name}”? It will no longer appear in the farmer’s Seed Calculator."
     },
     "form": {
       "basic": "Basic Information",
@@ -4060,15 +4073,7 @@
     "sowingShiftNote": "Changing the sowing date moves your crop timeline dates.",
     "deleteCrop": "Delete Crop",
     "deleteCropDescription": "Permanently delete {name}? Its crop timeline, activities, notes and other saved records will be removed. This cannot be undone.",
-    "cropDeleted": "Crop deleted permanently.",
-    "seed": {
-      "title": "Seed & planting material",
-      "name": "Name",
-      "source": "Source",
-      "quantity": "Actual quantity used",
-      "notes": "Notes",
-      "quantityValue": "{quantity} {unit}"
-    }
+    "cropDeleted": "Crop deleted permanently."
   },
   "timelineBuilder": {
     "title": "Crop Activity Timeline Builder",

@@ -4,6 +4,7 @@ import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { getLanguage, languages } from "@/i18n/languages";
+import CalculatorReadinessChip from "@/components/admin/common/CalculatorReadinessChip";
 import ComponentCard from "@/components/admin/common/ComponentCard";
 import Badge from "@/components/admin/ui/badge/Badge";
 import { PencilIcon } from "@/icons";
@@ -67,6 +68,15 @@ export default function FieldLayoutReview({
       ...Object.keys(translations),
     ]),
   ];
+  // Review & Save gets readiness from the review payload, the details page from the layout.
+  const readiness =
+    config.calculator_ready === undefined
+      ? null
+      : {
+          calculator_ready: config.calculator_ready,
+          calculator_issues: config.calculator_issues ?? [],
+          calculator_issue_labels: config.calculator_issue_labels ?? {},
+        };
   const unrestricted = t("notRestricted");
   const fallback = t("notAvailable");
 
@@ -189,6 +199,13 @@ export default function FieldLayoutReview({
                 definition={definition}
                 configuration={config.configuration}
               />
+              {readiness && (
+                <dl>
+                  <Detail label={t("calculatorReadiness")}>
+                    <CalculatorReadinessChip readiness={readiness} showIssues />
+                  </Detail>
+                </dl>
+              )}
               <DensityCalculation result={config.density_preview} />
               {config.reference_note && (
                 <dl>

@@ -9,8 +9,6 @@ import { seasonsAPI } from "@/lib/apis/admin/seasons";
 import { knowledgeSourcesAPI } from "@/lib/apis/admin/knowledgeSources";
 import { regionsAPI } from "@/lib/apis/admin/regions";
 import { activityCategoriesAPI } from "@/lib/apis/admin/activityCategories";
-import { seedsAPI } from "@/lib/apis/admin/seeds";
-import type { SeedListItem } from "@/types/admin/seed";
 import type { ApiParams, ApiResponse } from "@/types/api";
 import type { Region } from "@/types/admin/region";
 import type {
@@ -27,26 +25,6 @@ import type {
 } from "@/types/admin/cropStageTimeline";
 
 const endpoint = "/admin/crop-stage-timelines";
-function seedOption(seed: SeedListItem): TimelineOption {
-  return {
-    id: seed.id,
-    label: seed.name ?? seed.slug,
-    is_active: seed.is_active,
-    seed: {
-      id: seed.id,
-      name: seed.name,
-      material_type: seed.material_type,
-      is_active: seed.is_active,
-      crop_id: seed.crop_id,
-      crop_name: seed.crop_name,
-      crop_color: seed.crop_color,
-      crop_variety_id: seed.crop_variety_id,
-      crop_variety_name: seed.crop_variety_name,
-      primary_image: seed.primary_image,
-      default_unit_code: seed.default_unit_code,
-    },
-  };
-}
 export const stageTimelinesAPI = {
   builder: (cropId: number) =>
     apiRequest<ApiResponse<StageTimelineBuilderData>>(
@@ -78,12 +56,6 @@ export async function getTimelineOption(
   id: number,
 ): Promise<TimelineOption> {
   switch (kind) {
-    case "seed": {
-      const r = await seedsAPI.show(id);
-      if (!r.status || !r.data?.id)
-        throw new ApiError("Invalid seed response", 502);
-      return seedOption(r.data);
-    }
     case "district": {
       const r = await regionsAPI.show(id);
       if (!r.status || r.data.region_type !== "district")
@@ -164,19 +136,6 @@ export async function getTimelineOptions(
 ): Promise<TimelineOptionPage> {
   const params = { keyword: keyword || undefined, page, per_page: 30 };
   switch (kind) {
-    case "seed": {
-      const r = await seedsAPI.list({
-        ...params,
-        ...(cropId && { crop_id: cropId }),
-        ...(eligible && {
-          is_active: 1,
-          verification_status: "verified",
-        }),
-      });
-      if (!r.status || !r.pagination)
-        throw new ApiError("Invalid seed response", 502);
-      return { options: r.data.map(seedOption), pagination: r.pagination };
-    }
     case "district": {
       const r = await regionsAPI.list({
         ...params,

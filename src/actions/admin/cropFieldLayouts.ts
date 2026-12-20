@@ -141,7 +141,7 @@ export async function previewCropFieldLayout(
   layoutType: string,
   configuration: import("@/types/admin/cropFieldLayout").FieldLayoutConfiguration,
 ): Promise<
-  ActionResult<import("@/types/account/cropTimeline").FieldLayoutCalculation>
+  ActionResult<import("@/types/admin/cropFieldLayout").FieldLayoutPreviewResult>
 > {
   const t = await getTranslations("cropFieldLayouts");
   try {
