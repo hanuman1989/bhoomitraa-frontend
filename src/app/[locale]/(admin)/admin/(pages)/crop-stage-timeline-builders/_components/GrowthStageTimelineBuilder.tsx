@@ -59,7 +59,7 @@ type LoadedWorkspace = NonNullable<
 >;
 type Workspace = Pick<
   LoadedWorkspace,
-  "crop" | "states" | "varieties" | "seasons"
+  "crop" | "states" | "varieties" | "seasons" | "cropSeasons"
 > & {
   growth_stages: Omit<LoadedWorkspace["growth_stages"][number], "timelines">[];
 };
@@ -125,7 +125,7 @@ function workspaceLabels(data: LoadedWorkspace): TimelineLabels {
           label: name ?? String(id),
         })),
       ),
-      data.seasons,
+      [...data.seasons, ...data.cropSeasons],
     ),
     sources: mergeOptions(
       timelines.flatMap((timeline) =>
@@ -160,7 +160,7 @@ export default function GrowthStageTimelineBuilder({
     states: [],
   });
   const [records, setRecords] = useState<TimelineRecord[]>([]);
-  const [common, setCommon] = useState(defaultConfiguration);
+  const [common, setCommon] = useState<StageTimelineConfiguration | null>(null);
   const [filters, setFilters] = useState(emptyFilters);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [compact, setCompact] = useState(false);
@@ -182,6 +182,19 @@ export default function GrowthStageTimelineBuilder({
       ? records.find(({ key }) => key === dialog.key)
       : undefined;
   const districts = districtLabels(labels.states);
+  const displayedCommon = common ?? {
+    ...defaultConfiguration(),
+    season_scope: "specific" as const,
+  };
+
+  function savePreference(cropId: number, value: StageTimelineConfiguration) {
+    try {
+      localStorage.setItem(storageKey(cropId), JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   async function build() {
     if (!selected || loading || saves.current.size) return;
@@ -198,14 +211,13 @@ export default function GrowthStageTimelineBuilder({
         return;
       }
       const data = result.data;
-      const restored = saved
-        ? restoreConfiguration(saved, data)
-        : defaultConfiguration();
+      const restored = restoreConfiguration(saved, data);
       setWorkspace({
         crop: data.crop,
         states: data.states,
         varieties: data.varieties,
         seasons: data.seasons,
+        cropSeasons: data.cropSeasons,
         growth_stages: data.growth_stages.map(
           ({ id, crop_id, code, name, sequence, is_active }) => ({
             id,
@@ -228,11 +240,25 @@ export default function GrowthStageTimelineBuilder({
         new Set(data.growth_stages.slice(0, 2).map((stage) => stage.id)),
       );
       setFilters(emptyFilters);
-      setWarning(
-        saved && JSON.stringify(saved) !== JSON.stringify(restored)
-          ? t("preferenceAdjusted")
-          : "",
-      );
+      setWarning("");
+      if (
+        saved &&
+        restored &&
+        JSON.stringify(saved) !== JSON.stringify(restored)
+      ) {
+        const { season_scope, season_ids } = restored;
+        const seasonsChanged =
+          saved.season_scope !== season_scope ||
+          saved.season_ids.join(",") !== season_ids.join(",");
+        const migrated =
+          !seasonsChanged ||
+          savePreference(selected.id, { ...saved, season_scope, season_ids });
+        setWarning(
+          migrated
+            ? t("preferenceAdjusted")
+            : shared("feedback.storageUnavailable"),
+        );
+      }
     } catch {
       if (request === loadRequest.current) setFailure(t("loadFailed"));
     } finally {
@@ -289,6 +315,7 @@ export default function GrowthStageTimelineBuilder({
   }
 
   function addMissing() {
+    if (!common) return;
     const target = applicabilityKey(common);
     const eligible = stages.filter((stage) => stage.is_active);
     const missing = eligible.filter(
@@ -313,6 +340,7 @@ export default function GrowthStageTimelineBuilder({
   }
 
   function copyTimelines(sources: TimelineRecord[]) {
+    if (!common) return;
     const target = applicabilityKey(common);
     const drafts = sources.flatMap(({ stageId, saved }) =>
       saved && !hasMatch(records, stageId, target)
@@ -382,13 +410,9 @@ export default function GrowthStageTimelineBuilder({
     }));
     if (dialog?.kind === "common" && workspace) {
       setCommon(value);
-      try {
-        localStorage.setItem(
-          storageKey(workspace.crop.id),
-          JSON.stringify(value),
-        );
+      if (savePreference(workspace.crop.id, value)) {
         toast.success(shared("feedback.configSaved"));
-      } catch {
+      } else {
         toast.error(shared("feedback.storageUnavailable"));
       }
     } else if (activeDialogRecord) {
@@ -584,7 +608,19 @@ export default function GrowthStageTimelineBuilder({
                 {t("editConfiguration")}
               </button>
             </div>
-            <TimelineConfigurationSummary labels={labels} value={common} />
+            <TimelineConfigurationSummary
+              labels={labels}
+              value={displayedCommon}
+              common
+            />
+            {!common && (
+              <p
+                role="status"
+                className="bg-warning-50 text-warning-700 dark:bg-warning-950 dark:text-warning-300 rounded-lg p-3 text-sm"
+              >
+                {t("noCropSeasons")}
+              </p>
+            )}
           </section>
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {(Object.keys(stats) as (keyof typeof stats)[]).map((key) => {
@@ -613,7 +649,7 @@ export default function GrowthStageTimelineBuilder({
             <button
               type="button"
               className={`inline-flex items-center gap-2 ${buttonClass}`}
-              disabled={!stages.some((stage) => stage.is_active)}
+              disabled={!common || !stages.some((stage) => stage.is_active)}
               onClick={addMissing}
             >
               <PlusIcon aria-hidden="true" className="size-4" />
@@ -622,7 +658,7 @@ export default function GrowthStageTimelineBuilder({
             <button
               type="button"
               className={`inline-flex items-center gap-2 ${buttonClass}`}
-              disabled={!stats.saved}
+              disabled={!common || !stats.saved}
               onClick={() => setDialog({ kind: "copy" })}
             >
               <CopyIcon aria-hidden="true" className="size-4" />
@@ -672,8 +708,9 @@ export default function GrowthStageTimelineBuilder({
             {visible.map(({ stage, name, shown, count }) => {
               const open = expanded.has(stage.id);
               const toggle = open ? "regions.collapse" : "regions.expand";
-              const addTimeline = () =>
-                addIndividualDraft(draft(stage.id, common));
+              const addTimeline = () => {
+                if (common) addIndividualDraft(draft(stage.id, common));
+              };
               return (
                 <section
                   key={stage.id}
@@ -713,6 +750,7 @@ export default function GrowthStageTimelineBuilder({
                       <button
                         type="button"
                         className={primaryClass}
+                        disabled={!common}
                         onClick={addTimeline}
                       >
                         {t("addTimeline")}
@@ -801,6 +839,7 @@ export default function GrowthStageTimelineBuilder({
                       <Button
                         variant="outline"
                         className="w-full"
+                        disabled={!common}
                         onClick={addTimeline}
                       >
                         <span className="text-brand-600 dark:text-brand-400 inline-flex items-center gap-2">
@@ -821,16 +860,17 @@ export default function GrowthStageTimelineBuilder({
           (dialog?.kind === "record" && activeDialogRecord)) && (
           <TimelineConfigurationDialog
             cropId={workspace.crop.id}
-            value={activeDialogRecord?.values ?? common}
+            value={activeDialogRecord?.values ?? displayedCommon}
             labels={labels}
             common={dialog.kind === "common"}
+            cropSeasons={workspace.cropSeasons}
             savedDistricts={activeDialogRecord?.saved?.values.region_ids ?? []}
             commonValues={common}
             onSave={applyConfiguration}
             onClose={closeDialog}
           />
         )}
-      {dialog?.kind === "copy" && (
+      {dialog?.kind === "copy" && common && (
         <CopyExistingTimelinesDialog
           stages={stages}
           records={records}

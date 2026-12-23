@@ -11,6 +11,7 @@ import {
   getTimelineRegions,
 } from "@/lib/apis/admin/cropStageTimelines";
 import { ApiError } from "@/lib/api/ApiError";
+import { cropsAPI } from "@/lib/apis/admin/crops";
 import type { ActionResult } from "@/types/api";
 import type {
   StageTimeline,
@@ -201,23 +202,37 @@ export async function loadStageTimelineBuilder(
       return options;
     }
 
-    const [response, states, varieties, seasons, sources] = await Promise.all([
-      stageTimelinesAPI.builder(cropId),
-      getTimelineRegions(),
-      eligibleOptions("variety"),
-      eligibleOptions("season"),
-      eligibleSources(saved?.knowledge_source_ids),
-    ]);
+    const [response, states, varieties, seasons, crop, sources] =
+      await Promise.all([
+        stageTimelinesAPI.builder(cropId),
+        getTimelineRegions(),
+        eligibleOptions("variety"),
+        eligibleOptions("season"),
+        cropsAPI.show(cropId),
+        eligibleSources(saved?.knowledge_source_ids),
+      ]);
     if (
       !response.status ||
       response.data?.crop?.id !== cropId ||
-      !Array.isArray(response.data.growth_stages)
+      !Array.isArray(response.data.growth_stages) ||
+      !crop.status ||
+      crop.data?.id !== cropId ||
+      !Array.isArray(crop.data.seasons)
     )
       return { success: false, message: t("loadFailed") };
     return {
       success: true,
       message: "",
-      data: { ...response.data, states, varieties, seasons, sources },
+      data: {
+        ...response.data,
+        states,
+        varieties,
+        seasons,
+        sources,
+        cropSeasons: crop.data.seasons
+          .filter((season) => season.is_active)
+          .map(({ id, name, slug }) => ({ id, label: name ?? slug })),
+      },
     };
   } catch (error: unknown) {
     const { success, message } = await handleActionError(

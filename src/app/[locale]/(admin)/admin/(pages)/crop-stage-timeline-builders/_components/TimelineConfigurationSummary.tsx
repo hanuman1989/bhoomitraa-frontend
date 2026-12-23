@@ -38,10 +38,12 @@ export default function TimelineConfigurationSummary({
   value,
   labels,
   showSources = true,
+  common = false,
 }: {
   value: StageTimelineConfiguration;
   labels: TimelineLabels;
   showSources?: boolean;
+  common?: boolean;
 }) {
   const t = useTranslations("stageTimelineBuilder");
   const stage = useTranslations("stageTimelines");
@@ -120,7 +122,7 @@ export default function TimelineConfigurationSummary({
         </div>
         <div className="min-w-0">
           <dt className="text-xs font-medium text-gray-500 dark:text-gray-400">
-            {stage("fields.seasonApplicability")}
+            {stage(common ? "fields.seasons" : "fields.seasonApplicability")}
           </dt>
           <dd className="wrap-break-word text-gray-800 dark:text-gray-200">
             {value.season_scope === "all"

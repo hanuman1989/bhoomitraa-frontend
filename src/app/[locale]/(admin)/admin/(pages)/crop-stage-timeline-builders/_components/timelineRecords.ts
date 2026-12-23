@@ -92,20 +92,23 @@ export function readPreference(key: string) {
 }
 
 export function restoreConfiguration(
-  saved: StageTimelineConfiguration,
+  saved: StageTimelineConfiguration | undefined,
   options: {
     varieties: TimelineOption[];
-    seasons: TimelineOption[];
+    cropSeasons: { id: number }[];
     sources: TimelineOption[];
     states: TimelineState[];
   },
 ) {
-  const valid = configuration(saved);
+  const eligibleSeasonIds = options.cropSeasons.map(({ id }) => id);
+  if (!eligibleSeasonIds.length) return null;
+
+  const valid = configuration(saved ?? defaultConfiguration());
+  const savedSeasonIds = valid.season_ids.filter((id) =>
+    eligibleSeasonIds.includes(id),
+  );
   valid.crop_variety_ids = valid.crop_variety_ids.filter((id) =>
     options.varieties.some((item) => item.id === id),
-  );
-  valid.season_ids = valid.season_ids.filter((id) =>
-    options.seasons.some((item) => item.id === id),
   );
   const districts = new Set(
     options.states.flatMap((state) =>
@@ -118,11 +121,16 @@ export function restoreConfiguration(
   valid.knowledge_source_ids = valid.knowledge_source_ids.filter((id) =>
     options.sources.some((item) => item.id === id),
   );
-  return applicabilityFields.some(
-    ([scope, ids]) => valid[scope] === "specific" && !valid[ids].length,
-  )
-    ? defaultConfiguration()
-    : valid;
+  const otherScopesValid =
+    (valid.variety_scope === "all" || valid.crop_variety_ids.length > 0) &&
+    (valid.region_scope === "all" || valid.region_ids.length > 0);
+  return {
+    ...(otherScopesValid ? valid : defaultConfiguration()),
+    season_scope: "specific" as const,
+    season_ids: sortedIds(
+      savedSeasonIds.length ? savedSeasonIds : eligibleSeasonIds,
+    ),
+  };
 }
 
 export function applicabilityKey(value: StageTimelineConfiguration) {

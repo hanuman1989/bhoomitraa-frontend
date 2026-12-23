@@ -40,6 +40,9 @@ import {
   WaterIcon,
   FertilizerIcon,
   GroupIcon,
+  LayersIcon,
+  MushroomIcon,
+  ThermometerIcon,
 } from "@/icons";
 
 // Matches Laravel ActivityCategory::SUPPORTED_ICONS. Never resolve arbitrary SVGs.
@@ -85,6 +88,9 @@ export const activityCategoryIcons = {
   WaterIcon,
   FertilizerIcon,
   GroupIcon,
+  LayersIcon,
+  MushroomIcon,
+  ThermometerIcon,
 };
 
 export type ActivityCategoryIcon = keyof typeof activityCategoryIcons;

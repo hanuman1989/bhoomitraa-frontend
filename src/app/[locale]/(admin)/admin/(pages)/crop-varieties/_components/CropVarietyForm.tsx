@@ -251,7 +251,7 @@ export default function CropVarietyForm({
         <button
           type="submit"
           disabled={isSubmitting}
-          className="bg-success-700 hover:bg-success-800 focus-visible:outline-success-600 inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-white focus-visible:outline-2 disabled:opacity-50"
+          className="bg-brand-600 hover:bg-brand-700 focus-visible:outline-brand-600 inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-white focus-visible:outline-2 disabled:opacity-50"
         >
           <CheckLineIcon aria-hidden="true" className="size-5" />
           {isSubmitting

@@ -263,6 +263,7 @@ test("crop list adds a color column aligned with each crop's swatch and keeps pa
   };
   const List = load(`${root}CropsList.tsx`, {
     "@/i18n/navigation": { Link: "a" },
+    "@/icons": { CropCategoryIcon: "icon", PlusIcon: "plus" },
     "@/components/common/ImagePreview": { __esModule: true, default: "image" },
     "@/components/admin/common/ColorSwatch": swatch,
     "@/components/admin/ui/badge/Badge": { __esModule: true, default: "badge" },
@@ -281,7 +282,7 @@ test("crop list adds a color column aligned with each crop's swatch and keeps pa
     ],
     categories: [],
     filtered: false,
-    pagination: { current_page: 2, last_page: 3 },
+    pagination: { current_page: 2, last_page: 3, total: 32 },
   });
   assert.deepEqual(
     findAll(tree, (e) => e.props?.isHeader).map((e) => e.props.children),
@@ -394,4 +395,91 @@ test("crop season badges keep API order, mute inactive seasons and show Not set 
   assert.equal(empty.type, "badge");
   assert.equal(empty.props.color, "light");
   assert.equal(empty.props.children, "seasonsNotSet");
+});
+
+const listDeps = {
+  "@/i18n/navigation": { Link: "a" },
+  "@/icons": { CropCategoryIcon: "icon", PlusIcon: "plus" },
+  "@/components/common/ImagePreview": { __esModule: true, default: "image" },
+  "@/components/admin/common/ColorSwatch": {
+    __esModule: true,
+    default: "swatch",
+  },
+  "@/components/admin/ui/badge/Badge": { __esModule: true, default: "badge" },
+  "@/components/admin/ui/table": {
+    Table: "table",
+    TableBody: "tbody",
+    TableCell: "td",
+    TableHeader: "thead",
+    TableRow: "tr",
+  },
+  "@/components/admin/common/UrlPagination": {
+    __esModule: true,
+    default: "pagination",
+  },
+  "./CropRowActions": { __esModule: true, default: "actions" },
+  "./CropSeasonBadges": { __esModule: true, default: "seasons" },
+};
+
+test("Add Crop renders in the crop list card header with the backend total, not in the page header", () => {
+  const List = load(`${root}CropsList.tsx`, listDeps).default;
+  for (const [total, filtered] of [
+    [0, false],
+    [1, false],
+    [24, true],
+  ]) {
+    const tree = List({
+      crops: [],
+      categories: [],
+      filtered,
+      pagination: {
+        current_page: 1,
+        last_page: 1,
+        total,
+        from: null,
+        to: null,
+      },
+    });
+    const header = tree.props.children[0];
+    assert.equal(header.type, "div");
+    const [title, count] = findAll(
+      header,
+      (e) => e.type === "h2" || e.type === "badge",
+    );
+    assert.equal(title.props.children, "listTitle");
+    assert.equal(tree.props["aria-labelledby"], title.props.id);
+    assert.equal(count.type, "badge");
+    const add = findAll(header, (e) => e.type === "a");
+    assert.equal(add.length, 1);
+    assert.equal(add[0].props.href, "/admin/crops/create");
+    assert.ok(findAll(tree, (e) => e.type === "icon").length === 1);
+    const texts = findAll(tree, (e) => e.type === "p").map(
+      (e) => e.props.children,
+    );
+    assert.ok(texts.includes(filtered ? "emptyFiltered" : "empty"));
+    assert.equal(texts.includes("emptyFilteredHelp"), filtered);
+  }
+  const Header = load(`${root}CropsHeader.tsx`, {
+    "@/components/admin/common/PageBreadCrumb": {
+      __esModule: true,
+      default: "breadcrumb",
+    },
+    "@/icons": { CropCategoryIcon: "icon" },
+  }).default;
+  const header = Header({});
+  assert.equal(findAll(header, (e) => e.type === "a").length, 0);
+  const crumbs = findAll(header, (e) => e.type === "breadcrumb")[0].props;
+  assert.deepEqual(
+    JSON.parse(
+      JSON.stringify(
+        crumbs.breadcrumbs.map((item) => [item.label, item.href ?? null]),
+      ),
+    ),
+    [
+      ["dashboard", "/admin/dashboard"],
+      ["title", null],
+      ["breadcrumbCrops", null],
+    ],
+  );
+  assert.equal(crumbs.description, "description");
 });

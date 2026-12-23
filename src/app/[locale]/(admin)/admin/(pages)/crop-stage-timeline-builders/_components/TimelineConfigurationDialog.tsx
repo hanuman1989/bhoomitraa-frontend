@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, type ChangeEvent, type ComponentProps } from "react";
+import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
-import FilterSelect from "@/components/admin/common/FilterSelect";
 import RegionScopeSelector, {
   validDistrictSelection,
 } from "@/components/admin/common/RegionScopeSelector";
@@ -19,34 +18,12 @@ import type { TimelineLabels } from "./TimelineConfigurationSummary";
 
 type Selections = Pick<TimelineLabels, "varieties" | "seasons" | "sources">;
 
-function ConfigurationScope({
-  common,
-  ...props
-}: ComponentProps<typeof ScopeCards> & { common: boolean }) {
-  if (!common) return <ScopeCards {...props} />;
-
-  const { name, legend, value, labels, onChange } = props;
-  return (
-    <FilterSelect
-      id={name}
-      name={name}
-      label={legend}
-      value={value}
-      onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-        onChange(event.target.value === "all" ? "all" : "specific")
-      }
-    >
-      <option value="all">{labels.all[0]}</option>
-      <option value="specific">{labels.specific[0]}</option>
-    </FilterSelect>
-  );
-}
-
 export default function TimelineConfigurationDialog({
   cropId,
   value,
   labels,
   common,
+  cropSeasons,
   commonValues,
   savedDistricts,
   onSave,
@@ -56,7 +33,8 @@ export default function TimelineConfigurationDialog({
   value: StageTimelineConfiguration;
   labels: TimelineLabels;
   common: boolean;
-  commonValues: StageTimelineConfiguration;
+  cropSeasons: TemplateSelectionOption[];
+  commonValues: StageTimelineConfiguration | null;
   savedDistricts: number[];
   onSave: (value: StageTimelineConfiguration, options: Selections) => void;
   onClose: () => void;
@@ -79,6 +57,24 @@ export default function TimelineConfigurationDialog({
   const varietyScope = useWatch({ control, name: "variety_scope" });
   const seasonScope = useWatch({ control, name: "season_scope" });
   const regionScope = useWatch({ control, name: "region_scope" });
+  const eligibleSeasonIds = new Set(cropSeasons.map(({ id }) => id));
+  const legacyAllSeasons = !common && value.season_scope === "all";
+  const showingProposedSeasons = legacyAllSeasons && seasonScope === "all";
+  const seasonLabels = common
+    ? cropSeasons
+    : [
+        ...cropSeasons,
+        ...value.season_ids
+          .filter((id) => !eligibleSeasonIds.has(id))
+          .map((id) => ({
+            id,
+            label: t("unavailableSeason", {
+              name:
+                labels.seasons.find((season) => season.id === id)?.label ??
+                stage("recordId", { id }),
+            }),
+          })),
+      ];
   const [options, setOptions] = useState<Selections>({
     varieties: [],
     seasons: [],
@@ -109,13 +105,40 @@ export default function TimelineConfigurationDialog({
     setOptions((previous) => ({ ...previous, [kind]: selected }));
   }
 
+  function validateSeasons(ids: number[]) {
+    if (!common) {
+      if (getValues("season_scope") === "all") return true;
+      // Existing selections can be retained when applying changes to other fields.
+      if (
+        value.season_scope === "specific" &&
+        ids.length > 0 &&
+        ids.length === value.season_ids.length &&
+        value.season_ids.every((id) => ids.includes(id))
+      )
+        return true;
+    }
+    const valid =
+      ids.some((id) => eligibleSeasonIds.has(id)) &&
+      ids.every(
+        (id) =>
+          eligibleSeasonIds.has(id) ||
+          (!common && value.season_ids.includes(id)),
+      );
+    return valid || t(cropSeasons.length ? "selectSeason" : "noCropSeasons");
+  }
+
   return (
     <BuilderDialog
       title={t(common ? "commonConfiguration" : "recordConfiguration")}
       description={t(common ? "commonHelp" : "recordHelp")}
       onClose={onClose}
       onSubmit={handleSubmit((values) =>
-        onSave(configuration(values), options),
+        onSave(
+          configuration(
+            common ? { ...values, season_scope: "specific" } : values,
+          ),
+          options,
+        ),
       )}
       submitLabel={t("applyConfiguration")}
       extraActions={
@@ -123,9 +146,11 @@ export default function TimelineConfigurationDialog({
           <button
             type="button"
             className={buttonClass}
-            onClick={() =>
-              reset(configuration(commonValues), { keepDefaultValues: true })
-            }
+            disabled={!commonValues}
+            onClick={() => {
+              if (commonValues)
+                reset(configuration(commonValues), { keepDefaultValues: true });
+            }}
           >
             {t("useCommon")}
           </button>
@@ -135,12 +160,80 @@ export default function TimelineConfigurationDialog({
       wide
     >
       <div className="space-y-4">
+        <div className="space-y-2">
+          <Controller
+            name="season_ids"
+            control={control}
+            rules={{
+              validate: validateSeasons,
+            }}
+            render={({ field }) => (
+              <CropActivityTemplateMultiSelect
+                kind="season"
+                id="stage-builder-seasons"
+                label={stage("fields.seasons")}
+                placeholder={stage("placeholders.seasons")}
+                value={
+                  showingProposedSeasons ? [...eligibleSeasonIds] : field.value
+                }
+                onChange={(ids) =>
+                  setValue("season_ids", ids, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+                onSelectionChange={
+                  common
+                    ? (selected) => remember("seasons", selected)
+                    : undefined
+                }
+                initialSelected={seasonLabels}
+                localOptions={cropSeasons}
+                inputRef={field.ref}
+                onBlur={field.onBlur}
+                required
+                disabled={!cropSeasons.length || showingProposedSeasons}
+                error={
+                  !cropSeasons.length
+                    ? t("noCropSeasons")
+                    : errors.season_ids?.message
+                }
+              />
+            )}
+          />
+          {legacyAllSeasons && (
+            <div className="bg-warning-50 text-warning-700 dark:bg-warning-950 dark:text-warning-300 space-y-2 rounded-lg p-3 text-sm">
+              <p id="stage-builder-legacy-seasons">{t("legacyAllSeasons")}</p>
+              <label className="flex items-start gap-2 font-medium">
+                <input
+                  type="checkbox"
+                  aria-describedby="stage-builder-legacy-seasons"
+                  checked={!showingProposedSeasons}
+                  disabled={!cropSeasons.length}
+                  onChange={(event) => {
+                    const restrict = event.target.checked;
+                    setValue("season_scope", restrict ? "specific" : "all", {
+                      shouldDirty: true,
+                    });
+                    setValue(
+                      "season_ids",
+                      restrict ? [...eligibleSeasonIds] : [],
+                      { shouldDirty: true },
+                    );
+                    clearErrors("season_ids");
+                  }}
+                  className="accent-brand-600 mt-0.5 size-4 shrink-0"
+                />
+                {t("restrictLegacySeasons")}
+              </label>
+            </div>
+          )}
+        </div>
         <Controller
           name="variety_scope"
           control={control}
           render={({ field }) => (
-            <ConfigurationScope
-              common={common}
+            <ScopeCards
               name="stage-builder-variety-scope"
               legend={stage("fields.varietyApplicability")}
               value={field.value}
@@ -191,60 +284,6 @@ export default function TimelineConfigurationDialog({
                 onBlur={field.onBlur}
                 required
                 error={errors.crop_variety_ids?.message}
-              />
-            )}
-          />
-        )}
-        <Controller
-          name="season_scope"
-          control={control}
-          render={({ field }) => (
-            <ConfigurationScope
-              common={common}
-              name="stage-builder-season-scope"
-              legend={stage("fields.seasonApplicability")}
-              value={field.value}
-              labels={{
-                all: [stage("applicability.allSeasons"), t("allSeasonsHelp")],
-                specific: [
-                  stage("applicability.specificSeasons"),
-                  stage("applicability.specificSeasonsHelp"),
-                ],
-              }}
-              onChange={(scope) => {
-                field.onChange(scope);
-                if (scope === "all") {
-                  setValue("season_ids", [], { shouldDirty: true });
-                  clearErrors("season_ids");
-                }
-              }}
-            />
-          )}
-        />
-        {seasonScope === "specific" && (
-          <Controller
-            name="season_ids"
-            control={control}
-            rules={{
-              validate: (ids) =>
-                getValues("season_scope") === "all" ||
-                ids.length > 0 ||
-                stage("validation.seasons"),
-            }}
-            render={({ field }) => (
-              <CropActivityTemplateMultiSelect
-                kind="season"
-                id="stage-builder-seasons"
-                label={stage("fields.seasons")}
-                placeholder={stage("placeholders.seasons")}
-                value={field.value}
-                onChange={field.onChange}
-                onSelectionChange={(selected) => remember("seasons", selected)}
-                initialSelected={labels.seasons}
-                inputRef={field.ref}
-                onBlur={field.onBlur}
-                required
-                error={errors.season_ids?.message}
               />
             )}
           />

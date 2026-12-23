@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useModal } from "@/hooks/useModal";
 import ComponentCard from "@/components/admin/common/ComponentCard";
@@ -14,10 +15,13 @@ export default function ActivityCategorySettings({
   category,
   busy,
   canManageSystem,
+  children,
 }: {
   category: ActivityCategory | null;
   busy: boolean;
   canManageSystem: boolean;
+  /** Extra form fields shown below the active status. */
+  children?: ReactNode;
 }) {
   const t = useTranslations("activityCategories");
   const { isOpen, openModal, closeModal } = useModal();
@@ -63,6 +67,7 @@ export default function ActivityCategorySettings({
         >
           {t(category ? "form.statusHelp" : "form.createInactive")}
         </p>
+        {children}
       </ComponentCard>
       <ComponentCard title={t("form.guidelines")} className={cardClass}>
         <ul className="marker:text-brand-500 list-disc space-y-3 ps-5 text-sm leading-6 text-gray-700 dark:text-gray-300">
