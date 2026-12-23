@@ -38,6 +38,7 @@ export default function CropActivityTemplateMultiSelect({
   onBlur,
   eligible = kind !== "source",
   onSelectionChange,
+  localOptions,
 }: {
   kind: RelationKind;
   id: string;
@@ -55,6 +56,7 @@ export default function CropActivityTemplateMultiSelect({
   onBlur?: () => void;
   eligible?: boolean;
   onSelectionChange?: (options: TemplateSelectionOption[]) => void;
+  localOptions?: TemplateSelectionOption[];
 }) {
   const t = useTranslations("cropActivityTemplates");
   const [search, setSearch] = useState({ keyword: "", page: 1, attempt: 0 });
@@ -66,10 +68,15 @@ export default function CropActivityTemplateMultiSelect({
   }>({ key: initialPage ? key : "", page: initialPage });
   const [knownOptions, setKnownOptions] = useState(initialSelected);
   const current = result.key === key ? result : undefined;
-  const loading = !current;
-  const options = current?.page?.options ?? [];
+  const loading = !localOptions && !current;
+  const keyword = search.keyword.trim().toLocaleLowerCase();
+  const options = localOptions
+    ? localOptions.filter(({ label }) =>
+        label.toLocaleLowerCase().includes(keyword),
+      )
+    : (current?.page?.options ?? []);
   const optionMap = new Map<number, SelectOption>();
-  for (const option of [...knownOptions, ...options]) {
+  for (const option of [...knownOptions, ...(localOptions ?? options)]) {
     optionMap.set(option.id, option);
   }
   const selected = value.map(
@@ -78,7 +85,7 @@ export default function CropActivityTemplateMultiSelect({
   );
 
   useEffect(() => {
-    if (disabled || result.key === key) return;
+    if (disabled || localOptions || result.key === key) return;
     let active = true;
     const timer = setTimeout(async () => {
       try {
@@ -109,6 +116,7 @@ export default function CropActivityTemplateMultiSelect({
     eligible,
     key,
     kind,
+    localOptions,
     cropId,
     search.keyword,
     search.page,
@@ -246,7 +254,7 @@ export default function CropActivityTemplateMultiSelect({
               {t("multiSelect.loading")}
             </p>
           )}
-          {current?.error && (
+          {!localOptions && current?.error && (
             <div className="p-3">
               <p role="alert" className="text-error-600 text-sm">
                 {current.error}
@@ -265,47 +273,49 @@ export default function CropActivityTemplateMultiSelect({
               </button>
             </div>
           )}
-          {!loading && !current?.error && !options.length && (
+          {!loading && (localOptions || !current?.error) && !options.length && (
             <p role="status" className="p-3 text-sm text-gray-500">
               {t("multiSelect.empty")}
             </p>
           )}
-          {current?.page && current.page.pagination.last_page > 1 && (
-            <div className="flex items-center justify-between gap-3 border-t border-gray-100 p-2 text-sm dark:border-gray-800">
-              <button
-                type="button"
-                disabled={loading || search.page <= 1}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  changePage(search.page - 1);
-                }}
-                className="text-brand-600 rounded px-2 py-1 disabled:opacity-40"
-              >
-                {t("multiSelect.previous")}
-              </button>
-              <span>
-                {t("multiSelect.page", {
-                  page: current.page.pagination.current_page,
-                  total: current.page.pagination.last_page,
-                })}
-              </span>
-              <button
-                type="button"
-                disabled={
-                  loading || search.page >= current.page.pagination.last_page
-                }
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  changePage(search.page + 1);
-                }}
-                className="text-brand-600 rounded px-2 py-1 disabled:opacity-40"
-              >
-                {t("multiSelect.next")}
-              </button>
-            </div>
-          )}
+          {!localOptions &&
+            current?.page &&
+            current.page.pagination.last_page > 1 && (
+              <div className="flex items-center justify-between gap-3 border-t border-gray-100 p-2 text-sm dark:border-gray-800">
+                <button
+                  type="button"
+                  disabled={loading || search.page <= 1}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    changePage(search.page - 1);
+                  }}
+                  className="text-brand-600 rounded px-2 py-1 disabled:opacity-40"
+                >
+                  {t("multiSelect.previous")}
+                </button>
+                <span>
+                  {t("multiSelect.page", {
+                    page: current.page.pagination.current_page,
+                    total: current.page.pagination.last_page,
+                  })}
+                </span>
+                <button
+                  type="button"
+                  disabled={
+                    loading || search.page >= current.page.pagination.last_page
+                  }
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    changePage(search.page + 1);
+                  }}
+                  className="text-brand-600 rounded px-2 py-1 disabled:opacity-40"
+                >
+                  {t("multiSelect.next")}
+                </button>
+              </div>
+            )}
         </ComboboxOptions>
       </Combobox>
       <p

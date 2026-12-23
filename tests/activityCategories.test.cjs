@@ -81,6 +81,9 @@ const icons = Object.fromEntries(
     "WaterIcon",
     "FertilizerIcon",
     "GroupIcon",
+    "LayersIcon",
+    "MushroomIcon",
+    "ThermometerIcon",
     "MoreDotIcon",
     "PencilIcon",
     "TrashBinIcon",
@@ -458,7 +461,7 @@ test("translation panels cover configured RTL languages, optional descriptions, 
 });
 
 test("the approved icon registry and previews safely reject unknown identifiers", () => {
-  assert.equal(Object.keys(registry.activityCategoryIcons).length, 41);
+  assert.equal(Object.keys(registry.activityCategoryIcons).length, 44);
   const Preview = load(root + "ActivityIconPreview.tsx", ui).default;
   for (const value of [null, "__proto__", "toString", "<svg>", "unsupported"]) {
     assert.doesNotThrow(() => Preview({ value }));
@@ -640,6 +643,32 @@ test("create forms initialize all languages, omit blank optional translations, s
   assert.equal(h.calls[1].data.translations.ar.name, "بذر");
   assert.equal(h.calls[1].data.icon, null);
   assert.equal(h.navigations.length, 2);
+});
+
+test("new categories default to system only for super admins, before and after a save, while edits keep the saved flag", async () => {
+  const superAdmin = formHarness({ category: null, canManageSystem: true }, [
+    { success: true, data: category },
+  ]);
+  assert.equal(superAdmin.values().is_system, true);
+  const named = { name: "Irrigation", description: "" };
+  superAdmin.fill({
+    slug: "irrigation",
+    icon: "",
+    is_system: false,
+    translations: { en: named, hi: named, ar: { name: "", description: "" } },
+  });
+  await superAdmin.submit();
+  assert.equal(superAdmin.calls[0].data.is_system, false);
+  assert.equal(superAdmin.values().is_system, true);
+  assert.equal(
+    formHarness({ category: null, canManageSystem: false }, []).values()
+      .is_system,
+    false,
+  );
+  assert.equal(
+    formHarness({ category, canManageSystem: true }, []).values().is_system,
+    false,
+  );
 });
 
 test("edits prefill configured and legacy translations, retain failed drafts and map nested errors before retrying the same ID", async () => {

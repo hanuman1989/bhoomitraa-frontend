@@ -11,7 +11,6 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import FilterSelect from "@/components/admin/common/FilterSelect";
 import Input from "@/components/admin/form/input/InputField";
 import Label from "@/components/admin/form/Label";
-import { SearchIcon } from "@/icons";
 import type { CropCategory } from "@/types/admin/cropCategory";
 import type { CropSeason, CropsFilterValues } from "@/types/admin/crop";
 
@@ -46,29 +45,20 @@ export default function CropsFilters({
       onSubmit={submit}
       aria-label={t("filters.label")}
       aria-busy={pending}
-      className="shadow-theme-xs mb-5 grid items-end gap-4 rounded-xl border border-gray-200 bg-white p-5 sm:grid-cols-2 2xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] dark:border-gray-800 dark:bg-gray-900"
+      className="shadow-theme-xs mb-6 grid items-end gap-4 rounded-xl border border-gray-200 bg-white p-5 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] dark:border-gray-800 dark:bg-gray-900"
     >
-      <div>
-        <Label htmlFor="crop-search" className="sr-only">
-          {t("filters.search")}
-        </Label>
-        <div className="relative">
-          <SearchIcon
-            aria-hidden="true"
-            className="pointer-events-none absolute start-3 top-3 z-1 size-5 text-gray-500"
-          />
-          <Input
-            id="crop-search"
-            type="search"
-            maxLength={150}
-            value={filters.keyword}
-            onChange={(event) =>
-              setFilters({ ...filters, keyword: event.target.value })
-            }
-            placeholder={t("filters.placeholder")}
-            className="h-9 ps-10"
-          />
-        </div>
+      <div className="md:col-span-2 xl:col-span-1">
+        <Label htmlFor="crop-search">{t("filters.search")}</Label>
+        <Input
+          id="crop-search"
+          type="search"
+          maxLength={150}
+          value={filters.keyword}
+          onChange={(event) =>
+            setFilters({ ...filters, keyword: event.target.value })
+          }
+          placeholder={t("filters.placeholder")}
+        />
       </div>
       <FilterSelect
         id="crop-category-filter"
@@ -134,10 +124,10 @@ export default function CropsFilters({
         <option value="1">{t("active")}</option>
         <option value="0">{t("inactive")}</option>
       </FilterSelect>
-      <div className="flex gap-3">
+      <div className="flex gap-2 md:col-span-2 xl:col-span-1">
         <button
           disabled={pending}
-          className="bg-brand-600 hover:bg-brand-700 focus-visible:outline-brand-500 h-9 rounded-lg px-4 text-sm font-semibold whitespace-nowrap text-white focus-visible:outline-2 disabled:opacity-50"
+          className="bg-brand-600 hover:bg-brand-700 focus-visible:outline-brand-500 h-9 flex-1 rounded-lg px-4 text-sm font-semibold whitespace-nowrap text-white focus-visible:outline-2 disabled:opacity-50 md:flex-none"
         >
           {pending ? t("filters.applying") : t("filters.apply")}
         </button>
@@ -153,7 +143,7 @@ export default function CropsFilters({
             });
             startTransition(() => router.push(pathname));
           }}
-          className="focus-visible:outline-brand-500 h-9 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus-visible:outline-2 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+          className="focus-visible:outline-brand-500 h-9 flex-1 rounded-lg border border-gray-300 px-4 text-sm font-medium whitespace-nowrap text-gray-700 hover:bg-gray-50 focus-visible:outline-2 disabled:opacity-50 md:flex-none dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
         >
           {t("filters.reset")}
         </button>

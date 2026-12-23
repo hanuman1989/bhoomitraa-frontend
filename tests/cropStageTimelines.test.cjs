@@ -29,7 +29,28 @@ test("the builder uses the dedicated per-crop route and loads only crop-eligible
     ],
   };
   const page = { status: true, data: [], pagination: { last_page: 1 } };
-  const h = harness([{ status: true, data }, page, page, page, page]);
+  const crop = {
+    status: true,
+    data: {
+      id: 3,
+      seasons: [
+        { id: 1, name: "Rabi", slug: "rabi", is_active: true },
+        { id: 2, name: "Kharif", slug: "kharif", is_active: false },
+      ],
+    },
+  };
+  const seasonPage = {
+    ...page,
+    data: [{ id: 3, name: "Zaid", is_active: true }],
+  };
+  const h = harness([
+    { status: true, data },
+    page,
+    page,
+    page,
+    seasonPage,
+    crop,
+  ]);
   const response = await h.actions.loadStageTimelineBuilder(3);
   assert.equal(response.success, true);
   assert.deepEqual(clone(response.data.growth_stages), data.growth_stages);
@@ -41,11 +62,44 @@ test("the builder uses the dedicated per-crop route and loads only crop-eligible
       "/admin/regions",
       "/admin/crop-varieties",
       "/admin/seasons",
+      "/admin/crops/3",
     ],
   );
   assert.equal(h.requests[3].options.params.crop_id, 3);
   assert.equal(h.requests[3].options.params.status, 1);
   assert.equal(h.requests[4].options.params.status, 1);
+  assert.deepEqual(clone(response.data.cropSeasons), [
+    { id: 1, label: "Rabi" },
+  ]);
+  assert.equal(response.data.seasons[0].id, 3);
+
+  const unavailable = harness([
+    { status: true, data },
+    page,
+    page,
+    page,
+    page,
+    new ApiError("Unavailable", 503),
+  ]);
+  assert.equal(
+    (await unavailable.actions.loadStageTimelineBuilder(3)).success,
+    false,
+  );
+  const empty = harness([
+    { status: true, data },
+    page,
+    page,
+    page,
+    page,
+    {
+      ...crop,
+      data: { ...crop.data, seasons: [crop.data.seasons[1]] },
+    },
+  ]);
+  assert.deepEqual(
+    clone((await empty.actions.loadStageTimelineBuilder(3)).data.cropSeasons),
+    [],
+  );
 
   const denied = harness([], false);
   assert.equal(
@@ -157,7 +211,7 @@ test("stored preferences retain only eligible selections and reset an empty spec
   };
   const eligible = {
     varieties: [{ id: 5 }],
-    seasons: [],
+    cropSeasons: [{ id: 2 }],
     sources: [{ id: 16 }],
     states: [
       {
@@ -173,18 +227,93 @@ test("stored preferences retain only eligible selections and reset an empty spec
     clone({
       ...saved,
       crop_variety_ids: [5],
+      season_scope: "specific",
+      season_ids: [2],
       region_ids: [11],
       knowledge_source_ids: [16],
     }),
   );
   assert.deepEqual(
     clone(restoreConfiguration(saved, { ...eligible, varieties: [] })),
-    clone(defaultConfiguration()),
+    {
+      ...clone(defaultConfiguration()),
+      season_scope: "specific",
+      season_ids: [2],
+    },
   );
   for (const day of ["0", "14", "4294967295"])
     assert.equal(validDay(day), true);
   for (const day of ["", "-1", "1.5", "1e2", "4294967296"])
     assert.equal(validDay(day), false);
+});
+
+test("common seasons restore eligible subsets and default only when necessary", () => {
+  const {
+    defaultConfiguration,
+    restoreConfiguration,
+    newRecord,
+    savedRecord,
+    timelinePayload,
+  } = loadBuilderRecords();
+  const options = {
+    cropSeasons: [3, 1, 2].map((id) => ({ id })),
+    varieties: [],
+    states: [],
+    sources: [],
+  };
+  const defaults = clone(defaultConfiguration());
+  const subset = { ...defaults, season_scope: "specific", season_ids: [2, 9] };
+  const restored = restoreConfiguration(subset, options);
+  assert.deepEqual(clone(restored.season_ids), [2]);
+  assert.deepEqual(clone(restoreConfiguration(undefined, options)), {
+    ...defaults,
+    season_scope: "specific",
+    season_ids: [1, 2, 3],
+  });
+  assert.deepEqual(
+    clone(restoreConfiguration(defaults, options).season_ids),
+    [1, 2, 3],
+  );
+
+  const otherCrop = { ...options, cropSeasons: [{ id: 4 }] };
+  assert.deepEqual(
+    clone(restoreConfiguration(subset, otherCrop).season_ids),
+    [4],
+  );
+  assert.equal(
+    restoreConfiguration(subset, { ...options, cropSeasons: [] }),
+    null,
+  );
+  assert.deepEqual(
+    clone(
+      restoreConfiguration(restored, {
+        ...options,
+        cropSeasons: [...options.cropSeasons, { id: 4 }],
+      }).season_ids,
+    ),
+    [2],
+  );
+
+  const allSeasons = savedRecord({
+    ...timeline,
+    season_scope: "all",
+    season_ids: [],
+  });
+  const specificSeasons = savedRecord({
+    ...timeline,
+    season_scope: "specific",
+    season_ids: [9],
+  });
+  const draft = newRecord("draft", 4, restored);
+  const copied = newRecord("copied", 4, restored, specificSeasons.values);
+  const updated = restoreConfiguration({ ...subset, season_ids: [1] }, options);
+  assert.deepEqual(clone(updated.season_ids), [1]);
+  assert.equal(allSeasons.saved.values.season_scope, "all");
+  assert.deepEqual(clone(specificSeasons.saved.values.season_ids), [9]);
+  for (const record of [draft, copied]) {
+    assert.equal(timelinePayload(record).season_scope, "specific");
+    assert.deepEqual(clone(timelinePayload(record).season_ids), [2]);
+  }
 });
 
 test("builder message keys and interpolation agree between English and Hindi", () => {
@@ -200,6 +329,242 @@ test("builder message keys and interpolation agree between English and Hindi", (
       assert.deepEqual(fields(value), fields(hi[key]), key);
     else assert.deepEqual(Object.keys(value), Object.keys(hi[key]), key);
   }
+});
+
+function renderTimelineSeasonConfiguration(value, cropSeasons, common = false) {
+  let form;
+  const applied = [];
+  const records = loadBuilderRecords();
+  const commonValues = {
+    ...records.defaultConfiguration(),
+    season_scope: "specific",
+    season_ids: [2],
+  };
+  const Dialog = load(
+    "src/app/[locale]/(admin)/admin/(pages)/crop-stage-timeline-builders/_components/TimelineConfigurationDialog.tsx",
+    {
+      react: { useState: (initial) => [initial, () => {}] },
+      "react-hook-form": {
+        Controller: "controller",
+        useWatch: ({ name }) => form.getValues(name),
+        useForm(options) {
+          if (!form) {
+            form = createFormControl(clone(options));
+            form.subscribe({ formState: { values: true }, callback() {} });
+          }
+          return {
+            ...form,
+            formState: { errors: form.control._formState.errors },
+          };
+        },
+      },
+      "next-intl": {
+        useTranslations: () => (key, values) =>
+          values?.name ? `${values.name} (${key})` : key,
+      },
+      "@/components/admin/common/RegionScopeSelector": {
+        __esModule: true,
+        default: "regions",
+        validDistrictSelection: () => true,
+      },
+      "../../crop-activity-timeline-builders/_components/ApplicabilityFields": {
+        ScopeCards: "scope-cards",
+      },
+      "../../crop-activity-timeline-builders/_components/BuilderDialog": {
+        __esModule: true,
+        default: "dialog",
+      },
+      "../../crop-activity-templates/_components/CropActivityTemplateMultiSelect":
+        "multi-select",
+      "./timelineRecords": records,
+    },
+  ).default;
+
+  function render() {
+    const dialog = Dialog({
+      cropId: 3,
+      value,
+      labels: {
+        varieties: [],
+        seasons: [{ id: 9, label: "Legacy season" }],
+        states: [],
+        sources: [],
+      },
+      common,
+      cropSeasons,
+      commonValues,
+      savedDistricts: [],
+      onClose() {},
+      onSave: (settings) => applied.push(clone(settings)),
+    });
+    const controllers = findAll(dialog, (node) => node.type === "controller");
+    const fields = Object.fromEntries(
+      controllers.map(({ props: { name, rules, render } }) => {
+        form.register(name, rules);
+        return [
+          name,
+          render({
+            field: {
+              value: form.getValues(name),
+              onChange: (value) => form.setValue(name, value),
+            },
+          }),
+        ];
+      }),
+    );
+    return {
+      scopeController: controllers.some(
+        ({ props }) => props.name === "season_scope",
+      ),
+      fields,
+      picker: fields.season_ids.props,
+      conversion: findAll(
+        dialog,
+        (node) => node.type === "input" && node.props.type === "checkbox",
+      )[0]?.props,
+      useCommon: dialog.props.extraActions?.props?.onClick,
+      apply: () => dialog.props.onSubmit({ preventDefault() {}, persist() {} }),
+      close: dialog.props.onClose,
+    };
+  }
+  return { render, applied };
+}
+
+test("both builder configuration dialogs use variety radio cards after the season picker", async () => {
+  const defaults = {
+    ...clone(loadBuilderRecords().defaultConfiguration()),
+    season_scope: "specific",
+    season_ids: [2],
+  };
+  const cropSeasons = [{ id: 2, label: "Kharif" }];
+  for (const common of [true, false]) {
+    const { render, applied } = renderTimelineSeasonConfiguration(
+      defaults,
+      cropSeasons,
+      common,
+    );
+    const initial = render();
+    assert.deepEqual(Object.keys(initial.fields), [
+      "season_ids",
+      "variety_scope",
+      "region_ids",
+      "knowledge_source_ids",
+    ]);
+    assert.equal(initial.fields.variety_scope.type, "scope-cards");
+    assert.equal(initial.fields.variety_scope.props.value, "all");
+    assert.equal(typeof initial.useCommon, common ? "undefined" : "function");
+
+    initial.fields.variety_scope.props.onChange("specific");
+    const specific = render();
+    assert.deepEqual(Object.keys(specific.fields), [
+      "season_ids",
+      "variety_scope",
+      "crop_variety_ids",
+      "region_ids",
+      "knowledge_source_ids",
+    ]);
+    assert.equal(specific.fields.crop_variety_ids.props.kind, "variety");
+    await specific.apply();
+    assert.equal(applied.length, 0);
+    assert.equal(
+      render().fields.crop_variety_ids.props.error,
+      "validation.varieties",
+    );
+    specific.fields.crop_variety_ids.props.onChange([7]);
+    await render().apply();
+    assert.deepEqual(applied[0], {
+      ...defaults,
+      variety_scope: "specific",
+      crop_variety_ids: [7],
+    });
+    specific.fields.variety_scope.props.onChange("all");
+    const all = render();
+    assert.equal(all.fields.crop_variety_ids, undefined);
+    await all.apply();
+    assert.deepEqual(applied[1], defaults);
+  }
+});
+
+test("record configuration proposes crop seasons for legacy All Seasons and converts only with consent", async () => {
+  const defaults = clone(loadBuilderRecords().defaultConfiguration());
+  const cropSeasons = [
+    { id: 1, label: "Rabi" },
+    { id: 2, label: "Kharif" },
+  ];
+  const { render, applied } = renderTimelineSeasonConfiguration(
+    defaults,
+    cropSeasons,
+  );
+  const initial = render();
+  assert.equal(initial.scopeController, false);
+  assert.equal(initial.picker.localOptions, cropSeasons);
+  assert.deepEqual(clone(initial.picker.value), [1, 2]);
+  assert.equal(initial.picker.disabled, true);
+  assert.equal(initial.conversion.checked, false);
+  await initial.apply();
+  assert.deepEqual(applied[0], defaults);
+  initial.conversion.onChange({ target: { checked: true } });
+  assert.equal(render().picker.disabled, false);
+  render().picker.onChange([2]);
+  render().close();
+  assert.equal(applied.length, 1);
+  assert.deepEqual(defaults.season_ids, []);
+  await render().apply();
+  assert.deepEqual(applied[1], {
+    ...defaults,
+    season_scope: "specific",
+    season_ids: [2],
+  });
+  initial.conversion.onChange({ target: { checked: false } });
+  await render().apply();
+  assert.deepEqual(applied[2], defaults);
+
+  const empty = renderTimelineSeasonConfiguration(defaults, []);
+  assert.equal(empty.render().conversion.disabled, true);
+  assert.equal(empty.render().picker.error, "noCropSeasons");
+  await empty.render().apply();
+  assert.deepEqual(empty.applied, [defaults]);
+});
+
+test("record configuration restores saved selections, labels unavailable chips and validates explicit changes", async () => {
+  const value = {
+    ...clone(loadBuilderRecords().defaultConfiguration()),
+    season_scope: "specific",
+    season_ids: [9],
+  };
+  const cropSeasons = [
+    { id: 1, label: "Rabi" },
+    { id: 2, label: "Kharif" },
+  ];
+  const { render, applied } = renderTimelineSeasonConfiguration(
+    value,
+    cropSeasons,
+  );
+  const initial = render();
+  assert.equal(initial.conversion, undefined);
+  assert.deepEqual(initial.picker.value, [9]);
+  assert.equal(
+    initial.picker.initialSelected.find(({ id }) => id === 9).label,
+    "Legacy season (unavailableSeason)",
+  );
+  assert.equal(
+    initial.picker.localOptions.some(({ id }) => id === 9),
+    false,
+  );
+  await initial.apply();
+  assert.deepEqual(applied[0], value);
+  initial.picker.onChange([]);
+  await render().apply();
+  assert.equal(applied.length, 1);
+  assert.equal(render().picker.error, "selectSeason");
+  render().picker.onChange([1, 9]);
+  await render().apply();
+  assert.deepEqual(applied[1].season_ids, [1, 9]);
+  render().useCommon();
+  assert.deepEqual(clone(render().picker.value), [2]);
+  await render().apply();
+  assert.deepEqual(applied[2].season_ids, [2]);
+  assert.deepEqual(value.season_ids, [9]);
 });
 
 function load(file, dependencies) {
@@ -328,6 +693,7 @@ function harness(responses = [], admin = true) {
   });
   const actions = load("src/actions/admin/cropStageTimelines.ts", {
     "@/lib/api/ApiError": { ApiError },
+    "@/lib/apis/admin/crops": { cropsAPI: client("crops") },
     "next/cache": { revalidatePath: (route) => invalidations.push(route) },
     "next-intl/server": { getTranslations: async () => (key) => key },
     "@/lib/auth/dal": {

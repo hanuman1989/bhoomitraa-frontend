@@ -53,8 +53,8 @@ export default function ActivityIconSelect({
         onClose={() => setQuery("")}
       >
         <div className="relative">
-          <span className="pointer-events-none absolute start-1 top-1">
-            <ActivityIconPreview value={value || null} />
+          <span className="pointer-events-none absolute inset-y-px start-px flex">
+            <ActivityIconPreview value={value || null} attached />
           </span>
           <ComboboxInput
             id="activity-category-icon"

@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { CropCategoryIcon, PlusIcon } from "@/icons";
 import ImagePreview from "@/components/common/ImagePreview";
 import Badge from "@/components/admin/ui/badge/Badge";
 import ColorSwatch from "@/components/admin/common/ColorSwatch";
@@ -33,13 +34,33 @@ export default function CropsList({
   const t = useTranslations("crops");
   return (
     <section
-      aria-label={t("title")}
-      className="shadow-theme-xs overflow-hidden rounded-xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-800 dark:bg-gray-900"
+      aria-labelledby="crop-list-title"
+      className="shadow-theme-xs overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
     >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 p-5 dark:border-gray-800">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2
+            id="crop-list-title"
+            className="text-xl font-semibold text-gray-900 dark:text-white"
+          >
+            {t("listTitle")}
+          </h2>
+          <Badge color="success">
+            {t("count", { count: pagination.total })}
+          </Badge>
+        </div>
+        <Link
+          href="/admin/crops/create"
+          className="bg-brand-600 hover:bg-brand-700 focus-visible:outline-brand-500 inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-white focus-visible:outline-2"
+        >
+          <PlusIcon aria-hidden="true" className="size-5" />
+          {t("add")}
+        </Link>
+      </div>
       <div className="overflow-x-auto">
         <Table>
           <caption className="sr-only">{t("description")}</caption>
-          <TableHeader className="bg-brand-50/70 border-b border-gray-200 dark:border-gray-800 dark:bg-gray-800">
+          <TableHeader className="bg-gray-50 dark:bg-gray-800">
             <TableRow>
               {[
                 "image",
@@ -124,17 +145,23 @@ export default function CropsList({
         </Table>
       </div>
       {crops.length === 0 && (
-        <div className="px-5 py-12 text-center">
-          <p className="font-medium text-gray-800 dark:text-gray-200">
+        <div className="p-10 text-center">
+          <CropCategoryIcon
+            aria-hidden="true"
+            className="mx-auto mb-3 size-10 text-gray-400"
+          />
+          <p className="text-gray-700 dark:text-gray-300">
             {filtered ? t("emptyFiltered") : t("empty")}
           </p>
-          <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-            {filtered ? t("emptyFilteredHelp") : t("emptyHelp")}
-          </p>
+          {filtered && (
+            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+              {t("emptyFilteredHelp")}
+            </p>
+          )}
         </div>
       )}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-gray-100 pt-4 dark:border-gray-800">
-        <p className="text-sm text-gray-700 dark:text-gray-300">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-gray-100 p-5 dark:border-gray-800">
+        <p className="text-sm text-gray-600 dark:text-gray-300">
           {t("results", {
             from: pagination.from ?? 0,
             to: pagination.to ?? 0,
