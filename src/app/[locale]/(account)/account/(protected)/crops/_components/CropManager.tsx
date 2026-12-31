@@ -208,6 +208,7 @@ export default function CropManager({
               }
               className={`${cropControl} !h-10 !w-auto !rounded-lg text-xs`}
             >
+              <option value="history">{t("historyAll")}</option>
               <option value="completed">{t("statuses.completed")}</option>
               <option value="cancelled">{t("statuses.cancelled")}</option>
             </select>

@@ -68,6 +68,10 @@ export interface MapsData {
     event: "click",
     callback: (event: { feature: MapsFeature }) => void,
   ): MapsListener;
+  addListener(
+    event: "mouseover" | "mouseout",
+    callback: (event: { feature: MapsFeature }) => void,
+  ): MapsListener;
   /** A draggable feature was moved; a point's new geometry returns its position. */
   addListener(
     event: "setgeometry",

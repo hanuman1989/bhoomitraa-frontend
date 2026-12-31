@@ -242,6 +242,7 @@ export default function BoundaryDrawLayer({
         ? farmAnchor({
             id: 0,
             name: "",
+              is_active: true,
             boundary: pointsToBoundary(path),
             location: null,
           })

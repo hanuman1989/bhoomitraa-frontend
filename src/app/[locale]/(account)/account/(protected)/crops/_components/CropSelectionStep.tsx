@@ -2,13 +2,13 @@
 import { useEffect, useRef, useState, startTransition } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useLocale, useTranslations } from "next-intl";
-import { getCropCatalog, getCropOptions } from "@/actions/account/farm-crops";
+import { getCropOptions } from "@/actions/account/farm-crops";
 import { useAccountFarms } from "../../_components/AccountFarmContext";
 import useAreaUnits from "@/hooks/useAreaUnits";
 import { formatArea } from "@/lib/areaUnits";
 import { formatSeasonPeriod } from "@/lib/seasons/presentation";
 import SeasonIcon from "@/components/common/SeasonIcon";
-import { GridIcon, HorizontaLDots, InfoIcon } from "@/icons";
+import { GridIcon, InfoIcon } from "@/icons";
 import type {
   CatalogueCrop,
   CropDetail,
@@ -31,7 +31,6 @@ import {
 } from "./CropUi";
 import CropDateInput from "./CropDateInput";
 import ProductSelectionDialog from "./ProductSelectionDialog";
-import SeasonSelectionDialog from "./SeasonSelectionDialog";
 
 const DEFAULT_CROP_IMAGE = "/images/farm/default-crop.png";
 
@@ -39,6 +38,14 @@ const DEFAULT_CROP_IMAGE = "/images/farm/default-crop.png";
 function localToday(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function seasonIncludesMonth(season: CropSeason, month: number): boolean {
+  const { start_month: start, end_month: end } = season;
+  if (start === null || end === null) return false;
+  return start <= end
+    ? month >= start && month <= end
+    : month >= start || month <= end;
 }
 
 export default function CropSelectionStep({
@@ -53,6 +60,8 @@ export default function CropSelectionStep({
   const units = useAreaUnits();
   const workspace = useAccountFarms();
   const initializedLocalDate = useRef(Boolean(crop));
+  const initializedSeasonSelection = useRef(Boolean(crop));
+  const savedCropId = crop?.id ?? null;
   // A saved crop keeps its farm, season, crop and variety; only the sowing date can change.
   const locked = crop?.status === "active";
   const {
@@ -80,17 +89,23 @@ export default function CropSelectionStep({
         },
   });
   const values = useWatch({ control });
+  const selectedSeasonId = values.season_id ?? 0;
   const [seasons, setSeasons] = useState<CropSeason[]>([]);
   const [crops, setCrops] = useState<CatalogueCrop[]>([]);
-  const [chosen, setChosen] = useState<CatalogueCrop | null>(
-    crop?.crop ?? null,
-  );
   const [varieties, setVarieties] = useState<CropVariety[]>([]);
-  const [dialog, setDialog] = useState<"seasons" | "crops" | null>(null);
+  const [dialog, setDialog] = useState<"crops" | null>(null);
   const [error, setLoadError] = useState("");
+  const [cropLoadError, setCropLoadError] = useState("");
+  const [cropLoadErrorSeasonId, setCropLoadErrorSeasonId] = useState<
+    number | null
+  >(null);
   const [attempt, setAttempt] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [seasonsLoading, setSeasonsLoading] = useState(true);
+  const [cropsLoading, setCropsLoading] = useState(false);
+  const [cropsForSeasonId, setCropsForSeasonId] = useState<number | null>(null);
   const [varietiesLoading, setVarietiesLoading] = useState(false);
+  const seasonRequest = useRef(0);
+  const cropRequest = useRef(0);
   useEffect(() => {
     if (initializedLocalDate.current) return;
     initializedLocalDate.current = true;
@@ -99,29 +114,97 @@ export default function CropSelectionStep({
   useEffect(() => onDirty(isDirty), [isDirty, onDirty]);
   useEffect(() => {
     let active = true;
+    const requestId = ++seasonRequest.current;
     startTransition(async () => {
-      setLoading(true);
-      const [seasonsResult, cropsResult] = await Promise.all([
-        getCropOptions("seasons"),
-        getCropCatalog("crops", { is_recommendate: true, per_page: 5 }),
-      ]);
-      if (!active) return;
-      setLoading(false);
-      if (
-        seasonsResult.success &&
-        seasonsResult.data &&
-        cropsResult.success &&
-        cropsResult.data
-      ) {
-        setSeasons(seasonsResult.data);
-        setCrops(cropsResult.data.data);
-        setLoadError("");
-      } else setLoadError(seasonsResult.message || cropsResult.message);
+      setSeasonsLoading(true);
+      setLoadError("");
+      try {
+        const result = await getCropOptions("seasons");
+        if (!active || seasonRequest.current !== requestId) return;
+        if (!result.success || !result.data) {
+          setSeasons([]);
+          setLoadError(result.message || t("loadFailed"));
+          return;
+        }
+        setSeasons(result.data);
+        if (savedCropId === null && !initializedSeasonSelection.current) {
+          const month = new Date().getMonth() + 1;
+          const matches = result.data.filter((item) =>
+            seasonIncludesMonth(item, month),
+          );
+          matches.sort(
+            (left, right) =>
+              (left.start_month ?? 0) - (right.start_month ?? 0),
+          );
+          setValue("season_id", matches[0]?.id ?? 0, {
+            shouldDirty: false,
+            shouldValidate: false,
+          });
+          initializedSeasonSelection.current = true;
+        }
+      } catch {
+        if (active && seasonRequest.current === requestId) {
+          setSeasons([]);
+          setLoadError(t("loadFailed"));
+        }
+      } finally {
+        if (active && seasonRequest.current === requestId)
+          setSeasonsLoading(false);
+      }
     });
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, savedCropId, setValue, t]);
+  useEffect(() => {
+    let active = true;
+    const requestId = ++cropRequest.current;
+    const seasonId = selectedSeasonId;
+    if (seasonId <= 0) return;
+
+    startTransition(async () => {
+      setCropsLoading(true);
+      setCropsForSeasonId(null);
+      setCrops([]);
+      setCropLoadError("");
+      setCropLoadErrorSeasonId(null);
+      try {
+        const result = await getCropOptions("crops", { season_id: seasonId });
+        if (!active || cropRequest.current !== requestId) return;
+        if (!result.success || !result.data) {
+          setCropLoadError(result.message || t("loadFailed"));
+          setCropLoadErrorSeasonId(seasonId);
+          return;
+        }
+
+        setCrops(result.data);
+        setCropsForSeasonId(seasonId);
+        setCropLoadError("");
+        const currentCropId = getValues("crop_id");
+        const selected = result.data.find((item) => item.id === currentCropId);
+        if (currentCropId > 0 && !selected) {
+          setValue("crop_id", 0, { shouldDirty: true, shouldValidate: true });
+          setValue("crop_variety_id", null, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
+          setVarieties([]);
+          setVarietiesLoading(false);
+        }
+      } catch {
+        if (active && cropRequest.current === requestId) {
+          setCropLoadError(t("loadFailed"));
+          setCropLoadErrorSeasonId(seasonId);
+        }
+      } finally {
+        if (active && cropRequest.current === requestId)
+          setCropsLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedSeasonId, attempt, getValues, setValue, t]);
   useEffect(() => {
     if (!values.crop_id) return;
     let active = true;
@@ -134,13 +217,26 @@ export default function CropSelectionStep({
       setVarietiesLoading(false);
       if (result.success && result.data) {
         setVarieties(result.data);
+        const selectedVarietyId = getValues("crop_variety_id");
+        if (
+          selectedVarietyId !== null &&
+          !result.data.some(
+            (item) =>
+              item.id === selectedVarietyId && item.crop_id === values.crop_id,
+          )
+        ) {
+          setValue("crop_variety_id", null, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
+        }
         setLoadError("");
       } else setLoadError(result.message);
     });
     return () => {
       active = false;
     };
-  }, [values.crop_id, attempt]);
+  }, [values.crop_id, attempt, getValues, setValue]);
   // The variety <select> is uncontrolled: when editing, its saved value is
   // applied before the variety options exist, so the browser shows the empty
   // option. Re-apply the form value once the options have rendered.
@@ -151,27 +247,39 @@ export default function CropSelectionStep({
       setValue("crop_variety_id", current);
   }, [varieties, getValues, setValue]);
   const farm = workspace.farms.find((f) => f.id === values.farm_id);
-  const season = seasons.find((s) => s.id === values.season_id);
+  const season = seasons.find((s) => s.id === selectedSeasonId);
   const selectedCrop =
-    chosen?.id === values.crop_id
-      ? chosen
-      : crops.find((c) => c.id === values.crop_id);
-  const variety = varieties.find((v) => v.id === values.crop_variety_id);
+    cropsForSeasonId === selectedSeasonId
+      ? (crops.find((item) => item.id === values.crop_id) ?? null)
+      : null;
+  const variety = selectedCrop
+    ? varieties.find(
+        (item) =>
+          item.id === values.crop_variety_id &&
+          item.crop_id === selectedCrop.id,
+      )
+    : undefined;
   // Recalculated whenever the crop, variety or sowing date changes.
   const maturity = estimateMaturity(variety, values.sowing_date);
+  const recommendedCrops = crops
+    .filter((item) => item.is_recommendate)
+    .slice(0, 5);
+  const seasonCropsPending =
+    selectedSeasonId > 0 &&
+    cropLoadErrorSeasonId !== selectedSeasonId &&
+    (cropsLoading || cropsForSeasonId !== selectedSeasonId);
   const visibleCrops =
-    chosen && !crops.some((c) => c.id === chosen.id)
-      ? [...crops, chosen]
-      : crops;
-  const standardSeasonSlugs = ["rabi", "kharif", "zaid"];
-  const primarySeasons = standardSeasonSlugs
-    .map((slug) => seasons.find((s) => s.slug === slug))
-    .filter((record): record is CropSeason => Boolean(record));
-  const otherSeasons = seasons.filter(
-    (s) => !["rabi", "kharif", "zaid"].includes(s.slug),
-  );
+    selectedCrop &&
+    !recommendedCrops.some((item) => item.id === selectedCrop.id)
+      ? [...recommendedCrops, selectedCrop]
+      : recommendedCrops;
   function selectCrop(record: CatalogueCrop) {
-    setChosen(record);
+    if (cropsLoading || cropsForSeasonId !== selectedSeasonId) return;
+    setCrops((current) =>
+      current.some((item) => item.id === record.id)
+        ? current
+        : [...current, record],
+    );
     setValue("crop_id", record.id, { shouldDirty: true, shouldValidate: true });
     setValue("crop_variety_id", null, { shouldDirty: true });
     setVarieties([]);
@@ -180,6 +288,31 @@ export default function CropSelectionStep({
     <form
       id="crop-step-form"
       onSubmit={handleSubmit(async (data) => {
+        if (seasonsLoading || seasonCropsPending) {
+          setError("root", { type: "validate", message: t("loading") });
+          return;
+        }
+        if (
+          !seasons.some((item) => item.id === data.season_id) ||
+          cropsForSeasonId !== data.season_id ||
+          !crops.some((item) => item.id === data.crop_id)
+        ) {
+          setError("crop_id", { type: "validate", message: t("required") });
+          return;
+        }
+        if (
+          data.crop_variety_id !== null &&
+          !varieties.some(
+            (item) =>
+              item.id === data.crop_variety_id && item.crop_id === data.crop_id,
+          )
+        ) {
+          setError("crop_variety_id", {
+            type: "validate",
+            message: t("compatibleVariety"),
+          });
+          return;
+        }
         const result = await onSave(1, data);
         if (!result.success) cropFieldErrors(result, setError);
       })}
@@ -203,9 +336,9 @@ export default function CropSelectionStep({
           </button>
         </CropNotice>
       )}
-      {loading && <p role="status">{t("loading")}</p>}
+      {seasonsLoading && <p role="status">{t("loadingSeasons")}</p>}
       <fieldset
-        disabled={busy || loading}
+        disabled={busy || seasonsLoading}
         className="grid min-w-0 gap-4 lg:grid-cols-3"
       >
         <div className="space-y-4 lg:col-span-2">
@@ -257,10 +390,13 @@ export default function CropSelectionStep({
             <Controller
               name="season_id"
               control={control}
-              rules={{ validate: (value) => value > 0 || t("required") }}
+              rules={{
+                validate: (value) =>
+                  seasons.some((item) => item.id === value) || t("required"),
+              }}
               render={({ field }) => (
                 <div className="grid gap-3 sm:grid-cols-2 sm:ps-11 lg:grid-cols-4">
-                  {primarySeasons.map((s) => (
+                  {seasons.map((s) => (
                     <CropChoice
                       key={s.id}
                       selected={field.value === s.id}
@@ -291,48 +427,14 @@ export default function CropSelectionStep({
                       </span>
                     </CropChoice>
                   ))}
-                  {seasons.length > 3 && (
-                    <CropChoice
-                      selected={otherSeasons.some((s) => s.id === field.value)}
-                      disabled={locked}
-                      onClick={() => setDialog("seasons")}
-                      className="flex min-h-14 items-center justify-center gap-2.5 pe-7"
-                    >
-                      {season &&
-                      otherSeasons.some((s) => s.id === field.value) ? (
-                        <SeasonIcon icon={season.icon} size={28} />
-                      ) : (
-                        <HorizontaLDots className="size-8 text-gray-700 dark:text-gray-200" />
-                      )}
-                      <span className="min-w-0">
-                        <strong className="block truncate">
-                          {otherSeasons.some((s) => s.id === field.value)
-                            ? season?.name
-                            : t("other")}
-                        </strong>
-                        {season &&
-                          otherSeasons.some((s) => s.id === field.value) &&
-                          formatSeasonPeriod(
-                            season.start_month,
-                            season.end_month,
-                            locale,
-                          ) && (
-                            <span className="mt-0.5 block text-sm text-gray-500 dark:text-gray-400">
-                              (
-                              {formatSeasonPeriod(
-                                season.start_month,
-                                season.end_month,
-                                locale,
-                              )}
-                              )
-                            </span>
-                          )}
-                      </span>
-                    </CropChoice>
-                  )}
                 </div>
               )}
             />
+            {!seasonsLoading && !error && seasons.length === 0 && (
+              <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                {t("noActiveSeasons")}
+              </p>
+            )}
             {errors.season_id && (
               <p role="alert" className="text-error-600 mt-2 text-sm sm:ps-11">
                 {errors.season_id.message}
@@ -343,30 +445,65 @@ export default function CropSelectionStep({
             <Controller
               name="crop_id"
               control={control}
-              rules={{ validate: (value) => value > 0 || t("required") }}
+              rules={{
+                validate: (value) =>
+                  value > 0 &&
+                  cropsForSeasonId === selectedSeasonId &&
+                  crops.some((item) => item.id === value)
+                    ? true
+                    : t("required"),
+              }}
               render={() => (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-                  {visibleCrops.map((c) => (
-                    <CropChoice
-                      key={c.id}
-                      selected={values.crop_id === c.id}
-                      disabled={locked}
-                      onClick={() => selectCrop(c)}
-                      className="flex flex-col items-center gap-2 text-center"
-                    >
-                      <CropImage src={c.image} name={c.name} />
-                      <strong className="text-sm">{c.name}</strong>
-                    </CropChoice>
-                  ))}
-                  <button
-                    type="button"
-                    disabled={locked}
-                    onClick={() => setDialog("crops")}
-                    className="border-success-400 text-success-700 dark:text-success-300 flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed"
-                  >
-                    <GridIcon className="size-6" />
-                    {t("moreCrops")}
-                  </button>
+                <div>
+                  {cropLoadError &&
+                  cropLoadErrorSeasonId === selectedSeasonId ? (
+                    <CropNotice error>
+                      {cropLoadError} {" "}
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => setAttempt((value) => value + 1)}
+                      >
+                        {t("retry")}
+                      </button>
+                    </CropNotice>
+                  ) : seasonCropsPending ? (
+                    <p role="status" className="py-4 text-sm text-gray-500">
+                      {t("loadingSeasonCrops")}
+                    </p>
+                  ) : !selectedSeasonId ? (
+                    <p className="py-4 text-sm text-gray-500 dark:text-gray-400">
+                      {t("selectSeasonForCrops")}
+                    </p>
+                  ) : crops.length === 0 ? (
+                    <p className="py-4 text-sm text-gray-500 dark:text-gray-400">
+                      {t("noCropsForSeason")}
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+                      {visibleCrops.map((c) => (
+                        <CropChoice
+                          key={c.id}
+                          selected={values.crop_id === c.id}
+                          disabled={locked || seasonCropsPending}
+                          onClick={() => selectCrop(c)}
+                          className="flex flex-col items-center gap-2 text-center"
+                        >
+                          <CropImage src={c.image} name={c.name} />
+                          <strong className="text-sm">{c.name}</strong>
+                        </CropChoice>
+                      ))}
+                      <button
+                        type="button"
+                        disabled={locked || !selectedSeasonId || cropsLoading}
+                        onClick={() => setDialog("crops")}
+                        className="border-success-400 text-success-700 dark:text-success-300 flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed disabled:opacity-50"
+                      >
+                        <GridIcon className="size-6" />
+                        {t("moreCrops")}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             />
@@ -384,7 +521,13 @@ export default function CropSelectionStep({
             >
               <select
                 id="crop-variety"
-                disabled={locked || !values.crop_id || varietiesLoading}
+                disabled={
+                  locked ||
+                  !values.crop_id ||
+                  varietiesLoading ||
+                  seasonCropsPending ||
+                  !!cropLoadError
+                }
                 {...register("crop_variety_id", {
                   setValueAs: (value) => (value === "" ? null : Number(value)),
                   validate: (value) =>
@@ -513,23 +656,10 @@ export default function CropSelectionStep({
         </aside>
       </fieldset>
       {errors.root && <CropNotice error>{errors.root.message}</CropNotice>}
-      {dialog === "seasons" && (
-        <SeasonSelectionDialog
-          seasons={otherSeasons}
-          selectedId={values.season_id || null}
-          onClose={() => setDialog(null)}
-          onConfirm={(s) => {
-            setValue("season_id", s.id, {
-              shouldDirty: true,
-              shouldValidate: true,
-            });
-            setDialog(null);
-          }}
-        />
-      )}
       {dialog === "crops" && (
         <ProductSelectionDialog
           initial={selectedCrop ? [selectedCrop] : []}
+          filters={{ season_id: selectedSeasonId }}
           onClose={() => setDialog(null)}
           onConfirm={(records) => {
             if (records[0]) selectCrop(records[0]);

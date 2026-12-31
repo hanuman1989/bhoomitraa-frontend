@@ -24,6 +24,10 @@ export interface FarmManagerData {
   summary: FarmSummary;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object";
+}
+
 export async function getFarmerFarmSummary(): Promise<
   ActionResult<FarmSummary>
 > {
@@ -275,6 +279,56 @@ export async function updateFarmerFarmStatus(
     };
   } catch (error) {
     return handleActionError(error, t("saveFailed"));
+  }
+}
+export async function deleteFarmerFarm(
+  id: number,
+): Promise<
+  ActionResult<{ deleted_farm_id: number }> & { relatedCropCount?: number }
+> {
+  const t = await getTranslations("farmerFarms");
+  try {
+    await requireUser();
+    if (!Number.isSafeInteger(id) || id < 1)
+      return { success: false, message: t("deleteFarmFailed") };
+
+    const response = await accountFarmsAPI.delete(id);
+    return response.status && response.data?.deleted_farm_id === id
+      ? {
+          success: true,
+          data: response.data,
+          message: t("deleteFarmSuccess"),
+        }
+      : { success: false, message: t("deleteFarmFailed") };
+  } catch (error: unknown) {
+    if (error instanceof ApiError) {
+      const data = error.data;
+      const relatedCropCount =
+        isRecord(data) &&
+        data.error_code === "farm_has_crops" &&
+        typeof data.related_crop_count === "number" &&
+        Number.isSafeInteger(data.related_crop_count) &&
+        data.related_crop_count > 0
+          ? data.related_crop_count
+          : null;
+      if (
+        error.status === 409 &&
+        relatedCropCount !== null
+      ) {
+        return {
+          success: false,
+          message: t("deleteFarmHasCrops", {
+            count: relatedCropCount,
+          }),
+          relatedCropCount,
+        };
+      }
+      if (error.status === 422 && error.errors.farm?.length)
+        return { success: false, message: t("deleteActiveFarm") };
+      if (error.status === 409)
+        return { success: false, message: t("deleteFarmDependentRecords") };
+    }
+    return handleActionError(error, t("deleteFarmFailed"));
   }
 }
 export async function updateFarmerFarmDetails(

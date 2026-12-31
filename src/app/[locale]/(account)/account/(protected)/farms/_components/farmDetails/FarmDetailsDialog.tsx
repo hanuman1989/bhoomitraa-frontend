@@ -204,10 +204,13 @@ export default function FarmDetailsDialog({
         <BoundaryConfirmDialog
           title={tf(farm.is_active ? "deactivateFarm" : "activateFarm")}
           description={tf("statusConfirm", { name: farm.name })}
-          onClose={() => setConfirmStatus(false)}
-          onConfirm={() => {
-            setConfirmStatus(false);
-            void changeStatus(farm);
+          busy={saving}
+          busyLabel={tf("saving")}
+          onClose={() => {
+            if (!saving) setConfirmStatus(false);
+          }}
+          onConfirm={async () => {
+            if (await changeStatus(farm)) setConfirmStatus(false);
           }}
         />
       )}

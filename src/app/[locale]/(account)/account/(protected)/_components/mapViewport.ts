@@ -250,7 +250,7 @@ export function profileLocationQueries(
       name: village,
       state,
       district,
-      zoom: 15,
+      zoom: 17,
     });
     // Postal context is sent only if the unqualified village lookup fails.
     if (pincode)
@@ -267,7 +267,7 @@ export function profileLocationQueries(
       name: district,
       state,
       district,
-      zoom: 10,
+      zoom: 12,
     });
   if (state && normalized(state) !== "india")
     queries.push({
@@ -276,7 +276,7 @@ export function profileLocationQueries(
       name: state,
       state,
       district: "",
-      zoom: 7,
+      zoom: 10,
     });
   return queries;
 }

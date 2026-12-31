@@ -529,6 +529,7 @@ export default function AccountDashboardShell({
       workspace.farms.map((farm) => ({
         id: farm.id,
         name: farm.name,
+        is_active: farm.is_active,
         area: farm.area,
         area_unit: farm.area_unit,
         boundary: farm.boundary ?? null,
@@ -655,6 +656,9 @@ export default function AccountDashboardShell({
     },
     [farms, navigate, showFarmLayer],
   );
+  const clearFarmSelection = useCallback(() => {
+    dispatch({ type: "select-farm", id: null });
+  }, []);
   const selectCrop = useCallback(
     (record: CropCycle | CropMapRecord) => {
       setIrrigationPopup(null);
@@ -683,6 +687,7 @@ export default function AccountDashboardShell({
         map.current?.focus({
           id: selected.id,
           name: selected.crop_name ?? "",
+          is_active: true,
           boundary: selected.boundary,
           location: farmLocation(selected.latitude, selected.longitude),
         }),
@@ -942,6 +947,7 @@ export default function AccountDashboardShell({
         refreshSummary,
         selectedFarmId: state.selectedFarmId,
         selectFarm,
+        clearFarmSelection,
         openFarm,
         openFarmDetails,
         refresh,
@@ -1212,6 +1218,7 @@ export default function AccountDashboardShell({
               const selected: DashboardFarm = {
                 id: farm.id,
                 name: farm.name,
+                is_active: farm.is_active,
                 area: farm.area,
                 area_unit: farm.area_unit,
                 boundary: farm.boundary ?? null,

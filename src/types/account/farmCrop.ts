@@ -27,8 +27,6 @@ export interface CropVariety extends CatalogueRecord {
   crop_id: number;
   maturity_days_min: number | null;
   maturity_days_max: number | null;
-  /** True when the maturity range has an active, verified knowledge source. */
-  maturity_verified?: boolean;
   region_notes: string | null;
 }
 export interface CropCatalog {
@@ -97,7 +95,7 @@ export interface CropFilters extends ApiParams {
   search?: string;
   farm_id?: number;
   season_id?: number;
-  status?: CropStatus;
+  status?: CropStatus | "history";
   page?: number;
   per_page?: number;
 }
@@ -126,7 +124,7 @@ export interface CropOccupancy {
   remaining_area: AreaStatistic;
   can_use_full_farm_boundary: boolean;
 }
-/** Informational harvest estimate from verified variety maturity days. */
+/** Expected maturity date range calculated from variety duration and sowing date. */
 export interface CropMaturity {
   maturity_status: "available" | "unavailable";
   maturity_days_min: number | null;

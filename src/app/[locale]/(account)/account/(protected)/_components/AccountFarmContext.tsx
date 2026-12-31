@@ -25,6 +25,7 @@ export interface AccountFarmWorkspace {
   status: "loading" | "ready" | "error";
   selectedFarmId: number | null;
   selectFarm: (id: number) => void;
+  clearFarmSelection: () => void;
   /** Opens Add Farm, or Edit Farm for `farm` at `step` (0 information, 1 location, 2 boundary). */
   openFarm: (farm?: Farm, options?: { step?: number }) => void;
   /** Opens the one Farm Details dialog, from the map infobox or the Farm Manager. */

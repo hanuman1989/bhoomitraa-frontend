@@ -100,8 +100,8 @@ export default function FarmBoundaryMap({
   } | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [notice, setNotice] = useState("");
-  const [type, setType] = useState<"satellite" | "roadmap" | "terrain">(
-    "satellite",
+  const [type, setType] = useState<"satellite" | "roadmap" | "terrain" | "hybrid">(
+    "hybrid",
   );
   const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   useEffect(() => {
@@ -136,7 +136,7 @@ export default function FarmBoundaryMap({
         const map = new sdk.Map(host.current, {
           center: initial.current.points[0] ?? DEFAULT_MAP_VIEW.center,
           zoom: initial.current.points.length ? 17 : DEFAULT_MAP_VIEW.zoom,
-          mapTypeId: "satellite",
+          mapTypeId: "hybrid",
           disableDefaultUI: true,
           gestureHandling: "greedy",
           clickableIcons: false,
@@ -155,6 +155,7 @@ export default function FarmBoundaryMap({
               farmPositions({
                 id: 0,
                 name: layer.name,
+                is_active: true,
                 boundary: layer.boundary,
                 location: null,
               }),
@@ -433,7 +434,7 @@ export default function FarmBoundaryMap({
             aria-label={t("mapType")}
             className="shadow-theme-sm absolute start-3 top-3 flex overflow-hidden rounded-lg bg-white text-xs text-gray-800"
           >
-            {(["satellite", "roadmap", "terrain"] as const).map((item) => (
+            {(["hybrid", "satellite", "roadmap", "terrain"] as const).map((item) => (
               <button
                 key={item}
                 type="button"

@@ -57,7 +57,7 @@ export async function getCropCatalog<K extends keyof CropCatalog>(
   }
 }
 export async function getCropOptions<
-  K extends "seasons" | "categories" | "varieties",
+  K extends keyof CropCatalog,
 >(kind: K, params: ApiParams = {}): Promise<ActionResult<CropCatalog[K][]>> {
   const t = await getTranslations("farmerCrops");
   try {

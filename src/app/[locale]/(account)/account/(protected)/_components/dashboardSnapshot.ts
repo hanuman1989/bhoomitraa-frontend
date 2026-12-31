@@ -40,7 +40,9 @@ export function readDashboardSnapshot(
             ? saved.selectedFarmId
             : null,
         mapType:
-          saved.mapType === "satellite" || saved.mapType === "roadmap"
+          saved.mapType === "satellite" ||
+          saved.mapType === "roadmap" ||
+          saved.mapType === "hybrid"
             ? saved.mapType
             : initialDashboardState.mapType,
       },

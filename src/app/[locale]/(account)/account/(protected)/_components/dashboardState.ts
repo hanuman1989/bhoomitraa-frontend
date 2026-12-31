@@ -20,7 +20,7 @@ export const initialDashboardState: DashboardState = {
   panelHeight: null,
   fabGroup: null,
   selectedFarmId: null,
-  mapType: "satellite",
+  mapType: "hybrid",
 };
 export type DashboardAction =
   | { type: "restore"; state: DashboardState }

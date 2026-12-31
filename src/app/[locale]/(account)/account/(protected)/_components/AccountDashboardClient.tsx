@@ -1,6 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import AccountDashboardShell from "./AccountDashboardShell";
+import LocationCompletionGate from "./LocationCompletionGate";
 import type { FarmDataState } from "./dashboardTypes";
 export default function AccountDashboardClient({
   children,
@@ -12,6 +13,7 @@ export default function AccountDashboardClient({
   return (
     <AccountDashboardShell farmState={farmState}>
       {children}
+      <LocationCompletionGate />
     </AccountDashboardShell>
   );
 }

@@ -56,8 +56,8 @@ export default function useFarmDetails(
     setAttempt((value) => value + 1);
   }
   /** The same action as the Farm Manager menu; the farm reloads after a change. */
-  async function changeStatus(farm: FarmWithDetails) {
-    if (pending.current) return;
+  async function changeStatus(farm: FarmWithDetails): Promise<boolean> {
+    if (pending.current) return false;
     pending.current = true;
     setSaving(true);
     try {
@@ -66,6 +66,7 @@ export default function useFarmDetails(
         toast.success(result.message || tf("updated"));
         onStatusChanged();
         setAttempt((value) => value + 1);
+        return true;
       } else toast.error(result.message || tf("saveFailed"));
     } catch {
       toast.error(tf("saveFailed"));
@@ -73,6 +74,7 @@ export default function useFarmDetails(
       pending.current = false;
       setSaving(false);
     }
+    return false;
   }
   return { state, retry, saving, changeStatus };
 }

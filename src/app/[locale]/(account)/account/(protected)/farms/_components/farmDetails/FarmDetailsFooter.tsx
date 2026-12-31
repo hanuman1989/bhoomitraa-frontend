@@ -1,13 +1,19 @@
 "use client";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { useTranslations } from "next-intl";
-import { MoreDotIcon, PencilIcon } from "@/icons";
+import {
+  CheckLineIcon,
+  CloseLineIcon,
+  LocationPinIcon,
+  MoreDotIcon,
+  PencilIcon,
+} from "@/icons";
 import { cn } from "@/utils";
 import type { FarmWithDetails } from "@/types/account/farm";
 import { farmButton, farmPrimaryButton } from "../farmFormTypes";
 
 const menuItem =
-  "data-focus:bg-success-50 block min-h-11 w-full rounded-lg px-4 py-2 text-start disabled:opacity-40 dark:data-focus:bg-gray-800";
+  "data-focus:bg-success-50 flex min-h-11 w-full items-center gap-2 rounded-lg px-4 py-2 text-start disabled:opacity-40 dark:data-focus:bg-gray-800";
 
 /**
  * Deactivate/Activate on the left; Close and Edit Farm on the right. Phones get
@@ -32,6 +38,7 @@ export default function FarmDetailsFooter({
   const t = useTranslations("farmDetails");
   const tf = useTranslations("farmerFarms");
   const status = farm && tf(farm.is_active ? "deactivateFarm" : "activateFarm");
+  const StatusIcon = farm?.is_active ? CloseLineIcon : CheckLineIcon;
   return (
     <footer className="flex shrink-0 items-center gap-3 border-t border-gray-200 bg-white px-4 py-3 sm:px-6 dark:border-gray-700 dark:bg-gray-900">
       {farm && (
@@ -68,12 +75,17 @@ export default function FarmDetailsFooter({
                     onClick={onShowOnMap}
                     className={menuItem}
                   >
+                    <LocationPinIcon
+                      aria-hidden="true"
+                      className="size-4 shrink-0"
+                    />
                     {t("showOnMap")}
                   </button>
                 </MenuItem>
               )}
               <MenuItem disabled={saving}>
                 <button type="button" onClick={onStatus} className={menuItem}>
+                  <StatusIcon aria-hidden="true" className="size-4 shrink-0" />
                   {status}
                 </button>
               </MenuItem>

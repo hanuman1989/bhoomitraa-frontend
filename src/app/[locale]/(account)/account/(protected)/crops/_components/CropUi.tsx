@@ -12,8 +12,15 @@ const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** Date-only arithmetic on a YYYY-MM-DD value in UTC, so time zones never shift the day. */
 export function addCropDays(date: string, days: number): string | null {
   const match = ISO_DATE.exec(date);
-  if (!match) return null;
+  if (!match || !Number.isSafeInteger(days) || days < 0) return null;
   const [, year, month, day] = match;
+  const sowingDate = new Date(Date.UTC(+year, +month - 1, +day));
+  if (
+    sowingDate.getUTCFullYear() !== +year ||
+    sowingDate.getUTCMonth() !== +month - 1 ||
+    sowingDate.getUTCDate() !== +day
+  )
+    return null;
   return new Date(Date.UTC(+year, +month - 1, +day + days))
     .toISOString()
     .slice(0, 10);
@@ -39,8 +46,7 @@ export function formatCropDate(date: string, locale: string): string {
 }
 
 /**
- * Harvest estimate preview using the same rule as the backend: only a variety
- * with verified maturity days and a valid sowing date produces a range.
+ * Expected maturity preview from the variety's configured duration and sowing date.
  */
 export function estimateMaturity(
   variety: CropVariety | undefined,
@@ -48,15 +54,22 @@ export function estimateMaturity(
 ): CropMaturity {
   const min = variety?.maturity_days_min ?? null;
   const max = variety?.maturity_days_max ?? null;
-  const from = sowingDate ? addCropDays(sowingDate, min ?? max ?? 0) : null;
-  const to = sowingDate ? addCropDays(sowingDate, max ?? min ?? 0) : null;
-  if (
-    !variety?.maturity_verified ||
-    !from ||
-    !to ||
-    (min === null && max === null) ||
-    (min !== null && max !== null && max < min)
-  )
+  const validDurations =
+    min !== null &&
+    max !== null &&
+    Number.isSafeInteger(min) &&
+    min >= 0 &&
+    Number.isSafeInteger(max) &&
+    max >= min;
+  const from =
+    sowingDate && min !== null && validDurations
+      ? addCropDays(sowingDate, min)
+      : null;
+  const to =
+    sowingDate && max !== null && validDurations
+      ? addCropDays(sowingDate, max)
+      : null;
+  if (!from || !to || !validDurations)
     return {
       maturity_status: "unavailable",
       maturity_days_min: null,
@@ -107,7 +120,7 @@ export function CropMaturityDetails({
         </div>
         <div>
           <dt className="text-sm text-gray-500 dark:text-gray-400">
-            {t("expectedHarvest")}
+            {t("expectedMaturityRange")}
           </dt>
           <dd className="font-bold">
             {from && to && from !== to

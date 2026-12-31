@@ -192,14 +192,22 @@ export const fabGroupDefinitions: FabGroupDefinition[] = [
         id: "mapType",
         // The label names the type it switches to.
         label: (context) =>
-          context.mapType === "roadmap" ? "satellite" : "roadmap",
+          context.mapType === "roadmap"
+            ? "satellite"
+            : context.mapType === "satellite"
+              ? "hybrid"
+              : "roadmap",
         icon: MapLayersIcon,
         color: "bg-success-600",
         kind: "toggle",
         disabled: mapLoading,
         run: (context) =>
           context.onMapType(
-            context.mapType === "roadmap" ? "satellite" : "roadmap",
+            context.mapType === "roadmap"
+              ? "satellite"
+              : context.mapType === "satellite"
+                ? "hybrid"
+                : "roadmap",
           ),
       },
       layerToggle("farms", "farmBoundaries", FarmFieldIcon, "bg-success-600"),
