@@ -127,7 +127,7 @@ export function farmFeature(farm: DashboardFarm): object | null {
     ? {
         type: "Feature",
         id: farm.id,
-        properties: { name: farm.name },
+        properties: { name: farm.name, is_active: farm.is_active },
         geometry,
       }
     : null;

@@ -1,5 +1,5 @@
 import type { PageSearchParams } from "@/types/api";
-import type { CropFilters, CropStatus } from "@/types/account/farmCrop";
+import type { CropFilters } from "@/types/account/farmCrop";
 export function cropFilters(params: PageSearchParams): CropFilters {
   const value = (key: string) =>
     typeof params[key] === "string" ? params[key] : "";
@@ -11,13 +11,13 @@ export function cropFilters(params: PageSearchParams): CropFilters {
       : undefined;
   const tab = value("tab");
   const historyStatus = value("history_status");
-  const status: CropStatus =
+  const status: CropFilters["status"] =
     tab === "drafts"
       ? "draft"
       : tab === "history"
-        ? historyStatus === "cancelled"
-          ? "cancelled"
-          : "completed"
+        ? historyStatus === "completed" || historyStatus === "cancelled"
+          ? historyStatus
+          : "history"
         : "active";
   return {
     status,

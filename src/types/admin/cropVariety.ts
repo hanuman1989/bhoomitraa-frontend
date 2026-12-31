@@ -57,7 +57,6 @@ export interface CropVarietyFormValues {
 export interface CropVarietiesFilterValues {
   keyword: string;
   crop_id: string;
-  source_id: string;
   status: "" | "1" | "0";
 }
 export type CropVarietiesListResponse = PaginatedResponse<CropVariety>;

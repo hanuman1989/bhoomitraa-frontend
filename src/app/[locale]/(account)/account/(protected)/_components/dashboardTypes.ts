@@ -7,7 +7,7 @@ export type DashboardModule =
   | "machinery"
   | "employees"
   | "profile";
-export type MapType = "roadmap" | "satellite";
+export type MapType = "roadmap" | "satellite" | "hybrid";
 /** The map's speed-dial groups: Farm Actions, Locate & Fit and Map Layers. */
 export type FabGroupId = "farm" | "view" | "layers";
 export interface MapPosition {
@@ -25,6 +25,7 @@ export interface DashboardFarm extends Partial<
 > {
   id: number;
   name: string;
+  is_active: boolean;
   boundary: FarmGeometry | null;
   location: MapPosition | null;
   locationLabel?: string | null;

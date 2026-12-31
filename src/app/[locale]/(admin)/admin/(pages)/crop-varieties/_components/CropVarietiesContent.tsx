@@ -4,7 +4,6 @@ import { redirect } from "@/i18n/navigation";
 import { requireAdmin } from "@/lib/auth/dal";
 import { cropVarietiesAPI } from "@/lib/apis/admin/cropVarieties";
 import { cropsAPI } from "@/lib/apis/admin/crops";
-import { knowledgeSourcesAPI } from "@/lib/apis/admin/knowledgeSources";
 import { handleActionError } from "@/lib/api/handleActionError";
 import { ApiError } from "@/lib/api/ApiError";
 import type { PageProps } from "@/types/api";
@@ -38,7 +37,6 @@ export default async function CropVarietiesContent({
   const filters: CropVarietiesFilterValues = {
     keyword: value("keyword").trim().slice(0, 150),
     crop_id: id("crop_id"),
-    source_id: id("source_id"),
     status: status === "1" || status === "0" ? status : "",
   };
   let data: {
@@ -47,29 +45,21 @@ export default async function CropVarietiesContent({
   };
   try {
     await requireAdmin();
-    const [result, crops, sources] = await Promise.all([
+    const [result, crops] = await Promise.all([
       cropVarietiesAPI.list({
         keyword: filters.keyword || undefined,
         crop_id: filters.crop_id ? Number(filters.crop_id) : undefined,
-        source_id: filters.source_id ? Number(filters.source_id) : undefined,
         status: filters.status || undefined,
         page: id("page") ? Number(id("page")) : 1,
         per_page: 15,
       }),
       cropsAPI.list({ per_page: 20, page: 1 }),
-      knowledgeSourcesAPI.list({
-        per_page: 20,
-        page: 1,
-        sort_by: "title",
-        sort_direction: "asc",
-      }),
     ]);
     if (
       !result.status ||
       !result.pagination ||
       !Array.isArray(result.data) ||
-      !crops.status ||
-      !sources.status
+      !crops.status
     )
       throw new ApiError(t("feedback.loadFailed"), 502);
     if (result.pagination.current_page > result.pagination.last_page)
@@ -80,21 +70,14 @@ export default async function CropVarietiesContent({
         },
         locale: await getLocale(),
       });
-    const [selectedCrop, selectedSource] = await Promise.all([
-      filters.crop_id
-        ? cropsAPI.show(Number(filters.crop_id))
-        : Promise.resolve(null),
-      filters.source_id
-        ? knowledgeSourcesAPI.show(Number(filters.source_id))
-        : Promise.resolve(null),
-    ]);
+    const selectedCrop = filters.crop_id
+      ? await cropsAPI.show(Number(filters.crop_id))
+      : null;
     data = {
       filters: {
         initialFilters: filters,
         crops,
-        sources,
         selectedCrop: selectedCrop?.data ?? null,
-        selectedSource: selectedSource?.data ?? null,
       },
       list: {
         result,

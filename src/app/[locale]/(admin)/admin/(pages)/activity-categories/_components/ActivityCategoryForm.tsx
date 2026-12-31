@@ -47,7 +47,8 @@ export default function ActivityCategoryForm({
     defaultValues: {
       slug: category?.slug ?? "",
       icon: category?.icon ?? "",
-      is_system: category?.is_system ?? false,
+      // Most categories are system ones, but only super admins may create them.
+      is_system: category?.is_system ?? canManageSystem,
       translations: Object.fromEntries(
         locales.map((locale) => [
           locale,
@@ -131,7 +132,7 @@ export default function ActivityCategoryForm({
           reset({
             slug: "",
             icon: "",
-            is_system: false,
+            is_system: canManageSystem,
             translations: Object.fromEntries(
               languages.map(({ id }) => [id, { name: "", description: "" }]),
             ),
@@ -180,7 +181,7 @@ export default function ActivityCategoryForm({
         <legend className="sr-only">{t("form.basic")}</legend>
         <div className="min-w-0 space-y-5 xl:col-span-2">
           <ComponentCard title={t("form.basic")} className={cardClass}>
-            <div className="grid gap-5 md:grid-cols-3">
+            <div className="grid gap-5 md:grid-cols-2">
               <div>
                 <Label htmlFor="activity-category-slug">
                   {t("fields.slug")}{" "}
@@ -247,61 +248,6 @@ export default function ActivityCategoryForm({
                   />
                 )}
               />
-              <div>
-                <Label>{t("fields.system")}</Label>
-                <Controller
-                  name="is_system"
-                  control={control}
-                  render={({ field }) => {
-                    const allowed = !category && canManageSystem && !busy;
-                    return (
-                      <div
-                        ref={field.ref}
-                        role="switch"
-                        aria-label={t("form.systemLabel")}
-                        aria-checked={field.value}
-                        aria-disabled={!allowed}
-                        aria-invalid={!!errors.is_system}
-                        aria-describedby="activity-category-system-help activity-category-system-error"
-                        tabIndex={allowed ? 0 : -1}
-                        onBlur={field.onBlur}
-                        onKeyDown={(event) => {
-                          if (allowed && [" ", "Enter"].includes(event.key)) {
-                            event.preventDefault();
-                            field.onChange(!field.value);
-                          }
-                        }}
-                        className="focus-visible:outline-brand-500 rounded-lg p-1 focus-visible:outline-2"
-                      >
-                        <Switch
-                          key={String(field.value)}
-                          defaultChecked={field.value}
-                          disabled={!allowed}
-                          onChange={(value) => {
-                            if (allowed) field.onChange(value);
-                          }}
-                          label={t("form.systemLabel")}
-                        />
-                      </div>
-                    );
-                  }}
-                />
-                <p
-                  id="activity-category-system-help"
-                  className="mt-2 text-xs leading-5 text-gray-500 dark:text-gray-400"
-                >
-                  {t(category ? "form.systemImmutable" : "form.systemHelp")}
-                </p>
-                {errors.is_system && (
-                  <p
-                    id="activity-category-system-error"
-                    role="alert"
-                    className="text-error-600 dark:text-error-400 mt-1 text-xs"
-                  >
-                    {errors.is_system.message}
-                  </p>
-                )}
-              </div>
             </div>
           </ComponentCard>
           <ComponentCard title={t("translations.title")} className={cardClass}>
@@ -316,7 +262,63 @@ export default function ActivityCategoryForm({
           category={category}
           busy={busy}
           canManageSystem={canManageSystem}
-        />
+        >
+          <div className="border-t border-gray-200 pt-5 dark:border-gray-800">
+            <Label>{t("fields.system")}</Label>
+            <Controller
+              name="is_system"
+              control={control}
+              render={({ field }) => {
+                const allowed = !category && canManageSystem && !busy;
+                return (
+                  <div
+                    ref={field.ref}
+                    role="switch"
+                    aria-label={t("form.systemLabel")}
+                    aria-checked={field.value}
+                    aria-disabled={!allowed}
+                    aria-invalid={!!errors.is_system}
+                    aria-describedby="activity-category-system-help activity-category-system-error"
+                    tabIndex={allowed ? 0 : -1}
+                    onBlur={field.onBlur}
+                    onKeyDown={(event) => {
+                      if (allowed && [" ", "Enter"].includes(event.key)) {
+                        event.preventDefault();
+                        field.onChange(!field.value);
+                      }
+                    }}
+                    className="focus-visible:outline-brand-500 rounded-lg p-1 focus-visible:outline-2"
+                  >
+                    <Switch
+                      key={String(field.value)}
+                      defaultChecked={field.value}
+                      disabled={!allowed}
+                      onChange={(value) => {
+                        if (allowed) field.onChange(value);
+                      }}
+                      label={t("form.systemLabel")}
+                    />
+                  </div>
+                );
+              }}
+            />
+            <p
+              id="activity-category-system-help"
+              className="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-400"
+            >
+              {t(category ? "form.systemImmutable" : "form.systemHelp")}
+            </p>
+            {errors.is_system && (
+              <p
+                id="activity-category-system-error"
+                role="alert"
+                className="text-error-600 dark:text-error-400 mt-1 text-xs"
+              >
+                {errors.is_system.message}
+              </p>
+            )}
+          </div>
+        </ActivityCategorySettings>
       </fieldset>
       <div className="flex flex-wrap justify-end gap-3 border-t border-gray-200 pt-5 dark:border-gray-800">
         <button

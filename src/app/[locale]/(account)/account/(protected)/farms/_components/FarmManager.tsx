@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { farmFilters } from "./farmFilters";
 import toast from "react-hot-toast";
 import {
+  deleteFarmerFarm,
   getFarmerFarm,
   getFarmerFarms,
   updateFarmerFarmStatus,
@@ -28,6 +29,7 @@ import BoundaryConfirmDialog from "@/components/common/maps/BoundaryConfirmDialo
 import { useAccountFarms } from "../../_components/AccountFarmContext";
 import FarmList from "./FarmList";
 import FarmSoilAssessmentDialog from "./FarmSoilAssessmentDialog";
+import FarmDeleteDependencyAlert from "./FarmDeleteDependencyAlert";
 import { farmControl, farmPrimaryButton } from "./farmFormTypes";
 export default function FarmManager({
   initialData,
@@ -65,6 +67,8 @@ export default function FarmManager({
     [attempt, setAttempt] = useState(0);
   const [busyId, setBusyId] = useState<number | null>(null),
     [statusFarm, setStatusFarm] = useState<Farm | null>(null);
+  const [farmToDelete, setFarmToDelete] = useState<Farm | null>(null);
+  const [blockedCropCount, setBlockedCropCount] = useState<number | null>(null);
   // The farm whose Soil Assessment is open.
   const [soilFarm, setSoilFarm] = useState<Farm | null>(null);
   const pending = useRef(false);
@@ -73,6 +77,11 @@ export default function FarmManager({
     `${urlFilters.search}:${urlFilters.status}:${urlFilters.page}`,
   );
   const initialRevision = useRef(workspace.revision);
+  const workspaceFarms = workspace.farms;
+  const selectedFarmId = workspace.selectedFarmId;
+  const clearFarmSelection = workspace.clearFarmSelection;
+  const committedFilters = useRef(`${urlFilters.search}\u0000${urlFilters.status}`);
+  const pendingSelectionValidation = useRef(false);
   function updateUrl(changes: Record<string, string>) {
     const params = new URLSearchParams(urlQuery);
     for (const [key, value] of Object.entries(changes)) {
@@ -146,6 +155,7 @@ export default function FarmManager({
         });
         if (!active || request.current !== id) return;
         if (result.success && result.data) {
+          if (result.data.pagination.total === 0) clearFarmSelection();
           if (page > result.data.pagination.last_page) {
             setPage(Math.max(1, result.data.pagination.last_page));
             return;
@@ -162,7 +172,48 @@ export default function FarmManager({
     return () => {
       active = false;
     };
-  }, [query, status, page, attempt, workspace.revision, t]);
+  }, [query, status, page, attempt, workspace.revision, clearFarmSelection, t]);
+  useEffect(() => {
+    const filters = `${query}\u0000${status}`;
+    if (committedFilters.current !== filters) {
+      committedFilters.current = filters;
+      pendingSelectionValidation.current = true;
+    }
+    if (!pendingSelectionValidation.current) return;
+    if (selectedFarmId === null) {
+      pendingSelectionValidation.current = false;
+      return;
+    }
+    const selected = workspaceFarms.find((farm) => farm.id === selectedFarmId);
+    if (!selected) return;
+
+    const normalizedQuery = query.toLocaleLowerCase(locale);
+    const matchesSearch =
+      normalizedQuery === "" ||
+      [
+        selected.name,
+        selected.village,
+        selected.address,
+        selected.state?.name,
+        selected.district?.name,
+        selected.tehsil?.name,
+      ].some((value) =>
+        value?.toLocaleLowerCase(locale).includes(normalizedQuery),
+      );
+    const matchesStatus =
+      status === "all" ||
+      (status === "active" ? selected.is_active : !selected.is_active);
+
+    pendingSelectionValidation.current = false;
+    if (!matchesSearch || !matchesStatus) clearFarmSelection();
+  }, [
+    query,
+    status,
+    locale,
+    workspaceFarms,
+    selectedFarmId,
+    clearFarmSelection,
+  ]);
   async function edit(farm: Farm) {
     if (pending.current) return;
     pending.current = true;
@@ -182,15 +233,38 @@ export default function FarmManager({
     if (pending.current) return;
     pending.current = true;
     setBusyId(farm.id);
-    setStatusFarm(null);
     try {
       const result = await updateFarmerFarmStatus(farm.id, !farm.is_active);
       if (result.success && result.data) {
+        setStatusFarm(null);
         toast.success(result.message || t("updated"));
         workspace.refresh();
       } else toast.error(result.message || t("saveFailed"));
     } catch {
       toast.error(t("saveFailed"));
+    } finally {
+      pending.current = false;
+      setBusyId(null);
+    }
+  }
+  async function deleteInactiveFarm(farm: Farm) {
+    if (pending.current || farm.is_active) return;
+    pending.current = true;
+    setBusyId(farm.id);
+    try {
+      const result = await deleteFarmerFarm(farm.id);
+      if (result.success && result.data?.deleted_farm_id === farm.id) {
+        setFarmToDelete(null);
+        toast.success(result.message || t("deleteFarmSuccess"));
+        workspace.refresh();
+      } else if (typeof result.relatedCropCount === "number") {
+        setFarmToDelete(null);
+        setBlockedCropCount(result.relatedCropCount);
+      } else {
+        toast.error(result.message || t("deleteFarmFailed"));
+      }
+    } catch {
+      toast.error(t("deleteFarmFailed"));
     } finally {
       pending.current = false;
       setBusyId(null);
@@ -353,6 +427,7 @@ export default function FarmManager({
             onEdit={(farm) => startTransition(() => void edit(farm))}
             onSoilAssessment={setSoilFarm}
             onStatus={setStatusFarm}
+            onDelete={setFarmToDelete}
           />
         </section>
       )}
@@ -415,6 +490,7 @@ export default function FarmManager({
               onEdit={(farm) => startTransition(() => void edit(farm))}
               onSoilAssessment={setSoilFarm}
               onStatus={setStatusFarm}
+              onDelete={setFarmToDelete}
             />
           ) : (
             <div className="border-success-200 bg-success-50/40 dark:border-success-900 dark:bg-success-950/30 flex flex-col items-center gap-4 rounded-2xl border border-dashed py-10 text-center">
@@ -466,8 +542,30 @@ export default function FarmManager({
         <BoundaryConfirmDialog
           title={t(statusFarm.is_active ? "deactivateFarm" : "activateFarm")}
           description={t("statusConfirm", { name: statusFarm.name })}
+          busy={busyId === statusFarm.id}
+          busyLabel={t("saving")}
           onClose={() => setStatusFarm(null)}
-          onConfirm={() => startTransition(() => void changeStatus(statusFarm))}
+          onConfirm={() => void changeStatus(statusFarm)}
+        />
+      )}
+      {farmToDelete && (
+        <BoundaryConfirmDialog
+          title={t("deleteFarmConfirmTitle")}
+          description={t("deleteFarmConfirmDescription")}
+          confirmLabel={t("deleteFarm")}
+          busyLabel={t("deletingFarm")}
+          busy={busyId === farmToDelete.id}
+          danger
+          onClose={() => {
+            if (busyId !== farmToDelete.id) setFarmToDelete(null);
+          }}
+          onConfirm={() => void deleteInactiveFarm(farmToDelete)}
+        />
+      )}
+      {blockedCropCount !== null && (
+        <FarmDeleteDependencyAlert
+          count={blockedCropCount}
+          onClose={() => setBlockedCropCount(null)}
         />
       )}
     </div>

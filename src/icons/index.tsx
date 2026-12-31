@@ -149,3 +149,6 @@ export { default as CircleHelpIcon } from "./circle-help.svg";
 export { default as ImageIcon } from "./image.svg";
 export { default as RefreshIcon } from "./refresh.svg";
 export { default as VolumeIcon } from "./volume.svg";
+export { default as LayersIcon } from "./layers.svg";
+export { default as MushroomIcon } from "./mushroom.svg";
+export { default as ThermometerIcon } from "./thermometer.svg";

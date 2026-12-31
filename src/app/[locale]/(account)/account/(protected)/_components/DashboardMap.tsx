@@ -36,7 +36,6 @@ import {
   cancelViewportAdjustment,
   centerMapPosition,
   fitMapPositions,
-  fitViewportBounds,
   profileLocationQueries,
   resolveProfileViewport,
   viewportPadding,
@@ -224,11 +223,13 @@ export default function DashboardMap({
         : "pipelines"
     ],
   );
-  const selectedFarm = farms.find((farm) => farm.id === selectedFarmId) ?? null;
+  const selectedFarm =
+    farms.find((farm) => farm.id === selectedFarmId && farm.is_active) ?? null;
   const cropAnchor = selectedCrop
     ? farmAnchor({
         id: selectedCrop.id,
         name: selectedCrop.crop_name ?? "",
+        is_active: true,
         boundary: selectedCrop.boundary,
         location: farmLocation(selectedCrop.latitude, selectedCrop.longitude),
       })
@@ -366,12 +367,31 @@ export default function DashboardMap({
     const listener = current.farms.addListener("click", ({ feature }) => {
       const id = feature.getId();
       const farm = farms.find((record) => String(record.id) === String(id));
-      if (farm && !view.current.blocked) {
+      if (farm?.is_active && !view.current.blocked) {
         reopenPopup();
         onSelect(farm.id);
       }
     });
-    return () => listener.remove();
+    const inactiveMouseOver = current.farms.addListener(
+      "mouseover",
+      ({ feature }) => {
+        if (feature.getProperty("is_active") === false)
+          current.map.setOptions({ draggableCursor: "not-allowed" });
+      },
+    );
+    const inactiveMouseOut = current.farms.addListener(
+      "mouseout",
+      ({ feature }) => {
+        if (feature.getProperty("is_active") === false)
+          current.map.setOptions({ draggableCursor: null });
+      },
+    );
+    return () => {
+      listener.remove();
+      inactiveMouseOver.remove();
+      inactiveMouseOut.remove();
+      current.map.setOptions({ draggableCursor: null });
+    };
   }, [farms, generation, onSelect]);
   useEffect(() => {
     const current = resources.current;
@@ -387,6 +407,7 @@ export default function DashboardMap({
         farmFeature({
           id: crop.id,
           name: crop.crop_name ?? "",
+          is_active: true,
           boundary: crop.boundary,
           location: farmLocation(crop.latitude, crop.longitude),
         }),
@@ -431,6 +452,7 @@ export default function DashboardMap({
       const center = farmAnchor({
         id: crop.id,
         name: crop.crop_name ?? "",
+        is_active: true,
         boundary: crop.boundary,
         location: farmLocation(crop.latitude, crop.longitude),
       });
@@ -486,17 +508,13 @@ export default function DashboardMap({
       const settings = view.current;
       const padding = viewportPadding(settings.panelHeight, settings.viewport);
       if (!padding || settings.blocked) return false;
-      if (result.bounds)
-        fitViewportBounds(current.map, result.bounds, padding, result.zoom);
-      else
-        return centerMapPosition(
-          current.map,
-          result.position,
-          result.zoom,
-          settings.panelHeight,
-          settings.viewport,
-        );
-      return true;
+      return centerMapPosition(
+        current.map,
+        result.position,
+        result.zoom,
+        settings.panelHeight,
+        settings.viewport,
+      );
     },
     [],
   );
@@ -589,16 +607,35 @@ export default function DashboardMap({
     if (!current) return;
     current.farms.setStyle((feature) => {
       const id = Number(feature.getId());
-      const selected = id === selectedFarmId;
+      const inactive = feature.getProperty("is_active") === false;
+      const selected = !inactive && id === selectedFarmId;
       const name = feature.getProperty("name");
       return {
-        fillColor: selected ? DEFAULT_FARM_COLOR : farmMapColor(id),
-        fillOpacity: drawing ? 0.1 : selected ? 0.55 : 0.25,
-        strokeColor: farmMapColor(id, selected),
-        ...(drawing ? { strokeOpacity: 0.5 } : {}),
+        fillColor: inactive
+          ? "#98a2b3"
+          : selected
+            ? DEFAULT_FARM_COLOR
+            : farmMapColor(id),
+        fillOpacity: inactive
+          ? drawing
+            ? 0.1
+            : 0.32
+          : drawing
+            ? 0.1
+            : selected
+              ? 0.55
+              : 0.25,
+        strokeColor: inactive ? "#667085" : farmMapColor(id, selected),
+        ...(inactive
+          ? { strokeOpacity: 0.9 }
+          : drawing
+            ? { strokeOpacity: 0.5 }
+            : {}),
         strokeWeight: selected ? 4 : 2,
         zIndex: selected ? 2 : 1,
-        clickable: !drawing,
+        // Inactive polygons stay mouse-targetable so hover can show the
+        // disabled cursor. Their click handler above deliberately does nothing.
+        clickable: !drawing || inactive,
         editable: false,
         draggable: false,
         // The Farm Boundaries layer toggle hides farms.

@@ -15,15 +15,11 @@ import VarietyRelationSelect from "./VarietyRelationSelect";
 export default function CropVarietiesFilters({
   initialFilters,
   crops,
-  sources,
   selectedCrop,
-  selectedSource,
 }: {
   initialFilters: CropVarietiesFilterValues;
   crops: VarietyRelationPage;
-  sources: VarietyRelationPage;
   selectedCrop: VarietyRelation | null;
-  selectedSource: VarietyRelation | null;
 }) {
   const t = useTranslations("cropVarieties");
   const router = useRouter();
@@ -33,8 +29,10 @@ export default function CropVarietiesFilters({
   function navigate(reset: boolean) {
     const query = new URLSearchParams(searchParams.toString());
     query.delete("page");
+    // Older links may still carry the removed source filter.
+    query.delete("source_id");
     for (const [key, value] of Object.entries(
-      reset ? { keyword: "", crop_id: "", source_id: "", status: "" } : values,
+      reset ? { keyword: "", crop_id: "", status: "" } : values,
     )) {
       if (value.trim()) query.set(key, value.trim());
       else query.delete(key);
@@ -56,7 +54,7 @@ export default function CropVarietiesFilters({
     >
       <fieldset
         disabled={pending}
-        className="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-6"
+        className="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-5"
       >
         <legend className="sr-only">{t("filters.label")}</legend>
         <div className="xl:col-span-2">
@@ -109,24 +107,11 @@ export default function CropVarietiesFilters({
             <option value="0">{t("inactive")}</option>
           </select>
         </div>
-        <VarietyRelationSelect
-          kind="source"
-          emptyLabel={t("filters.allSources")}
-          id="variety-filter-source"
-          label={t("fields.source")}
-          value={values.source_id}
-          onChange={(value) =>
-            setValues((previous) => ({ ...previous, source_id: value }))
-          }
-          initialPage={sources}
-          initialSelection={selectedSource}
-          disabled={pending}
-        />
         <div className="flex gap-2">
           <button
             type="submit"
             disabled={pending}
-            className="bg-brand-600 hover:bg-brand-700 h-9 rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-50"
+            className="bg-brand-600 hover:bg-brand-700 h-9 rounded-lg px-4 text-sm font-semibold whitespace-nowrap text-white disabled:opacity-50"
           >
             {t("filters.apply")}
           </button>
@@ -134,7 +119,7 @@ export default function CropVarietiesFilters({
             type="button"
             disabled={pending}
             onClick={() => navigate(true)}
-            className="h-9 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200"
+            className="h-9 rounded-lg border border-gray-300 px-4 text-sm font-medium whitespace-nowrap text-gray-700 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200"
           >
             {t("filters.reset")}
           </button>

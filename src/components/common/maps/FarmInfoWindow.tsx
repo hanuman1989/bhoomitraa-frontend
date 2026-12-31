@@ -14,7 +14,6 @@ import {
   PencilIcon,
   SproutIcon,
   TimeIcon,
-  TrashBinIcon,
 } from "@/icons";
 
 const items = [
@@ -30,11 +29,6 @@ const items = [
   },
   { key: "farm-details", label: "farmInfoWindow.farmDetails", Icon: InfoIcon },
   { key: "edit-farm", label: "farmerFarms.editFarm", Icon: PencilIcon },
-  {
-    key: "delete-farm",
-    label: "farmInfoWindow.deleteFarm",
-    Icon: TrashBinIcon,
-  },
 ] as const;
 export type FarmInfoAction = (typeof items)[number]["key"];
 export interface FarmInfoWindowProps {
@@ -119,33 +113,26 @@ export default function FarmInfoWindow({
               {/* The menu scrolls, so the first row's tip opens downwards. */}
               <Tooltip
                 content={
-                  !onAction || key === "delete-farm"
-                    ? t("farmerDashboard.comingSoonTitle")
-                    : null
+                  !onAction ? t("farmerDashboard.comingSoonTitle") : null
                 }
                 side={index === 0 ? "bottom" : "top"}
                 className="flex w-full"
               >
                 <button
                   type="button"
-                  aria-disabled={
-                    !onAction || key === "delete-farm" ? "true" : undefined
-                  }
+                  aria-disabled={!onAction ? "true" : undefined}
                   aria-describedby={
-                    !onAction || key === "delete-farm"
-                      ? `${id}-unavailable`
-                      : undefined
+                    !onAction ? `${id}-unavailable` : undefined
                   }
                   onClick={(event) => {
-                    if (!onAction || key === "delete-farm")
-                      event.preventDefault();
+                    if (!onAction) event.preventDefault();
                     else onAction(key, farm.id);
                   }}
-                  className={`focus-visible:outline-success-600 flex h-12 w-full items-center gap-6 rounded-sm px-3 text-start text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2 ${key === "delete-farm" ? "text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-950" : "hover:bg-success-50 dark:hover:bg-success-950"}`}
+                  className="focus-visible:outline-success-600 flex h-12 w-full items-center gap-6 rounded-sm px-3 text-start text-base font-medium hover:bg-success-50 focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:bg-success-950"
                 >
                   <Icon
                     aria-hidden="true"
-                    className={`size-6 shrink-0 ${key === "delete-farm" ? "text-error-600 dark:text-error-400" : "text-success-700 dark:text-success-400"}`}
+                    className="text-success-700 dark:text-success-400 size-6 shrink-0"
                   />
                   <span className="min-w-0 flex-1">{t(label)}</span>
                   <ChevronLeftIcon

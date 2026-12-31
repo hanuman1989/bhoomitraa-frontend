@@ -5,10 +5,13 @@ import Tooltip from "@/components/common/Tooltip";
 import useAreaUnits from "@/hooks/useAreaUnits";
 import { formatArea } from "@/lib/areaUnits";
 import {
+  CloseLineIcon,
+  InfoIcon,
   MapLayersIcon,
   LocationPinIcon,
   MoreDotIcon,
-  SproutIcon,
+  PencilIcon,
+  TrashBinIcon,
 } from "@/icons";
 import type { CropCycle } from "@/types/account/farmCrop";
 import { useAccountFarms } from "../../_components/AccountFarmContext";
@@ -21,6 +24,8 @@ export default function CropListItem({ crop }: { crop: CropCycle }) {
   const selected = workspace.selectedId === crop.id;
   const editable = crop.status === "active" || crop.status === "draft";
   const draft = crop.status === "draft";
+  const menuItem =
+    "data-focus:bg-success-50 flex min-h-10 w-full items-center gap-2 rounded-lg px-4 py-2 text-start dark:data-focus:bg-gray-800";
   return (
     <article
       tabIndex={0}
@@ -158,9 +163,10 @@ export default function CropListItem({ crop }: { crop: CropCycle }) {
               <MenuItem>
                 <button
                   type="button"
-                  className="data-focus:bg-success-50 block w-full rounded-lg px-4 py-2 text-start dark:data-focus:bg-gray-800"
+                  className={menuItem}
                   onClick={() => workspace.details(crop.id)}
                 >
+                  <InfoIcon aria-hidden="true" className="size-4 shrink-0" />
                   {t("viewDetails")}
                 </button>
               </MenuItem>
@@ -168,7 +174,7 @@ export default function CropListItem({ crop }: { crop: CropCycle }) {
                 <MenuItem>
                   <button
                     type="button"
-                    className="data-focus:bg-success-50 block w-full rounded-lg px-4 py-2 text-start dark:data-focus:bg-gray-800"
+                    className={menuItem}
                     onClick={() =>
                       workspace.open({
                         id: crop.id,
@@ -176,6 +182,10 @@ export default function CropListItem({ crop }: { crop: CropCycle }) {
                       })
                     }
                   >
+                    <PencilIcon
+                      aria-hidden="true"
+                      className="size-4 shrink-0"
+                    />
                     {t(draft ? "continueSetup" : "editCrop")}
                   </button>
                 </MenuItem>
@@ -183,9 +193,13 @@ export default function CropListItem({ crop }: { crop: CropCycle }) {
               <MenuItem>
                 <button
                   type="button"
-                  className="data-focus:bg-success-50 block w-full rounded-lg px-4 py-2 text-start dark:data-focus:bg-gray-800"
+                  className={menuItem}
                   onClick={() => workspace.select(crop)}
                 >
+                  <LocationPinIcon
+                    aria-hidden="true"
+                    className="size-4 shrink-0"
+                  />
                   {t("locate")}
                 </button>
               </MenuItem>
@@ -193,7 +207,7 @@ export default function CropListItem({ crop }: { crop: CropCycle }) {
                 <MenuItem>
                   <button
                     type="button"
-                    className="text-error-600 data-focus:bg-error-50 dark:data-focus:bg-error-950 block w-full rounded-lg px-4 py-2 text-start"
+                    className="text-error-600 data-focus:bg-error-50 dark:data-focus:bg-error-950 flex min-h-10 w-full items-center gap-2 rounded-lg px-4 py-2 text-start"
                     onClick={() =>
                       workspace.remove({
                         id: crop.id,
@@ -202,6 +216,17 @@ export default function CropListItem({ crop }: { crop: CropCycle }) {
                       })
                     }
                   >
+                    {editable && !draft ? (
+                      <CloseLineIcon
+                        aria-hidden="true"
+                        className="size-4 shrink-0"
+                      />
+                    ) : (
+                      <TrashBinIcon
+                        aria-hidden="true"
+                        className="size-4 shrink-0"
+                      />
+                    )}
                     {t(
                       draft
                         ? "deleteDraft"

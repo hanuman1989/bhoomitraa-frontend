@@ -153,7 +153,7 @@ export default function CopyExistingTimelinesDialog({
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
             {t("targetConfiguration")}
           </h3>
-          <TimelineConfigurationSummary value={common} labels={labels} />
+          <TimelineConfigurationSummary value={common} labels={labels} common />
         </section>
         {source && (
           <section aria-label={t("copyPreview")} className="space-y-2">

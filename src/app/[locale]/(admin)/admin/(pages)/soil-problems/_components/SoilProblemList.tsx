@@ -46,7 +46,6 @@ export default async function SoilProblemList({
                 "priority",
                 "verification",
                 "status",
-                "sortOrder",
                 "actions",
               ].map((key) => (
                 <TableCell
@@ -166,7 +165,6 @@ export default async function SoilProblemList({
                   <TableCell className={cell}>
                     <SoilProblemStatus problem={problem} />
                   </TableCell>
-                  <TableCell className={cell}>{problem.sort_order}</TableCell>
                   <TableCell className={cell}>
                     <SoilProblemActions problem={problem} />
                   </TableCell>

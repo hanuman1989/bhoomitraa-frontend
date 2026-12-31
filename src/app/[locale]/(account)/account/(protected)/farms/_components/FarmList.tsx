@@ -1,22 +1,181 @@
 "use client";
+import { useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Tooltip from "@/components/common/Tooltip";
 import useAreaUnits from "@/hooks/useAreaUnits";
 import { formatArea } from "@/lib/areaUnits";
 import { Menu, MenuButton, MenuItems, MenuItem } from "@headlessui/react";
+import { useMenuOutsideClick } from "@/hooks/useMenuOutsideClick";
 import {
+  CheckLineIcon,
+  CloseLineIcon,
+  FlaskConicalIcon,
   FarmFieldIcon,
   SproutIcon,
   LocationPinIcon,
   PencilIcon,
   MoreDotIcon,
-  CheckLineIcon,
   InfoIcon,
+  TrashBinIcon,
 } from "@/icons";
 import type { Farm } from "@/types/account/farm";
 import FarmSatellitePreview from "@/components/common/maps/FarmSatellitePreview";
 import { farmMapColor } from "@/components/common/maps/farmMapStyle";
 import type { FarmSatelliteSources } from "@/components/common/maps/farmStaticMap";
+
+function FarmActionsMenu({
+  farm,
+  busy,
+  buttonClassName,
+  onDetails,
+  onEdit,
+  onSoilAssessment,
+  onStatus,
+  onDelete,
+}: {
+  farm: Farm;
+  busy: boolean;
+  buttonClassName: string;
+  onDetails: (id: number) => void;
+  onEdit: (farm: Farm) => void;
+  onSoilAssessment: (farm: Farm) => void;
+  onStatus: (farm: Farm) => void;
+  onDelete: (farm: Farm) => void;
+}) {
+  return (
+    <Menu>
+      {({ close, open }) => (
+        <FarmActionsMenuContent
+          farm={farm}
+          busy={busy}
+          buttonClassName={buttonClassName}
+          open={open}
+          close={close}
+          onDetails={onDetails}
+          onEdit={onEdit}
+          onSoilAssessment={onSoilAssessment}
+          onStatus={onStatus}
+          onDelete={onDelete}
+        />
+      )}
+    </Menu>
+  );
+}
+
+function FarmActionsMenuContent({
+  farm,
+  busy,
+  buttonClassName,
+  open,
+  close,
+  onDetails,
+  onEdit,
+  onSoilAssessment,
+  onStatus,
+  onDelete,
+}: {
+  farm: Farm;
+  busy: boolean;
+  buttonClassName: string;
+  open: boolean;
+  close: () => void;
+  onDetails: (id: number) => void;
+  onEdit: (farm: Farm) => void;
+  onSoilAssessment: (farm: Farm) => void;
+  onStatus: (farm: Farm) => void;
+  onDelete: (farm: Farm) => void;
+}) {
+  const t = useTranslations("farmerFarms");
+  const td = useTranslations("farmDetails");
+  const StatusIcon = farm.is_active ? CloseLineIcon : CheckLineIcon;
+  const menuItem =
+    "data-focus:bg-success-50 flex min-h-10 w-full items-center gap-2 rounded-lg px-4 py-2 text-start dark:data-focus:bg-gray-800";
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const itemsRef = useRef<HTMLDivElement>(null);
+  useMenuOutsideClick(open, close, buttonRef, itemsRef);
+
+  return (
+    <>
+      <MenuButton
+        ref={buttonRef}
+        disabled={busy}
+        aria-label={t("moreActions", { name: farm.name })}
+        className={buttonClassName}
+      >
+        <MoreDotIcon className="size-5" />
+      </MenuButton>
+      <MenuItems
+        ref={itemsRef}
+        anchor="bottom end"
+        portal
+        className="shadow-theme-lg z-999 rounded-xl border border-gray-200 bg-white p-1 text-sm focus:outline-none dark:border-gray-700 dark:bg-gray-900"
+      >
+        <MenuItem>
+          <button
+            type="button"
+            onClick={() => onDetails(farm.id)}
+            className="data-focus:bg-success-50 flex w-full items-center gap-2 rounded-lg px-4 py-2 text-start dark:data-focus:bg-gray-800"
+          >
+            <InfoIcon
+              aria-hidden="true"
+              className="text-success-700 dark:text-success-300 size-4 shrink-0"
+            />
+            {td("open")}
+          </button>
+        </MenuItem>
+        <MenuItem>
+          <button
+            type="button"
+            onClick={() => onEdit(farm)}
+            className={menuItem}
+          >
+            <PencilIcon aria-hidden="true" className="size-4 shrink-0" />
+            {t("editFarm")}
+          </button>
+        </MenuItem>
+        <MenuItem>
+          <button
+            type="button"
+            onClick={() => onSoilAssessment(farm)}
+            className={menuItem}
+          >
+            <FlaskConicalIcon
+              aria-hidden="true"
+              className="size-4 shrink-0"
+            />
+            {t("soilAssessment")}
+          </button>
+        </MenuItem>
+        <MenuItem>
+          <button
+            type="button"
+            onClick={() => onStatus(farm)}
+            className={menuItem}
+          >
+            <StatusIcon aria-hidden="true" className="size-4 shrink-0" />
+            {t(farm.is_active ? "deactivateFarm" : "activateFarm")}
+          </button>
+        </MenuItem>
+        {!farm.is_active && (
+          <MenuItem>
+            <button
+              type="button"
+              onClick={() => onDelete(farm)}
+              className="data-focus:bg-error-50 text-error-700 dark:text-error-400 dark:data-focus:bg-error-950 flex min-h-10 w-full items-center gap-2 rounded-lg px-4 py-2 text-start font-medium"
+            >
+              <TrashBinIcon
+                aria-hidden="true"
+                className="size-4 shrink-0"
+              />
+              {t("deleteFarm")}
+            </button>
+          </MenuItem>
+        )}
+      </MenuItems>
+    </>
+  );
+}
+
 export default function FarmList({
   farms,
   selectedId,
@@ -29,6 +188,7 @@ export default function FarmList({
   onEdit,
   onSoilAssessment,
   onStatus,
+  onDelete,
 }: {
   farms: Farm[];
   selectedId: number | null;
@@ -43,6 +203,7 @@ export default function FarmList({
   /** Opens the farm's Soil Assessment (the whole farm, no crop). */
   onSoilAssessment: (farm: Farm) => void;
   onStatus: (farm: Farm) => void;
+  onDelete: (farm: Farm) => void;
 }) {
   const t = useTranslations("farmerFarms");
   const td = useTranslations("farmDetails");
@@ -159,61 +320,16 @@ export default function FarmList({
               >
                 <PencilIcon className="size-5" />
               </button>
-              <Menu>
-                <MenuButton
-                  disabled={busyId !== null}
-                  aria-label={t("moreActions", { name: farm.name })}
-                  className={action}
-                >
-                  <MoreDotIcon className="size-5" />
-                </MenuButton>
-                <MenuItems
-                  anchor="bottom end"
-                  portal
-                  className="shadow-theme-lg z-999 rounded-xl border border-gray-200 bg-white p-1 text-sm focus:outline-none dark:border-gray-700 dark:bg-gray-900"
-                >
-                  <MenuItem>
-                    <button
-                      type="button"
-                      onClick={() => onDetails(farm.id)}
-                      className="data-focus:bg-success-50 flex w-full items-center gap-2 rounded-lg px-4 py-2 text-start dark:data-focus:bg-gray-800"
-                    >
-                      <InfoIcon
-                        aria-hidden="true"
-                        className="text-success-700 dark:text-success-300 size-4 shrink-0"
-                      />
-                      {td("open")}
-                    </button>
-                  </MenuItem>
-                  <MenuItem>
-                    <button
-                      type="button"
-                      onClick={() => onEdit(farm)}
-                      className="data-focus:bg-success-50 block w-full rounded-lg px-4 py-2 text-start dark:data-focus:bg-gray-800"
-                    >
-                      {t("editFarm")}
-                    </button>
-                  </MenuItem>
-                  <MenuItem>
-                    <button
-                      type="button"
-                      onClick={() => onSoilAssessment(farm)}
-                      className="data-focus:bg-success-50 block w-full rounded-lg px-4 py-2 text-start dark:data-focus:bg-gray-800"
-                    >
-                      {t("soilAssessment")}
-                    </button>
-                  </MenuItem>
-                  <MenuItem>
-                    <button
-                      type="button"
-                      onClick={() => onStatus(farm)}
-                      className="data-focus:bg-success-50 block w-full rounded-lg px-4 py-2 text-start dark:data-focus:bg-gray-800"
-                    >
-                      {t(farm.is_active ? "deactivateFarm" : "activateFarm")}
-                    </button>
-                  </MenuItem>
-                </MenuItems>
-              </Menu>
+              <FarmActionsMenu
+                farm={farm}
+                busy={busyId !== null}
+                buttonClassName={action}
+                onDetails={onDetails}
+                onEdit={onEdit}
+                onSoilAssessment={onSoilAssessment}
+                onStatus={onStatus}
+                onDelete={onDelete}
+              />
             </div>
           </li>
         );
